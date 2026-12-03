@@ -7,7 +7,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { toast } from 'react-hot-toast';
 
-import { useCart } from '@/store/cart.store';
+import { useCart, cartItemUnitPrice, useRefreshCartPrices } from '@/store/cart.store';
 import { useCustomer } from '@/store/customer.store';
 import { OrderService, OrderCreateRequest } from '@/services/order.service';
 import { ShippingRateService } from '@/services/shipping-rate.service';
@@ -40,6 +40,7 @@ export type CheckoutFormData = yup.InferType<typeof checkoutSchema>;
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, total, clearCart } = useCart();
+  useRefreshCartPrices();
   const { isAuthenticated, customer } = useCustomer();
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
@@ -173,8 +174,9 @@ export default function CheckoutPage() {
       coupon_code: appliedCoupon?.valid ? appliedCoupon.code : undefined,
       items: items.map(item => ({
         product_id: item.product.id,
+        variant_id: item.variant?.id || undefined,
         quantity: item.quantity,
-        unit_price: item.product.price,
+        unit_price: cartItemUnitPrice(item),
       })),
     };
 

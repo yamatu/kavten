@@ -8,7 +8,7 @@ import type { SocialMediaSettingsRequest } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, RefreshCw, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter } from 'react-icons/fa6';
+import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp, FaXTwitter, FaYoutube } from 'react-icons/fa6';
 import { toast } from 'react-hot-toast';
 
 const EMPTY_FORM: SocialMediaSettingsRequest = {
@@ -16,6 +16,9 @@ const EMPTY_FORM: SocialMediaSettingsRequest = {
   facebook_url: '',
   instagram_url: '',
   linkedin_url: '',
+  youtube_url: '',
+  tiktok_url: '',
+  whatsapp_url: '',
 };
 
 const PLATFORMS = [
@@ -23,6 +26,9 @@ const PLATFORMS = [
   { key: 'facebook_url', name: 'Facebook', placeholder: 'https://www.facebook.com/your-page', Icon: FaFacebookF },
   { key: 'instagram_url', name: 'Instagram', placeholder: 'https://www.instagram.com/your-account', Icon: FaInstagram },
   { key: 'linkedin_url', name: 'LinkedIn', placeholder: 'https://www.linkedin.com/company/your-company', Icon: FaLinkedinIn },
+  { key: 'youtube_url', name: 'YouTube', placeholder: 'https://youtube.com/@your-channel', Icon: FaYoutube },
+  { key: 'tiktok_url', name: 'TikTok', placeholder: 'https://www.tiktok.com/@your-account', Icon: FaTiktok },
+  { key: 'whatsapp_url', name: 'WhatsApp', placeholder: 'https://wa.me/message/XXXXXXXXXXX', Icon: FaWhatsapp },
 ] as const;
 
 function getErrorMessage(error: unknown): string {
@@ -48,6 +54,9 @@ export default function AdminSocialMediaPage() {
       facebook_url: settingsQuery.data.facebook_url || '',
       instagram_url: settingsQuery.data.instagram_url || '',
       linkedin_url: settingsQuery.data.linkedin_url || '',
+      youtube_url: settingsQuery.data.youtube_url || '',
+      tiktok_url: settingsQuery.data.tiktok_url || '',
+      whatsapp_url: settingsQuery.data.whatsapp_url || '',
     });
   }, [settingsQuery.data]);
 
@@ -62,6 +71,9 @@ export default function AdminSocialMediaPage() {
       facebook_url: form.facebook_url.trim(),
       instagram_url: form.instagram_url.trim(),
       linkedin_url: form.linkedin_url.trim(),
+      youtube_url: form.youtube_url.trim(),
+      tiktok_url: form.tiktok_url.trim(),
+      whatsapp_url: form.whatsapp_url.trim(),
     }),
     onSuccess: async (saved) => {
       setForm({
@@ -69,6 +81,9 @@ export default function AdminSocialMediaPage() {
         facebook_url: saved.facebook_url || '',
         instagram_url: saved.instagram_url || '',
         linkedin_url: saved.linkedin_url || '',
+        youtube_url: saved.youtube_url || '',
+        tiktok_url: saved.tiktok_url || '',
+        whatsapp_url: saved.whatsapp_url || '',
       });
       await queryClient.invalidateQueries({ queryKey: queryKeys.socialMedia.all() });
       toast.success(locale === 'zh' ? '社媒设置已保存' : 'Social media settings saved');
@@ -89,7 +104,9 @@ export default function AdminSocialMediaPage() {
             </h1>
           </div>
           <div className="text-sm text-gray-500">
-            {locale === 'zh' ? `已配置 ${configuredCount}/4` : `${configuredCount}/4 configured`}
+            {locale === 'zh'
+              ? `已配置 ${configuredCount}/${PLATFORMS.length}`
+              : `${configuredCount}/${PLATFORMS.length} configured`}
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import type { Product, ProductFAQ } from '@/types';
-import { getProductFacts, productBoxContents, productLeadSentence, shortProductName } from '@/lib/product-facts';
+import { getProductFacts, isHouseBrand, productBoxContents, productLeadSentence, shortProductName } from '@/lib/product-facts';
 
 // The catalogue's bulk/auto optimisation fills compatibility, installation,
 // maintenance and FAQ fields with the same template text on every product.
@@ -75,7 +75,7 @@ export function buildProductFaqs(product: Product, options: { categorySlug?: str
   const faqs: ProductFaqItem[] = [];
 
   if (lead) {
-    faqs.push({ question: `What is the ${name}?`, answer: [lead, facts.brand ? `It is made by ${facts.brand}.` : ''].filter(Boolean).join(' ') });
+    faqs.push({ question: `What is the ${name}?`, answer: [lead, facts.brand ? (isHouseBrand(facts.brand) ? 'It is sold under the Kavten house label.' : `It is made by ${facts.brand}.`) : ''].filter(Boolean).join(' ') });
   }
   if (facts.power) {
     faqs.push({ question: `What powers the ${name}?`, answer: `Power source: ${facts.power}.${facts.displacement ? ` Displacement: ${facts.displacement}.` : ''}` });

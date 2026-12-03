@@ -1,3 +1,4 @@
+import { publicAuthorName } from '@/lib/article-author';
 import { Metadata } from 'next';
 import { getSiteUrl } from '@/lib/url';
 import { SITE_NAME, withSiteName, withoutSiteNameSuffix } from '@/lib/seo';
@@ -68,7 +69,7 @@ export async function generateMetadata({
     `${article.title} - Read the latest from Kavten.`;
   const metaKeywords =
     (article.meta_keywords || '').trim() ||
-    [article.title, 'model engine', 'CNC parts', 'PLC HMI drives', 'automation news'].join(', ');
+    [article.title, 'model engine', 'Stirling engine', 'RC models', 'Kavten news'].join(', ');
 
   const images = article.featured_image ? [article.featured_image] : [];
 
@@ -86,7 +87,7 @@ export async function generateMetadata({
       images,
       publishedTime: article.published_at || article.created_at,
       modifiedTime: article.updated_at,
-      ...(article.author?.full_name ? { authors: [article.author.full_name] } : {}),
+      ...(publicAuthorName(article.author?.full_name) ? { authors: [publicAuthorName(article.author?.full_name)] } : {}),
     },
     alternates: { canonical, languages },
     twitter: {
@@ -123,11 +124,11 @@ export default async function ArticlePage({
     datePublished: article.published_at || article.created_at,
     dateModified: article.updated_at,
     url: articleUrl,
-    ...(article.author?.full_name
+    ...(publicAuthorName(article.author?.full_name)
       ? {
           author: {
             '@type': 'Person',
-            name: article.author.full_name,
+            name: publicAuthorName(article.author?.full_name),
           },
         }
       : {}),

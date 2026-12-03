@@ -13,6 +13,7 @@ type Props = {
   storageKey?: string;
   allLabel?: string;
   collapsibleOnMobile?: boolean;
+  mobileLabel?: string;
 };
 
 export default function CategoryFilterTree({
@@ -22,6 +23,7 @@ export default function CategoryFilterTree({
   storageKey = 'products-category-open-ids',
   allLabel = 'All Products',
   collapsibleOnMobile = false,
+  mobileLabel,
 }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const panelId = useId();
@@ -120,6 +122,17 @@ export default function CategoryFilterTree({
   };
 
   const hasSelection = useMemo(() => selectedCategoryId != null, [selectedCategoryId]);
+  const selectedName = useMemo(() => {
+    const find = (nodes: Category[]): string | null => {
+      for (const node of nodes) {
+        if (node.id === selectedCategoryId) return node.name;
+        const hit = find(node.children || []);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    return selectedCategoryId == null ? null : find(tree);
+  }, [tree, selectedCategoryId]);
 
   return (
     <div className="space-y-1">
@@ -131,7 +144,10 @@ export default function CategoryFilterTree({
           onClick={() => setMobileOpen((open) => !open)}
           className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-left text-sm font-medium text-[var(--site-primary)] ring-1 ring-blue-100 lg:hidden"
         >
-          <span>{allLabel}</span>
+          <span className="min-w-0 truncate">
+            {mobileLabel ? <span className="mr-1.5 font-bold text-slate-900">{mobileLabel}:</span> : null}
+            {selectedName || allLabel}
+          </span>
           <ChevronDownIcon className={cn('h-5 w-5 shrink-0 transition-transform', mobileOpen && 'rotate-180')} />
         </button>
       )}
@@ -146,7 +162,7 @@ export default function CategoryFilterTree({
       >
         {allLabel}
       </button>
-      <div ref={scrollRef} className="max-h-[40vh] space-y-1 overflow-y-auto lg:max-h-[70vh] lg:overscroll-contain">{prioritizeCategoryTrail(tree, trail).map((n) => renderNode(n, 0))}</div>
+      <div ref={scrollRef} className="space-y-1 lg:max-h-[70vh] lg:overflow-y-auto lg:overscroll-contain">{prioritizeCategoryTrail(tree, trail).map((n) => renderNode(n, 0))}</div>
       </div>
     </div>
   );

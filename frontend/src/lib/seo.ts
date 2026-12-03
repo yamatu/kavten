@@ -3,6 +3,13 @@ import { getSiteUrl } from '@/lib/url';
 
 export const SITE_NAME = 'Kavten';
 
+// A page-level `openGraph` object replaces the layout one entirely, so every
+// page that sets openGraph must carry the image itself.
+export const DEFAULT_OG_IMAGE_PATH = '/images/og-image.jpg';
+export const DEFAULT_OG_IMAGES = [
+  { url: DEFAULT_OG_IMAGE_PATH, width: 1200, height: 630, alt: 'Kavten - Model Engines & RC' },
+];
+
 // Imported titles still carry the previous site name; strip it (and the
 // current one) before the Kavten suffix is appended, otherwise published titles
 // keep advertising a different brand.
@@ -71,11 +78,13 @@ export function buildStaticPageMetadata(
       description: pageDescription,
       type: 'website',
       url: canonicalUrl,
+      images: DEFAULT_OG_IMAGES,
     },
     twitter: {
       card: 'summary_large_image',
       title: socialTitle,
       description: pageDescription,
+      images: [DEFAULT_OG_IMAGE_PATH],
     },
   };
 }

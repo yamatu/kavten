@@ -15,13 +15,12 @@ import {
   commercePolicyDestinationCountries,
   isCommercePolicyConfirmed,
 } from '@/lib/commerce-policy';
-import { getProductFacts, productVariantPrices, shortProductName } from '@/lib/product-facts';
+import { getProductFacts, isHouseBrand, productVariantPrices, shortProductName } from '@/lib/product-facts';
 import { buildProductFaqs } from '@/lib/product-content';
+import { parseProductVideos } from '@/components/product/ProductVideos';
 
 const PUBLIC_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kavten.com').replace(/\/+$/, '');
 
-const GENERIC_BRAND_LABEL = 'model engine';
-const GENERIC_MANUFACTURER_LABEL = 'model engine parts manufacturer';
 // Used when the admin commerce policy leaves the destination list open: GMC and
 // Google both want an explicit shippingDestination in OfferShippingDetails.
 const DEFAULT_MERCHANT_COUNTRIES = ['US', 'CA', 'GB', 'DE', 'FR', 'AU', 'JP'];
@@ -158,11 +157,14 @@ function getBrandName(product: Product): string {
 }
 
 function getBrandLabel(product: Product): string {
-  return getBrandName(product) || GENERIC_BRAND_LABEL;
+  // An invented brand ("model engine") is invalid Product data; omit instead.
+  return getBrandName(product);
 }
 
 function getManufacturerName(product: Product): string {
-  return normalizeText(product.manufacturer) || getBrandName(product) || GENERIC_MANUFACTURER_LABEL;
+  const brand = getBrandName(product);
+  // The house label is a reseller label, not the maker.
+  return normalizeText(product.manufacturer) || (isHouseBrand(brand) ? '' : brand);
 }
 
 // Answer-first summary built only from facts the record contains.
@@ -266,14 +268,8 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
     "description": description,
     "inLanguage": localeConfig,
     "disambiguatingDescription": answerFirstSummary,
-    "brand": {
-      "@type": "Brand",
-      "name": brandLabel
-    },
-    "manufacturer": {
-      "@type": "Organization",
-      "name": manufacturerName
-    },
+    ...(brandLabel ? { "brand": { "@type": "Brand", "name": brandLabel } } : {}),
+    ...(manufacturerName ? { "manufacturer": { "@type": "Organization", "name": manufacturerName } } : {}),
     "category": semanticCategory,
     "image": imageUrls,
     "url": productUrl,
@@ -300,6 +296,8 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
           }),
       "url": productUrl,
       "priceCurrency": "USD",
+      // A promotional price is only valid until the promotion ends.
+      ...(product.promotion?.ends_at ? { "priceValidUntil": String(product.promotion.ends_at).slice(0, 10) } : {}),
       "itemCondition": mapConditionType(product.condition_type),
       "availability": product.stock_quantity > 0
         ? "https://schema.org/InStock"
@@ -403,7 +401,29 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
       "name": `${product.sku} manual`,
       "url": product.manual_url,
     } : null,
-  ].filter(Boolean);
+  ].filter(Boolean) as Array<{ [key: string]: JsonLdValue }>;
+
+  // Product videos (YouTube / Vimeo / uploaded files) as VideoObject so they can
+  // surface in video results and give AI answers a demonstrable source.
+  for (const [i, video] of parseProductVideos(product.video_urls).entries()) {
+    const name = video.title || `${semanticName} - video ${i + 1}`;
+    const thumb = video.thumbnail ? toAbsoluteUrl(video.thumbnail, baseUrl) : imageUrls[0];
+    subjectOf.push({
+      "@type": "VideoObject",
+      "name": name,
+      "description": `${name}. ${answerFirstSummary}`.slice(0, 300),
+      "thumbnailUrl": thumb ? [thumb] : [],
+      "uploadDate": product.updated_at || product.created_at,
+      ...(video.type === 'file'
+        ? { "contentUrl": toAbsoluteUrl(video.url, baseUrl) }
+        : {
+            "url": video.url,
+            "embedUrl": video.type === 'youtube'
+              ? `https://www.youtube.com/embed/${video.video_id}`
+              : `https://player.vimeo.com/video/${video.video_id}`,
+          }),
+    });
+  }
 
   if (subjectOf.length > 0) {
     structuredData.subjectOf = subjectOf as JsonLdValue[];

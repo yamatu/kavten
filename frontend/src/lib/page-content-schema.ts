@@ -96,7 +96,7 @@ export const CONTACT_PAGE_SCHEMA: PageSchema = {
       en: 'Contact details',
       fields: [
         text('infoTitle', '区块标题', 'Section title', 'contact.getInTouch'),
-        plain('address', '地址', 'Address', 'Kunshan, Jiangsu Province\nChina', 'textarea'),
+        plain('address', '发货与服务', 'Dispatch & Support', 'Online Storefront — Worldwide Express Dispatch', 'textarea'),
         plain('phone', '电话', 'Phone', '+86 13301553506'),
         plain('email', '邮箱', 'Email', 'flora@kavten.com'),
         plain('hours', '营业时间', 'Business hours', 'Monday - Friday: 8:00 AM - 6:00 PM\nSaturday: 9:00 AM - 5:00 PM\nSunday: Closed', 'textarea'),

@@ -177,8 +177,8 @@ func TestCommercePolicyCountryNormalization(t *testing.T) {
 	policy.ReturnWindowDays = 5000
 	policy.ReturnShippingPayer = "nonsense"
 	normalized = NormalizeCommercePolicy(policy)
-	if normalized.ReturnWindowDays != 365 {
-		t.Fatalf("return window must be capped at 365 days: %d", normalized.ReturnWindowDays)
+	if want := models.DefaultCommercePolicy().ReturnWindowDays; normalized.ReturnWindowDays != want {
+		t.Fatalf("out-of-range return window must fall back to the default %d days: %d", want, normalized.ReturnWindowDays)
 	}
 	if normalized.ReturnShippingPayer != models.ReturnShippingPayerShared {
 		t.Fatalf("unknown payer must fall back to shared: %q", normalized.ReturnShippingPayer)

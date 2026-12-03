@@ -1,5 +1,6 @@
 'use client';
 
+import { publicAuthorName } from '@/lib/article-author';
 import Link from 'next/link';
 import Image from 'next/image';
 import { CalendarDaysIcon, EyeIcon, ArrowLeftIcon, UserIcon } from '@heroicons/react/24/outline';
@@ -79,10 +80,10 @@ export default function ArticleDetailClient({
                 <p className="text-lg text-gray-600 mb-6">{article.summary}</p>
               )}
               <div className="flex flex-wrap items-center gap-4 text-sm text-gray-500 pb-6 border-b border-gray-200">
-                {article.author?.full_name && (
+                {publicAuthorName(article.author?.full_name) && (
                   <span className="flex items-center gap-1.5">
                     <UserIcon className="h-4 w-4" />
-                    {article.author.full_name}
+                    {publicAuthorName(article.author?.full_name)}
                   </span>
                 )}
                 <span className="flex items-center gap-1.5">
@@ -130,9 +131,9 @@ export default function ArticleDetailClient({
           <aside className="border-t border-gray-200 py-8" aria-label="Related Kavten resources">
             <h2 className="mb-4 text-xl font-bold text-gray-900">Explore related resources</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Link href={href('/products')} className="rounded-lg border border-gray-200 p-4 text-sm font-semibold text-[var(--site-primary)] hover:border-blue-300">Automation parts →</Link>
+              <Link href={href('/products')} className="rounded-lg border border-gray-200 p-4 text-sm font-semibold text-[var(--site-primary)] hover:border-blue-300">All engines & kits →</Link>
               <Link href={href('/categories')} className="rounded-lg border border-gray-200 p-4 text-sm font-semibold text-[var(--site-primary)] hover:border-blue-300">Product categories →</Link>
-              <Link href={href('/repair-request')} className="rounded-lg border border-gray-200 p-4 text-sm font-semibold text-[var(--site-primary)] hover:border-blue-300">Repair evaluation →</Link>
+              <Link href={href('/faq')} className="rounded-lg border border-gray-200 p-4 text-sm font-semibold text-[var(--site-primary)] hover:border-blue-300">Help & FAQ →</Link>
               <Link href={href('/contact')} className="rounded-lg border border-gray-200 p-4 text-sm font-semibold text-[var(--site-primary)] hover:border-blue-300">Ask our team →</Link>
             </div>
           </aside>

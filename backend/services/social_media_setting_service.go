@@ -16,6 +16,9 @@ var socialPlatformDomains = map[string][]string{
 	"Facebook":  {"facebook.com", "fb.com"},
 	"Instagram": {"instagram.com"},
 	"LinkedIn":  {"linkedin.com"},
+	"YouTube":   {"youtube.com", "youtu.be", "m.youtube.com"},
+	"TikTok":    {"tiktok.com"},
+	"WhatsApp":  {"wa.me", "whatsapp.com", "api.whatsapp.com", "web.whatsapp.com"},
 }
 
 type SocialMediaSettingService struct {
@@ -47,8 +50,10 @@ func (s *SocialMediaSettingService) GetOrCreate() (*models.SocialMediaSetting, e
 		return nil, err
 	}
 
+	// Start empty: every social profile is configured by the operator in the
+	// admin panel. Seeding defaults here used to leak another site's accounts
+	// (and a personal LinkedIn profile) onto this storefront.
 	setting.ID = 1
-	setting.LinkedInURL = "https://www.linkedin.com/in/wei-wei-8b5a3141a"
 	if err := s.db.Create(&setting).Error; err != nil {
 		return nil, err
 	}
@@ -70,6 +75,9 @@ func (s *SocialMediaSettingService) Update(req models.SocialMediaSettingRequest)
 		{platform: "Facebook", raw: req.FacebookURL, target: &setting.FacebookURL},
 		{platform: "Instagram", raw: req.InstagramURL, target: &setting.InstagramURL},
 		{platform: "LinkedIn", raw: req.LinkedInURL, target: &setting.LinkedInURL},
+		{platform: "YouTube", raw: req.YouTubeURL, target: &setting.YouTubeURL},
+		{platform: "TikTok", raw: req.TikTokURL, target: &setting.TikTokURL},
+		{platform: "WhatsApp", raw: req.WhatsAppURL, target: &setting.WhatsAppURL},
 	}
 
 	for _, value := range values {

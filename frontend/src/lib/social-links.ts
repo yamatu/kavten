@@ -4,6 +4,9 @@ export interface SocialLinksPublicConfig {
   facebook_url: string;
   instagram_url: string;
   linkedin_url: string;
+  youtube_url: string;
+  tiktok_url: string;
+  whatsapp_url: string;
 }
 
 export interface SocialLinkSetting extends SocialLinksPublicConfig {
@@ -14,10 +17,18 @@ export interface SocialLinkSetting extends SocialLinksPublicConfig {
 
 export type UpdateSocialLinkSettingRequest = SocialLinksPublicConfig;
 
+export const SOCIAL_LINK_URL_KEYS: Array<Exclude<keyof SocialLinksPublicConfig, 'show_in_footer'>> = [
+  'x_url',
+  'facebook_url',
+  'instagram_url',
+  'linkedin_url',
+  'youtube_url',
+  'tiktok_url',
+  'whatsapp_url',
+];
+
 export function getConfiguredSocialURLs(config?: SocialLinksPublicConfig | null): string[] {
   if (!config) return [];
 
-  return [config.x_url, config.facebook_url, config.instagram_url, config.linkedin_url]
-    .map((url) => url.trim())
-    .filter(Boolean);
+  return SOCIAL_LINK_URL_KEYS.map((key) => String(config[key] || '').trim()).filter(Boolean);
 }

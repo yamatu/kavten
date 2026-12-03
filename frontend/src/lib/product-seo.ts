@@ -1,5 +1,5 @@
 import type { Product } from '@/types';
-import { getProductFacts } from '@/lib/product-facts';
+import { getProductFacts, isHouseBrand } from '@/lib/product-facts';
 
 const GENERIC_PART_TYPE = 'Model engine product';
 
@@ -65,7 +65,7 @@ export function inferProductTypeLabel(product: Product): string {
 }
 
 export function buildSemanticProductName(product: Product): string {
-  const brand = normalizeWhitespace(product.brand);
+  const brand = isHouseBrand(product.brand) ? '' : normalizeWhitespace(product.brand);
   const storedName = normalizeWhitespace(product.name) || normalizeWhitespace(product.sku);
   const hasBrand = Boolean(brand && new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(brand)}(?:[^a-z0-9]|$)`, 'i').test(storedName));
   return [hasBrand ? '' : brand, storedName].filter(Boolean).join(' ');
@@ -102,7 +102,7 @@ export function buildProductSeoDescription(product: Product, maxLength = 158): s
     const facts = Object.fromEntries(getProductFacts(product, product.category?.slug).map((fact) => [fact.key, fact.value]));
     const buildFact = [facts.build, facts.parts ? `${facts.parts} parts` : ''].filter(Boolean).join(', ');
     const extras = [
-      brand && !new RegExp(escapeRegExp(brand), 'i').test(text) ? `By ${brand}.` : '',
+      brand && !isHouseBrand(brand) && !new RegExp(escapeRegExp(brand), 'i').test(text) ? `By ${brand}.` : '',
       buildFact ? `${buildFact}.` : '',
       facts.power ? `Power: ${facts.power}.` : '',
       product.category?.name ? `${product.category.name} at Kavten.` : 'At Kavten.',

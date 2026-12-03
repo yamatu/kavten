@@ -17,6 +17,7 @@ const NON_DEFAULT_LOCALE_SEGMENTS = [
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  skipTrailingSlashRedirect: true,
 
   // ISR pages and the fetch Data Cache live in a bounded in-memory LRU instead
   // of being written to .next/ on disk forever (see cache-handler.js). Size via
@@ -136,6 +137,11 @@ const nextConfig: NextConfig = {
     // Cache generated responsive variants so the Hero LCP is not reprocessed
     // on every deployment request or repeat crawl.
     minimumCacheTTL: 86400,
+    // Subset of the Next defaults (so already-optimised variants stay cached).
+    // Product images never render wider than ~1000px, so the 2048/3840 steps
+    // only bloated every srcset in the HTML.
+    deviceSizes: [640, 828, 1080, 1200, 1920],
+    imageSizes: [32, 64, 128, 256, 384],
     // Only hosts that are genuinely used are allowed. `remotePatterns` is an
     // allowlist for the image optimizer, so every extra entry is an SSRF-ish
     // surface plus wasted optimizer cache space.

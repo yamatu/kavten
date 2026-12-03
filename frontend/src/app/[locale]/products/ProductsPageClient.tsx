@@ -9,13 +9,12 @@ import {
   Squares2X2Icon,
   ListBulletIcon,
   ShoppingCartIcon,
-  HeartIcon,
   EyeIcon
 } from '@heroicons/react/24/outline';
-import { HeartIcon as HeartIconSolid } from '@heroicons/react/24/solid';
 import Layout from '@/components/layout/Layout';
 import StoreProductCard from '@/components/store/StoreProductCard';
 import { STORE_CATEGORIES, categoryHref, categoryLabelKey } from '@/lib/store-catalog';
+import CategoryIcon from '@/components/store/CategoryIcon';
 import SmartPagination from '@/components/ui/SmartPagination';
 import CategoryFilterTree from '@/components/categories/CategoryFilterTree';
 import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, hasProductPrice, productPathSegment } from '@/lib/utils';
@@ -23,6 +22,25 @@ import { useCartStore } from '@/store/cart.store';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
 import { buildProductListingPath, normalizeProductPageSize, PRODUCT_PAGE_SIZES } from '@/lib/product-listing';
 import type { Category, Product } from '@/types';
+
+// Sorting is done by the API so it covers the whole catalogue, not only the
+// products on the current page. Keys match the <select> option values.
+const SORT_OPTIONS: Record<string, { sort_by?: string; sort_dir?: string }> = {
+  featured: {},
+  created_at: { sort_by: 'created_at', sort_dir: 'desc' },
+  price_asc: { sort_by: 'price', sort_dir: 'asc' },
+  price_desc: { sort_by: 'price', sort_dir: 'desc' },
+  name: { sort_by: 'name', sort_dir: 'asc' },
+  name_desc: { sort_by: 'name', sort_dir: 'desc' },
+};
+
+function sortKeyFromParams(params: { [key: string]: string | string[] | undefined }): string {
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) || '';
+  const by = first(params.sort_by);
+  const dir = first(params.sort_dir) === 'asc' ? 'asc' : 'desc';
+  const hit = Object.entries(SORT_OPTIONS).find(([, option]) => option.sort_by === by && option.sort_dir === dir);
+  return hit ? hit[0] : 'featured';
+}
 
 interface ProductsPageClientProps {
   initialData: {
@@ -45,12 +63,11 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
 
   const [searchQuery, setSearchQuery] = useState(initialData.searchQuery);
   const selectedCategory = initialData.selectedCategory;
-  const [sortBy, setSortBy] = useState('featured');
+  const sortBy = sortKeyFromParams(searchParams);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const currentPage = initialData.currentPage;
   const pageSize = initialData.pageSize;
-  const [favorites, setFavorites] = useState<number[]>([]);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 
@@ -60,29 +77,8 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
     setSearchQuery(initialData.searchQuery);
   }, [initialData.searchQuery]);
 
-  // Client-side sorting only (filtering is done server-side)
-  const sortedProducts = [...initialData.products].sort((a, b) => {
-    switch (sortBy) {
-      case 'name_desc':
-        return b.name.localeCompare(a.name);
-      case 'price_asc':
-        return a.price - b.price;
-      case 'price_desc':
-        return b.price - a.price;
-      case 'created_at':
-        return new Date(b.created_at || b.updated_at).getTime() - new Date(a.created_at || a.updated_at).getTime();
-      case 'stock_desc':
-        return (b.stock_quantity || 0) - (a.stock_quantity || 0);
-      case 'featured':
-        // Featured products first, then by name
-        if (a.is_featured && !b.is_featured) return -1;
-        if (!a.is_featured && b.is_featured) return 1;
-        return a.name.localeCompare(b.name);
-      case 'name':
-      default:
-        return a.name.localeCompare(b.name);
-    }
-  });
+  // Already filtered, sorted and paginated by the API.
+  const sortedProducts = initialData.products;
 
   // Use server-side pagination data
   const totalPages = initialData.totalPages;
@@ -93,18 +89,9 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
     addItem(product, 1);
   };
 
-  const toggleFavorite = (productId: number) => {
-    setFavorites(prev =>
-      prev.includes(productId)
-        ? prev.filter(id => id !== productId)
-        : [...prev, productId]
-    );
-  };
-
   const clearAllFilters = () => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     setSearchQuery('');
-    setSortBy('name');
 
     // Update URL
     router.push(href(buildProductListingPath({}, { page_size: pageSize })));
@@ -142,6 +129,14 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
     })), { scroll: false });
   };
 
+  const handleSortChange = (value: string) => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    const option = SORT_OPTIONS[value] || {};
+    router.push(href(buildProductListingPath(searchParams, {
+      sort_by: option.sort_by, sort_dir: option.sort_dir, page: 1, search: searchQuery.trim(),
+    })), { scroll: false });
+  };
+
   // Handle pagination with URL update
   const getPageHref = (page: number) => href(buildProductListingPath(searchParams, { page }));
   const handlePageChange = (page: number) => router.push(getPageHref(page), { scroll: false });
@@ -158,31 +153,31 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
     <Layout>
       <div className="site-page-shell min-h-screen">
         <div className="kv-dots border-b-2 border-[var(--site-ink)] bg-[var(--site-cream)]">
-          <div className="kv-container py-10 lg:py-14">
-            <span className="kv-kicker">{t('nav.products')}</span>
-            <h1 className="kv-display mt-4 text-4xl font-extrabold text-[var(--site-ink)] sm:text-5xl">
+          <div className="kv-container py-4 sm:py-10 lg:py-14">
+            <span className="kv-kicker hidden sm:inline-flex">{t('nav.products')}</span>
+            <h1 className="kv-display text-2xl font-extrabold text-[var(--site-ink)] sm:mt-4 sm:text-5xl">
               {initialData.searchQuery ? `“${initialData.searchQuery}”` : t('store.list.title')}
             </h1>
-            <p className="mt-3 max-w-2xl text-[var(--site-muted)]">{t('store.list.text')}</p>
-            <div className="kv-scrollbar-none -mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1">
+            <p className="mt-2 hidden max-w-2xl text-sm sm:block text-[var(--site-muted)] sm:mt-3 sm:line-clamp-none sm:text-base">{t('store.list.text')}</p>
+            <div className="kv-scrollbar-none -mx-1 mt-6 hidden gap-2 overflow-x-auto px-1 pb-1 sm:flex">
               <Link href={href('/products')} className={`kv-chip ${!initialData.searchQuery && !selectedCategory ? 'kv-chip-active' : ''}`}>
                 {t('store.allProducts')} <span className="opacity-70">{!initialData.searchQuery && !selectedCategory ? totalProducts : ''}</span>
               </Link>
               {STORE_CATEGORIES.map((category) => (
                 <Link key={category.slug} href={href(categoryHref(category.slug))} className="kv-chip">
-                  <span aria-hidden>{category.emoji}</span> {t(categoryLabelKey(category.slug))}
+                  <CategoryIcon slug={category.slug} className="h-4 w-4 text-[var(--site-primary)]" /> {t(categoryLabelKey(category.slug))}
                 </Link>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="kv-container py-8">
+        <div className="kv-container py-5 lg:py-8">
           <div className="flex flex-col lg:flex-row gap-8">
             {/* Sidebar Filters */}
-            <div className="lg:w-64 space-y-6">
-              {/* Search */}
-              <div className="site-panel p-6">
+            <div className="hidden space-y-6 lg:block lg:w-64 lg:shrink-0">
+              {/* Search (mobile visitors use the header search) */}
+              <div className="site-panel hidden p-6 lg:block">
                 <h3 className="text-lg font-semibold text-slate-950 mb-4">{t('products.search')}</h3>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -204,8 +199,8 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
               </div>
 
               {/* Categories */}
-              <div className="site-panel p-6">
-                <h3 className="text-lg font-semibold text-slate-950 mb-4">{t('nav.categories')}</h3>
+              <div className="site-panel hidden p-6 lg:block">
+                <h3 className="mb-4 hidden text-lg font-semibold text-slate-950 lg:block">{t('nav.categories')}</h3>
                 <CategoryFilterTree
                   collapsibleOnMobile
                   tree={initialData.categories}
@@ -213,6 +208,7 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
                   onSelectCategory={(id) => handleCategoryChange(id ? String(id) : '')}
                   storageKey="products-category-open-ids"
                   allLabel={t('footer.allProducts')}
+                  mobileLabel={t('nav.categories')}
                 />
               </div>
 
@@ -222,12 +218,12 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
             {/* Main Content */}
             <div className="min-w-0 flex-1">
               {/* Enhanced Toolbar */}
-              <div className="site-toolbar mb-6 p-3 sm:p-4">
-                <div className="flex flex-col gap-3 sm:gap-4">
+              <div className="site-toolbar mb-4 p-2.5 sm:mb-6 sm:p-4">
+                <div className="flex flex-col gap-2 sm:gap-4">
                   {/* Top row - Results info and view controls */}
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:items-center">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="min-w-0 text-sm text-slate-700">
+                      <span className="min-w-0 text-xs text-slate-700 sm:text-sm">
                         {t('products.showing', { shown: sortedProducts.length, total: totalProducts })}
                         {(searchQuery || selectedCategory) && (
                           <span className="text-slate-500"> ({t('products.filtered')})</span>
@@ -267,18 +263,18 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
                       {/* Sort */}
                       <select
                         value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
+                        onChange={(e) => handleSortChange(e.target.value)}
+                        aria-label={t('products.sortFeatured')}
                         className="site-select w-full px-3 py-2 text-sm sm:w-auto"
                       >
+                        <option value="featured">{t('products.sortFeatured')}</option>
                         <option value="name">{t('products.sortNameAsc')}</option>
                         <option value="name_desc">{t('products.sortNameDesc')}</option>
                         <option value="price_asc">{t('products.sortPriceAsc')}</option>
                         <option value="price_desc">{t('products.sortPriceDesc')}</option>
                         <option value="created_at">{t('products.sortNewest')}</option>
-                        <option value="stock_desc">{t('products.sortStock')}</option>
-                        <option value="featured">{t('products.sortFeatured')}</option>
                       </select>
-                      <label className="flex shrink-0 items-center gap-2 text-sm text-slate-700">
+                      <label className="hidden shrink-0 items-center gap-2 text-sm text-slate-700 sm:flex">
                         <span>{t('products.show')}</span>
                         <select
                           value={pageSize}
@@ -301,7 +297,7 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
                           {t('products.clearFilters')}
                         </button>
                       )}
-                      <div className="text-sm text-slate-500">
+                      <div className="hidden text-sm text-slate-500 sm:block">
                         {t('products.pageOf', { page: currentPage, total: totalPages })}
                       </div>
                     </div>
@@ -327,7 +323,7 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
                               (product.image_urls && product.image_urls.length > 0) ? product.image_urls : (product.images || []),
                               getDefaultProductImageWithSku(product.sku)
                             )}
-                            alt={`${product.name} - ${product.sku} | Professional ${product.category?.name || 'Industrial'} Part | In Stock at Kavten`}
+                            alt={product.name}
                             width={120}
                             height={120}
                             sizes="120px"
@@ -360,16 +356,6 @@ export default function ProductsPageClient({ initialData, searchParams }: Produc
                             )}
                           </div>
                           <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => toggleFavorite(product.id)}
-                              className="site-secondary-action h-9 w-9"
-                            >
-                              {favorites.includes(product.id) ? (
-                                <HeartIconSolid className="h-5 w-5 text-red-500" />
-                              ) : (
-                                <HeartIcon className="h-5 w-5" />
-                              )}
-                            </button>
                             <Link
                               href={href(`/products/${productPathSegment(product)}`)}
                               className="site-secondary-action h-9 w-9"

@@ -6,11 +6,13 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 
-import { useCart } from '@/store/cart.store';
+import { useCart, cartItemUnitPrice, useRefreshCartPrices } from '@/store/cart.store';
 import { OrderService, OrderCreateRequest } from '@/services/order.service';
 import { ShippingRateService } from '@/services/shipping-rate.service';
 import Layout from '@/components/layout/Layout';
 import PayPalCheckout from '@/components/checkout/PayPalCheckout';
+import CouponField from '@/components/checkout/CouponField';
+import type { CouponValidateResponse } from '@/services/coupon.service';
 import { formatCurrency } from '@/lib/utils';
 import { Order } from '@/types';
 import { getErrorMessage } from '@/lib/errors';
@@ -43,6 +45,7 @@ interface GuestCheckoutForm {
 export default function GuestCheckoutPage() {
   const router = useRouter();
   const { items, total, clearCart } = useCart();
+  useRefreshCartPrices();
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [step, setStep] = useState<'form' | 'payment' | 'success'>('form');
@@ -51,6 +54,7 @@ export default function GuestCheckoutPage() {
   const [shippingCountries, setShippingCountries] = useState<Array<{ country_code: string; country_name: string; currency: string }>>([]);
   const [freeShippingCodes, setFreeShippingCodes] = useState<string[]>([]);
   const [shippingFee, setShippingFee] = useState(0);
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidateResponse | null>(null);
 
   const {
     register,
@@ -194,9 +198,11 @@ export default function GuestCheckoutPage() {
         notes: [data.company ? `Company: ${data.company}` : '', data.notes || ''].filter(Boolean).join('\n'),
         items: items.map(item => ({
           product_id: item.product.id,
+          variant_id: item.variant?.id || undefined,
           quantity: item.quantity,
-          unit_price: item.product.price,
+          unit_price: cartItemUnitPrice(item),
         })),
+        coupon_code: appliedCoupon?.valid ? appliedCoupon.code : undefined,
       };
 
       const order = await OrderService.createOrder(orderData);
@@ -232,7 +238,8 @@ export default function GuestCheckoutPage() {
   };
 
   const isFreeShipping = freeShippingCodes.includes(shippingCountry);
-  const grandTotal = total + (isFreeShipping ? 0 : shippingFee);
+  const couponDiscount = appliedCoupon?.valid ? Number(appliedCoupon.discount_amount) || 0 : 0;
+  const grandTotal = Math.max(0, total - couponDiscount) + (isFreeShipping ? 0 : shippingFee);
 
   if (items.length === 0 && step !== 'success') return null;
 
@@ -439,9 +446,9 @@ export default function GuestCheckoutPage() {
                     <h2 className="text-lg font-semibold text-gray-900 mb-4">Order Summary</h2>
                     <div className="space-y-3 mb-4">
                       {items.map((item) => (
-                        <div key={item.product.id} className="flex justify-between text-sm">
-                          <span className="text-gray-600 truncate mr-2">{item.product.name} x{item.quantity}</span>
-                          <span className="font-medium whitespace-nowrap">{formatCurrency(item.product.price * item.quantity)}</span>
+                        <div key={`${item.product.id}:${item.variant?.id || 0}`} className="flex justify-between text-sm">
+                          <span className="text-gray-600 truncate mr-2">{item.product.name}{item.variant ? ` (${item.variant.name})` : ''} x{item.quantity}</span>
+                          <span className="font-medium whitespace-nowrap">{formatCurrency(cartItemUnitPrice(item) * item.quantity)}</span>
                         </div>
                       ))}
                     </div>
@@ -450,6 +457,18 @@ export default function GuestCheckoutPage() {
                         <span className="text-gray-600">Subtotal</span>
                         <span>{formatCurrency(total)}</span>
                       </div>
+                      <CouponField
+                        subtotal={total}
+                        customerEmail={watch('customer_email') || ''}
+                        applied={appliedCoupon}
+                        onApplied={setAppliedCoupon}
+                      />
+                      {couponDiscount > 0 ? (
+                        <div className="flex justify-between text-sm text-emerald-700">
+                          <span>Coupon {appliedCoupon?.code}</span>
+                          <span>−{formatCurrency(couponDiscount)}</span>
+                        </div>
+                      ) : null}
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-600 flex items-center"><TruckIcon className="h-4 w-4 mr-1" />Shipping</span>
                         {shippingCountry ? (

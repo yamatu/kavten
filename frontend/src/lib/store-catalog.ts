@@ -5,14 +5,13 @@ export type StoreSubcategory = { id: number; slug: string };
 export type StoreCategory = {
   id: number;
   slug: string;
-  emoji: string;
   tone: string;
   children: StoreSubcategory[];
 };
 
 export const STORE_CATEGORIES: StoreCategory[] = [
   {
-    id: 1, slug: 'model-engines', emoji: '⚙️', tone: '#FDE7E4',
+    id: 1, slug: 'model-engines', tone: '#FDF1EE',
     children: [
       { id: 11, slug: 'v8-engines' },
       { id: 12, slug: 'v12-v6-engines' },
@@ -23,7 +22,7 @@ export const STORE_CATEGORIES: StoreCategory[] = [
     ],
   },
   {
-    id: 2, slug: 'stirling-engines', emoji: '🔥', tone: '#FFF1CC',
+    id: 2, slug: 'stirling-engines', tone: '#FDF6E4',
     children: [
       { id: 21, slug: 'single-cylinder-stirling' },
       { id: 22, slug: 'multi-cylinder-stirling' },
@@ -32,9 +31,9 @@ export const STORE_CATEGORIES: StoreCategory[] = [
       { id: 25, slug: 'vacuum-engines' },
     ],
   },
-  { id: 3, slug: 'steam-engines', emoji: '♨️', tone: '#E8EEF5', children: [] },
+  { id: 3, slug: 'steam-engines', tone: '#F3F5F8', children: [] },
   {
-    id: 4, slug: 'rc-vehicles', emoji: '🏎️', tone: '#E3F3EC',
+    id: 4, slug: 'rc-vehicles', tone: '#F1F7F4',
     children: [
       { id: 41, slug: 'rc-cars-trucks' },
       { id: 42, slug: 'rc-helicopters' },
@@ -43,9 +42,9 @@ export const STORE_CATEGORIES: StoreCategory[] = [
       { id: 45, slug: 'rc-boats' },
     ],
   },
-  { id: 5, slug: '3d-metal-model-kits', emoji: '🧩', tone: '#EEE8F7', children: [] },
+  { id: 5, slug: '3d-metal-model-kits', tone: '#F5F3FA', children: [] },
   {
-    id: 6, slug: 'science-stem-kits', emoji: '🔬', tone: '#E4F1F8',
+    id: 6, slug: 'science-stem-kits', tone: '#F1F6FA',
     children: [
       { id: 61, slug: 'tesla-coils' },
       { id: 62, slug: 'science-experiments' },
@@ -53,7 +52,7 @@ export const STORE_CATEGORIES: StoreCategory[] = [
     ],
   },
   {
-    id: 7, slug: 'parts-accessories', emoji: '🔧', tone: '#F1EDE6',
+    id: 7, slug: 'parts-accessories', tone: '#F6F3ED',
     children: [
       { id: 71, slug: 'engine-parts' },
       { id: 72, slug: 'stirling-steam-parts' },

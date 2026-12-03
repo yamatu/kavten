@@ -144,6 +144,13 @@ export default function AccountPage() {
                       <Cog6ToothIcon className="mr-3 h-5 w-5 text-gray-400" />
                       Profile Settings
                     </Link>
+                    <Link
+                      href="/account/community"
+                      className="group flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-50"
+                    >
+                      <img src={customer?.avatar_url || '/images/avatars/default-1.svg'} alt="" className="mr-3 h-5 w-5 rounded-full" />
+                      Community Profile
+                    </Link>
                   </nav>
                 </div>
               </div>

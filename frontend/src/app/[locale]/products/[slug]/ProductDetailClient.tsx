@@ -21,6 +21,9 @@ import Layout from '@/components/layout/Layout';
 import ProductImageViewer from '@/components/product/ProductImageViewer';
 import ProductReviews, { RatingStars, summarizeReviews } from '@/components/product/ProductReviews';
 import ProductSEO from '@/components/seo/ProductSEO';
+import ProductConfigurator, { defaultVariant } from '@/components/product/ProductConfigurator';
+import ProductVideos, { PLAY_PRODUCT_VIDEO_EVENT, parseProductVideos } from '@/components/product/ProductVideos';
+import { PlayCircleIcon } from '@heroicons/react/24/solid';
 import { ProductService } from '@/services/product.service';
 import { CategoryService } from '@/services/category.service';
 import { ShippingRateService } from '@/services/shipping-rate.service';
@@ -38,6 +41,7 @@ import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, hasP
 import { useCartStore } from '@/store/cart.store';
 import { useRouter } from 'next/navigation';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
+import PromoCountdown from '@/components/store/promo/PromoCountdown';
 import { hasTranslationForLocale, localizeCategoryContent, localizeProductContent } from '@/lib/i18n/content';
 import { buildSemanticProductName, inferProductTypeLabel } from '@/lib/product-seo';
 import { stripDuplicateGeneratedSections } from '@/lib/product-description';
@@ -146,6 +150,10 @@ export default function ProductDetailClient({
   const policyConfirmed = isCommercePolicyConfirmed(commercePolicy);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity] = useState(1);
+  // Phones: once the main buy buttons scroll away, show a compact sticky bar.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [showStickyBuy, setShowStickyBuy] = useState(false);
+  const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
 
   const [shippingCountry, setShippingCountry] = useState('');
   const [shippingQuote, setShippingQuote] = useState<ShippingQuote | null>(null);
@@ -171,6 +179,15 @@ export default function ProductDetailClient({
     refetchOnMount: false,
     retry: false,
   });
+  useEffect(() => {
+    const node = actionsRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowStickyBuy(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [product?.id, isLoading]);
 
   // Category + breadcrumb normally come from the server; the trail endpoint is
   // a small fallback (never the full category tree or the category's products).
@@ -309,15 +326,22 @@ export default function ProductDetailClient({
     setCountryDropdownOpen(false);
   }, []);
 
+  const cartVariantFor = (p: Product) => {
+    const v = (p.variants || []).find((x) => x.id === selectedVariantId) || defaultVariant(p.variants);
+    return v ? { id: v.id, name: v.name, price: Number(v.price) } : null;
+  };
+
   const handleWhatsAppInquiry = () => {
     if (!product) return;
+    const chosen = cartVariantFor(product);
     const url = typeof window !== 'undefined' ? window.location.href : '';
     const text = [
       `Hi, I'd like to inquire about this product:`,
       ``,
       `Product: ${computedHeading}`,
       `SKU: ${product.sku}`,
-      hasProductPrice(product) ? `Price: ${formatCurrency(product.price)}` : `Price: Please quote`,
+      ...(chosen ? [`Configuration: ${chosen.name}`] : []),
+      hasProductPrice(product) ? `Price: ${formatCurrency(chosen?.price ?? product.price)}` : `Price: Please quote`,
       ``,
       `Link: ${url}`,
       ``,
@@ -328,13 +352,13 @@ export default function ProductDetailClient({
 
   const handleBuyNow = () => {
     if (!product || !hasProductPrice(product)) return;
-    addItem(product, quantity);
+    addItem(product, quantity, cartVariantFor(product));
     router.push('/checkout/guest');
   };
 
   const handleAddToCart = () => {
     if (product && hasProductPrice(product)) {
-      addItem(product, quantity);
+      addItem(product, quantity, cartVariantFor(product));
     }
   };
 
@@ -418,6 +442,14 @@ export default function ProductDetailClient({
   ].filter(Boolean);
   const computedHeading = buildSemanticProductName(semanticProduct) || headingParts.join(' ').replace(/\s+/g, ' ').trim();
   const canPurchase = hasProductPrice(product);
+  const activeVariants = (product.variants || []).filter((v) => v.is_active !== false && Number(v.price) > 0);
+  const selectedVariant = activeVariants.find((v) => v.id === selectedVariantId) || defaultVariant(activeVariants);
+  const displayPrice = selectedVariant ? Number(selectedVariant.price) : product.price;
+  const rawComparePrice = selectedVariant ? selectedVariant.compare_price : product.compare_price;
+  const displayComparePrice = rawComparePrice && Number(rawComparePrice) > displayPrice ? Number(rawComparePrice) : null;
+  const percentOff = displayComparePrice ? Math.round(((displayComparePrice - displayPrice) / displayComparePrice) * 100) : 0;
+  const promotion = product.promotion;
+  const productVideos = parseProductVideos(product.video_urls);
   // Keep this href identical during SSR and hydration. The SKU/model is enough
   // for the sales team to identify the quote request without leaking a runtime URL.
   const quoteEmailHref = `mailto:flora@kavten.com?subject=${encodeURIComponent(`Quote request: ${product.sku}`)}&body=${encodeURIComponent(`Hello, please provide price and lead time for ${computedHeading} (${product.sku}).`)}`;
@@ -507,6 +539,7 @@ export default function ProductDetailClient({
         <div className="max-w-7xl mx-auto px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
           <div className="lg:grid lg:grid-cols-2 lg:gap-x-8 lg:items-start">
             {/* Product Images */}
+            <div className="min-w-0">
             <ProductImageViewer
               images={images}
               productName={product.name}
@@ -516,6 +549,17 @@ export default function ProductDetailClient({
               productSku={product.sku}
               categoryName={categoryName}
             />
+            {productVideos.length > 0 && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent(PLAY_PRODUCT_VIDEO_EVENT, { detail: 0 }))}
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[var(--site-ink)] bg-white px-4 py-2.5 text-sm font-bold text-[var(--site-ink)] transition-colors hover:bg-slate-50"
+              >
+                <PlayCircleIcon className="h-5 w-5 text-red-600" aria-hidden="true" />
+                {productVideos.length > 1 ? `Watch ${productVideos.length} videos` : 'Watch the video'}
+              </button>
+            )}
+            </div>
 
             {/* Product Info */}
             <div className="site-detail-panel mt-4 px-4 py-5 sm:mt-8 sm:px-6 sm:py-6 lg:mt-0">
@@ -534,14 +578,32 @@ export default function ProductDetailClient({
               <div className="mt-3">
                 <h2 className="sr-only">{t('product.information')}</h2>
                 {canPurchase ? (
-                  <p className="text-2xl font-bold tracking-tight text-[var(--site-primary)] sm:text-3xl">{formatCurrency(product.price)}</p>
-                ) : (
+                  <p className="flex flex-wrap items-baseline gap-2 text-2xl font-bold tracking-tight text-[var(--site-primary)] sm:text-3xl">
+                    <span>{formatCurrency(displayPrice)}</span>
+                    {displayComparePrice ? <span className="text-base font-semibold text-slate-400 line-through">{formatCurrency(displayComparePrice)}</span> : null}
+                    {percentOff >= 1 ? <span className="rounded-full bg-[var(--site-primary)] px-2 py-0.5 text-xs font-extrabold text-white">−{percentOff}%</span> : null}
+                    {activeVariants.length > 1 && selectedVariant ? <span className="text-sm font-semibold text-slate-500">· {selectedVariant.name}</span> : null}
+                  </p>
+                ) : null}
+                {canPurchase && promotion && displayComparePrice ? (
+                  <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--site-ink)]">
+                    {promotion.label ? <span className="rounded-md bg-[var(--site-ink)] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">{promotion.label}</span> : null}
+                    {promotion.show_countdown && promotion.ends_at ? (
+                      <PromoCountdown to={promotion.ends_at} prefix="Offer ends in" className="text-[var(--site-primary)]" />
+                    ) : null}
+                  </p>
+                ) : null}
+                {!canPurchase ? (
                   <div>
                     <p className="text-xl font-bold text-[var(--site-primary)]">{t('product.contactForQuote')}</p>
                     <p className="mt-1 text-sm text-slate-600">{t('product.quotePriceHint')}</p>
                   </div>
-                )}
+                ) : null}
               </div>
+
+              {canPurchase && activeVariants.length > 1 ? (
+                <ProductConfigurator variants={activeVariants} selected={selectedVariant} onSelect={(v) => setSelectedVariantId(v.id)} />
+              ) : null}
 
               {/* SKU */}
               <div className="mt-4 space-y-1">
@@ -549,7 +611,7 @@ export default function ProductDetailClient({
               </div>
 
               {/* Actions: stacked full-width on phones, PayPal first. */}
-              <div className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:flex sm:flex-wrap sm:gap-3">
+              <div ref={actionsRef} className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-6 sm:flex sm:flex-wrap sm:gap-3">
                 {canPurchase && (
                   <button
                     type="button"
@@ -756,6 +818,7 @@ export default function ProductDetailClient({
 
           {/* Product Description — full width below the grid */}
           <div className="mt-6 space-y-6 sm:mt-12 sm:space-y-8">
+            <ProductVideos videos={productVideos} productName={computedHeading} />
             {/* Main Description */}
             <section>
               <h2 className="mb-3 text-lg font-semibold text-slate-950 sm:mb-4 sm:text-xl">{t('product.description')}</h2>
@@ -876,6 +939,16 @@ export default function ProductDetailClient({
 
             <ProductReviews productId={product.id} reviews={product.reviews} />
 
+            <section className="flex flex-col gap-3 rounded-2xl border-2 border-dashed border-[var(--site-ink)]/40 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div>
+                <h2 className="text-base font-bold text-slate-950">Questions about running or building this?</h2>
+                <p className="text-sm text-slate-600">Ask other makers and the Kavten team in the community forum.</p>
+              </div>
+              <Link href={localizedHref(`/forum/new?product=${product.id}&category=help`)} className="kv-btn kv-btn-red kv-btn-sm shrink-0 justify-center">
+                Ask the community
+              </Link>
+            </section>
+
             <section>
               <h2 className="mb-3 text-lg font-semibold text-slate-950 sm:mb-4 sm:text-xl">{t('product.explore')}</h2>
               <div className="site-detail-panel p-4 sm:p-6 flex flex-wrap gap-2 text-[13px] sm:gap-3 sm:text-sm">
@@ -948,6 +1021,24 @@ export default function ProductDetailClient({
           )}
         </div>
       </div>
+      {canPurchase && showStickyBuy ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[var(--site-ink)] bg-white/95 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(31,27,24,0.12)] backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-slate-600">{product.name}</p>
+              <p className="kv-display text-lg font-extrabold leading-tight text-[var(--site-ink)]">{formatCurrency(displayPrice)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="site-primary-action site-buy-action shrink-0 justify-center px-4 py-2.5 text-sm"
+            >
+              <ShoppingCartIcon className="mr-1.5 h-5 w-5" />
+              {t('common.addToCart')}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </Layout>
   );
 }

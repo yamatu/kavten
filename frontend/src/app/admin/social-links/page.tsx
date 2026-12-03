@@ -5,9 +5,13 @@ import {
   FacebookIcon,
   InstagramIcon,
   LinkedInIcon,
+  TikTokIcon,
+  WhatsAppIcon,
   XIcon,
+  YouTubeIcon,
 } from '@/components/icons/SocialBrandIcons';
 import { useAdminI18n } from '@/lib/admin-i18n';
+import { queryKeys } from '@/lib/react-query';
 import { SocialLinksService, type SocialLinksPublicConfig } from '@/services';
 import { ArrowPathIcon, CheckIcon } from '@heroicons/react/24/outline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +28,9 @@ const EMPTY_FORM: SocialLinksPublicConfig = {
   facebook_url: '',
   instagram_url: '',
   linkedin_url: '',
+  youtube_url: '',
+  tiktok_url: '',
+  whatsapp_url: '',
 };
 
 const platforms: Array<{
@@ -36,6 +43,9 @@ const platforms: Array<{
   { key: 'facebook_url', name: 'Facebook', placeholder: 'https://www.facebook.com/your-page', Icon: FacebookIcon },
   { key: 'instagram_url', name: 'Instagram', placeholder: 'https://www.instagram.com/your-account', Icon: InstagramIcon },
   { key: 'linkedin_url', name: 'LinkedIn', placeholder: 'https://www.linkedin.com/company/your-company', Icon: LinkedInIcon },
+  { key: 'youtube_url', name: 'YouTube', placeholder: 'https://youtube.com/@your-channel', Icon: YouTubeIcon },
+  { key: 'tiktok_url', name: 'TikTok', placeholder: 'https://www.tiktok.com/@your-account', Icon: TikTokIcon },
+  { key: 'whatsapp_url', name: 'WhatsApp', placeholder: 'https://wa.me/message/XXXXXXXXXXX', Icon: WhatsAppIcon },
 ];
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -64,6 +74,9 @@ export default function AdminSocialLinksPage() {
       facebook_url: data.facebook_url || '',
       instagram_url: data.instagram_url || '',
       linkedin_url: data.linkedin_url || '',
+      youtube_url: data.youtube_url || '',
+      tiktok_url: data.tiktok_url || '',
+      whatsapp_url: data.whatsapp_url || '',
     });
   }, [data]);
 
@@ -80,6 +93,9 @@ export default function AdminSocialLinksPage() {
         facebook_url: form.facebook_url.trim(),
         instagram_url: form.instagram_url.trim(),
         linkedin_url: form.linkedin_url.trim(),
+        youtube_url: form.youtube_url.trim(),
+        tiktok_url: form.tiktok_url.trim(),
+        whatsapp_url: form.whatsapp_url.trim(),
       }),
     onSuccess: async (saved) => {
       setForm({
@@ -88,10 +104,15 @@ export default function AdminSocialLinksPage() {
         facebook_url: saved.facebook_url || '',
         instagram_url: saved.instagram_url || '',
         linkedin_url: saved.linkedin_url || '',
+        youtube_url: saved.youtube_url || '',
+        tiktok_url: saved.tiktok_url || '',
+        whatsapp_url: saved.whatsapp_url || '',
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['social-links'] }),
         queryClient.invalidateQueries({ queryKey: ['public', 'social-links'] }),
+        // The public footer reads the social-media endpoint, not this one.
+        queryClient.invalidateQueries({ queryKey: queryKeys.socialMedia.all() }),
       ]);
       toast.success(locale === 'zh' ? '社交媒体设置已保存' : 'Social media settings saved');
     },
@@ -115,6 +136,9 @@ export default function AdminSocialLinksPage() {
       facebook_url: data.facebook_url || '',
       instagram_url: data.instagram_url || '',
       linkedin_url: data.linkedin_url || '',
+      youtube_url: data.youtube_url || '',
+      tiktok_url: data.tiktok_url || '',
+      whatsapp_url: data.whatsapp_url || '',
     });
   };
 

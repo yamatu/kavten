@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import type { Metadata } from 'next';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { generateFAQSchema, generateBreadcrumbSchema } from '@/lib/structured-data';
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: { params: LocaleRouteParams }
   return {
     ...meta,
     alternates: { canonical, languages },
-    openGraph: { title: meta.openGraph?.title || title, description: padded, type: 'website', url: canonical },
+    openGraph: { title: meta.openGraph?.title || title, description: padded, type: 'website', images: DEFAULT_OG_IMAGES, url: canonical },
     twitter: { card: 'summary_large_image', title: meta.twitter?.title || title, description: padded },
     robots: { index: true, follow: true },
   };

@@ -24,14 +24,14 @@ export async function GET() {
     const articles = await getAllPublishedArticles('news')
 
     const urls = [
-      // News listing page
-      {
+      // News listing page (omitted while empty: the page is noindex then)
+      ...(articles.length > 0 ? [{
         pathname: '/news',
         lastModified: latestArticleModifiedAt(articles),
         changeFrequency: 'daily',
         priority: '0.8',
         availableLocales: ALL_PUBLIC_LOCALES,
-      },
+      }] : []),
       // Individual article pages
       ...articles.map((article) => ({
         pathname: article.public_path || `/news/${article.slug}`,

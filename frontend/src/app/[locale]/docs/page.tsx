@@ -7,8 +7,8 @@ import { translatePublicMessage } from '@/lib/i18n/messages';
 export async function generateMetadata({ params }: { params: LocaleRouteParams }): Promise<Metadata> {
   const { locale, canonical, languages } = await getLocalizedMetadataPaths(await resolveRouteLocale(params), '/docs');
   const title = translatePublicMessage(locale, 'docs.title');
-  const metadata = buildStaticPageMetadata('/docs', title, 'Documentation and technical resources for Kavten model engine products.', 'model engine documentation, CNC manuals, PLC HMI servo drive resources, product documents, Kavten docs');
-  // Legacy documentation page from the previous catalogue; kept reachable, not indexed.
+  const metadata = buildStaticPageMetadata('/docs', title, 'Documentation and user manuals for Kavten model engines, Stirling models, and RC kits.', 'model engine documentation, engine manuals, Stirling engine guides, Kavten docs');
+  // Legacy documentation page; kept reachable, not indexed.
   return { ...metadata, robots: { index: false, follow: true }, alternates: { canonical, languages }, openGraph: metadata.openGraph ? { ...metadata.openGraph, url: canonical } : undefined };
 }
 

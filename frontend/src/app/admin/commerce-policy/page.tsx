@@ -165,7 +165,7 @@ export default function AdminCommercePolicyPage() {
                     placeholder="GLOBAL"
                   />
                 </Field>
-                <Field label="Flat shipping rate">
+                <Field label="Flat shipping rate" hint="Charged per order at checkout for any country that has no shipping template (Admin → Shipping). 0 = free shipping. Also published to Google as the shipping rate.">
                   <input
                     type="number"
                     min={0}
@@ -236,7 +236,7 @@ export default function AdminCommercePolicyPage() {
                     className={inputClass}
                     value={form.return_window_text}
                     onChange={(e) => update('return_window_text', e.target.value)}
-                    placeholder="1 year"
+                    placeholder="30 days"
                   />
                 </Field>
                 <Field label="Who pays return shipping">

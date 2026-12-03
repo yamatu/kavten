@@ -51,7 +51,8 @@ func withProductPreloads(db *gorm.DB) *gorm.DB {
 	q := db.Preload("Category").
 		Preload("Attributes").
 		Preload("Translations").
-		Preload("PurchaseLinks", "is_active = ?", true)
+		Preload("PurchaseLinks", "is_active = ?", true).
+		Preload("Variants", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order ASC, id ASC") })
 	// Avoid 500 when product_images table is not present yet
 	if hasImagesTable() {
 		q = q.Preload("Images")
@@ -66,6 +67,9 @@ func withPublicProductPreloads(db *gorm.DB) *gorm.DB {
 		Preload("Translations").
 		Preload("Attributes", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order ASC") }).
 		Preload("PurchaseLinks", "is_active = ?", true).
+		Preload("Variants", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = ?", true).Order("sort_order ASC, id ASC")
+		}).
 		Preload("Reviews", func(db *gorm.DB) *gorm.DB {
 			// Public payload: never expose reviewer email, IP or account links.
 			return db.Select("id", "product_id", "customer_name", "rating", "review_title", "review_content",
@@ -204,6 +208,8 @@ func deserializeImageURLs(imageURLsJSON string) []string {
 type ProductResponse struct {
 	models.Product
 	ImageURLs []string `json:"image_urls"`
+	// Promotion is set on public responses when an automatic discount applies.
+	Promotion *services.PromotionBadge `json:"promotion,omitempty"`
 }
 
 // Helper function to convert Product to ProductResponse
@@ -361,7 +367,11 @@ func (pc *ProductController) GetProducts(c *gin.Context) {
 	// Convert products to response format with deserialized image URLs
 	var productResponses []ProductResponse
 	for _, product := range products {
-		productResponses = append(productResponses, convertToProductResponse(product))
+		resp := convertToProductResponse(product)
+		if isPublic {
+			applyPublicPricing(db, &resp)
+		}
+		productResponses = append(productResponses, resp)
 	}
 
 	// Calculate total pages
@@ -724,6 +734,9 @@ func (pc *ProductController) GetProduct(c *gin.Context) {
 
 	// Convert to response format with deserialized image URLs
 	productResponse := convertToProductResponse(product)
+	if isPublicRequest(c) {
+		applyPublicPricing(config.GetDB(), &productResponse)
+	}
 
 	c.JSON(http.StatusOK, models.APIResponse{
 		Success: true,
@@ -748,6 +761,9 @@ func (pc *ProductController) GetProductBySKU(c *gin.Context) {
 
 	// Convert to response format with deserialized image URLs
 	productResponse := convertToProductResponse(product)
+	if isPublicRequest(c) {
+		applyPublicPricing(config.GetDB(), &productResponse)
+	}
 
 	c.JSON(http.StatusOK, models.APIResponse{
 		Success: true,
@@ -773,6 +789,9 @@ func (pc *ProductController) GetProductBySKUQuery(c *gin.Context) {
 		return
 	}
 	productResponse := convertToProductResponse(product)
+	if isPublicRequest(c) {
+		applyPublicPricing(config.GetDB(), &productResponse)
+	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Product retrieved successfully", Data: productResponse})
 }
 
@@ -848,6 +867,8 @@ type BulkUpdateReq struct {
 	IsActive   *bool    `json:"is_active"`
 	IsFeatured *bool    `json:"is_featured"`
 	SEONoIndex *bool    `json:"seo_noindex"`
+	// TargetCategoryID moves the selection into another category.
+	TargetCategoryID *uint `json:"target_category_id"`
 	// Optional filters to select all matching records
 	Search             string `json:"search"`
 	CategoryID         string `json:"category_id"`
@@ -1028,6 +1049,14 @@ func (pc *ProductController) BulkUpdateProducts(c *gin.Context) {
 	}
 	if req.SEONoIndex != nil {
 		updates["seo_noindex"] = *req.SEONoIndex
+	}
+	if req.TargetCategoryID != nil {
+		var target models.Category
+		if err := config.GetDB().Select("id").First(&target, *req.TargetCategoryID).Error; err != nil {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Target category not found", Error: "invalid_category"})
+			return
+		}
+		updates["category_id"] = target.ID
 	}
 	commerceFields := req.commerceBulkFields()
 	if len(updates) == 0 && len(commerceFields) == 0 {

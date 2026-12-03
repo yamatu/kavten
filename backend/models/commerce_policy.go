@@ -40,8 +40,8 @@ type CommercePolicySetting struct {
 	// ReturnWindowDays is capped at 365 because it is published as
 	// MerchantReturnPolicy.merchantReturnDays, which schema.org consumers cap
 	// at one year for a finite return window.
-	ReturnWindowDays    int    `json:"return_window_days" gorm:"default:365"`
-	ReturnWindowText    string `json:"return_window_text" gorm:"size:80;default:'1 year'"`
+	ReturnWindowDays    int    `json:"return_window_days" gorm:"default:30"`
+	ReturnWindowText    string `json:"return_window_text" gorm:"size:80;default:'30 days'"`
 	ReturnShippingPayer string `json:"return_shipping_payer" gorm:"size:16;default:'shared'"` // shared | customer | merchant
 	ReturnPolicyCountry string `json:"return_policy_country" gorm:"size:2;default:'US'"`
 	ReturnPolicyNotes   string `json:"return_policy_notes" gorm:"type:text"`
@@ -94,8 +94,8 @@ func DefaultCommercePolicy() CommercePolicySetting {
 		ShippingCurrency:             "USD",
 		DefaultWarrantyPeriod:        "12 months",
 		DefaultLeadTime:              "4-5 DAYS",
-		ReturnWindowDays:             365,
-		ReturnWindowText:             "1 year",
+		ReturnWindowDays:             30,
+		ReturnWindowText:             "30 days",
 		ReturnShippingPayer:          ReturnShippingPayerShared,
 		ReturnPolicyCountry:          "US",
 		PriceSyncEnabled:             false,

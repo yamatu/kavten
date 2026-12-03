@@ -3,9 +3,9 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"kavten-backend/models"
 	"kavten-backend/utils"
-	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -1002,32 +1002,31 @@ func createDefaultCompanyProfile() {
 	// Create default company profile
 	defaultProfile := models.CompanyProfile{
 		CompanyName:       "Kavten",
-		CompanySubtitle:   "Industrial Automation Specialists",
-		EstablishmentYear: "2007",
-		Location:          "Kunshan, China",
-		WorkshopSize:      "3,500sqm",
-		Description1:      "Since 2007, Kavten has helped maintenance teams source current, legacy and obsolete automation parts, verify models and coordinate inspection, repair evaluation and worldwide delivery.",
-		Description2:      "We support multiple automation brands with 27 workers, 10 sales professionals and more than 100,000 items regularly stocked. Daily parcel volume is around 50-100 pieces, with testing, repair and worldwide delivery support.",
-		Achievement:       "Multi-Brand Automation Parts Supplier",
+		CompanySubtitle:   "Model Engines, RC Vehicles & Mechanical Kits",
+		EstablishmentYear: "2019",
+		Location:          "Worldwide Online Dispatch",
+		WorkshopSize:      "1,500+ SKUs",
+		Description1:      "Kavten stocks working model engines, Stirling and live steam models, RC vehicles, 3D metal assembly kits, and matching spare parts from CISON, ENJOMOR, TOYAN, RETROL, SEMTO, TECHING, and 15+ brands.",
+		Description2:      "Every engine, glass cylinder, and assembly kit is carefully packed with protective foam and shipped worldwide with tracking.",
+		Achievement:       "1,500+ Model Engines, Kits & Spare Parts",
 		Stats: models.CompanyStatsArray{
-			{Icon: "CalendarIcon", Value: "2007", Label: "Established", Description: "Founded in Kunshan, China"},
-			{Icon: "UserGroupIcon", Value: "27", Label: "Workers", Description: "Professional team"},
-			{Icon: "UserGroupIcon", Value: "10", Label: "Sales Staff", Description: "Dedicated sales team"},
-			{Icon: "ArchiveBoxIcon", Value: "100,000", Label: "Items Stocked", Description: "Regular inventory"},
-			{Icon: "TruckIcon", Value: "50-100", Label: "Daily Parcels", Description: "Shipments per day"},
+			{Icon: "CalendarIcon", Value: "2019", Label: "Active Since", Description: "Dedicated to model engine builders"},
+			{Icon: "ArchiveBoxIcon", Value: "1,500+", Label: "Products Stocked", Description: "Engines, RC models, kits & parts"},
+			{Icon: "SparklesIcon", Value: "15+", Label: "Engine Brands", Description: "CISON, ENJOMOR, TOYAN, RETROL & more"},
+			{Icon: "TruckIcon", Value: "Global", Label: "Tracked Shipping", Description: "DHL, FedEx & UPS worldwide delivery"},
 		},
 		Expertise: models.StringArray{
-			"AB & ABB Components",
-			"FANUC Systems",
-			"Mitsubishi Parts",
-			"Siemens Solutions",
-			"Quality Testing",
-			"Global Shipping",
+			"Working IC & Nitro Model Engines",
+			"Stirling & Live Steam Models",
+			"RC Cars, Helicopters & Tanks",
+			"3D Metal Assembly Kits",
+			"Matched Engine Spare Parts",
+			"Worldwide Express Shipping",
 		},
 		WorkshopFacilities: models.WorkshopFacilitiesArray{
-			{ID: "1", Title: "Modern Facility", Description: "State-of-the-art workshop with advanced equipment", ImageURL: "/api/placeholder/300/200"},
-			{ID: "2", Title: "Inventory Management", Description: "Organized storage for 100,000+ items", ImageURL: "/api/placeholder/300/200"},
-			{ID: "3", Title: "Quality Control", Description: "Rigorous testing and quality assurance", ImageURL: "/api/placeholder/300/200"},
+			{ID: "1", Title: "Protective Packing", Description: "Foam-lined export boxing for engines and glass parts", ImageURL: "/images/kavten-logo.png"},
+			{ID: "2", Title: "Curated Catalogue", Description: "Over 1,500 working models, kits, and spare components", ImageURL: "/images/kavten-logo.png"},
+			{ID: "3", Title: "Parts Support", Description: "Matched starters, clutches, carburetors, and ignition modules", ImageURL: "/images/kavten-logo.png"},
 		},
 	}
 
@@ -1132,5 +1131,15 @@ func MigratedModels() []interface{} {
 		&models.Article{},
 		&models.ArticleTranslation{},
 		&models.SitePage{},
+		// Community forum + product configurations
+		&models.ForumCategory{},
+		&models.ForumPost{},
+		&models.ForumReply{},
+		&models.ForumLike{},
+		&models.ForumReport{},
+		&models.ForumSetting{},
+		&models.ProductVariant{},
+		&models.Promotion{},
+		&models.SiteMerchandising{},
 	}
 }

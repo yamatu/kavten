@@ -16,6 +16,7 @@ export interface OrderCreateRequest {
   coupon_code?: string; // Optional coupon code
   items: Array<{
     product_id: number;
+    variant_id?: number;
     quantity: number;
     unit_price: number;
   }>;

@@ -34,7 +34,11 @@ func SetupRoutes(r *gin.Engine) {
 	dashboardController := controllers.NewDashboardController()
 	contactHandler := handlers.NewContactHandler(db)
 	couponController := &controllers.CouponController{}
+	merchController := &controllers.MerchandisingController{}
 	customerController := &controllers.CustomerController{}
+	forumController := &controllers.ForumController{}
+	forumAdminController := &controllers.ForumAdminController{}
+	productMediaController := &controllers.ProductMediaController{}
 	emailController := &controllers.EmailController{}
 	resendWebhookController := &controllers.ResendWebhookController{}
 	ticketController := &controllers.TicketController{}
@@ -158,7 +162,22 @@ func SetupRoutes(r *gin.Engine) {
 			public.GET("/site-pages/:pageKey", sitePageController.GetPublicPage)
 
 			// Storefront commercial promise (shipping / warranty / return policy)
+			// Storefront marketing: announcement bar / popup and homepage product picks.
+			public.GET("/merchandising", middleware.CachePublicGET(middleware.CacheTTLHomepage(), "cache:public:homepage:merch:"), merchController.GetPublicMerchandising)
+			public.GET("/merchandising/deals", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:products:merch_deals:"), merchController.GetDeals)
+			public.GET("/merchandising/home-products", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:products:merch_home:"), merchController.GetHomeProducts)
+
 			public.GET("/commerce-policy", middleware.CachePublicGET(middleware.CacheTTLHomepage(), "cache:public:commerce_policy:"), commercePolicyController.GetPublicSettings)
+		}
+
+		// Community forum (public read; viewer-specific "liked" flags, so not cached)
+		forum := v1.Group("/forum")
+		forum.Use(middleware.OptionalCustomerAuth(), middleware.IPRateLimit("forum_read", 300, time.Minute))
+		{
+			forum.GET("/categories", forumController.Categories)
+			forum.GET("/posts", forumController.ListPosts)
+			forum.GET("/posts/:id", forumController.GetPost)
+			forum.GET("/sitemap", forumController.Sitemap)
 		}
 
 		// PayPal inbound webhook (signature verified, no other auth).
@@ -275,6 +294,12 @@ func SetupRoutes(r *gin.Engine) {
 			products := admin.Group("/products")
 			products.Use(middleware.EditorOrAdmin())
 			{
+				// Purchasable configurations and product videos
+				products.GET("/:id/variants", productMediaController.GetVariants)
+				products.PUT("/:id/variants", productMediaController.SaveVariants)
+				products.GET("/:id/videos", productMediaController.GetVideos)
+				products.PUT("/:id/videos", productMediaController.SaveVideos)
+				products.POST("/videos/upload", productMediaController.UploadVideo)
 				// Bulk import (XLSX)
 				products.GET("/import/template", productController.DownloadImportTemplate)
 				products.POST("/import/xlsx", productController.ImportProductsXLSX)
@@ -730,6 +755,28 @@ func SetupRoutes(r *gin.Engine) {
 				contacts.DELETE("/:id", middleware.AdminOnly(), contactHandler.DeleteContact)
 			}
 
+			// Marketing: promotions, announcement bar / popup, homepage picks, category board.
+			merch := admin.Group("/merchandising")
+			merch.Use(middleware.EditorOrAdmin())
+			{
+				merch.GET("", merchController.GetSettings)
+				merch.PUT("", merchController.SaveSettings)
+				merch.POST("/lookup", merchController.LookupProducts)
+				merch.GET("/board", merchController.Board)
+				merch.POST("/board/action", merchController.BoardAction)
+				merch.GET("/brands", merchController.Brands)
+				merch.GET("/products/:id/pricing", merchController.ProductPricing)
+			}
+			promotions := admin.Group("/promotions")
+			promotions.Use(middleware.EditorOrAdmin())
+			{
+				promotions.GET("", merchController.ListPromotions)
+				promotions.POST("/preview", merchController.PreviewPromotion)
+				promotions.POST("", merchController.CreatePromotion)
+				promotions.PUT("/:id", merchController.UpdatePromotion)
+				promotions.DELETE("/:id", middleware.AdminOnly(), merchController.DeletePromotion)
+			}
+
 			// Coupon management (admin and editor access)
 			coupons := admin.Group("/coupons")
 			coupons.Use(middleware.EditorOrAdmin())
@@ -740,6 +787,33 @@ func SetupRoutes(r *gin.Engine) {
 				coupons.POST("", couponController.CreateCoupon)
 				coupons.PUT("/:id", couponController.UpdateCoupon)
 				coupons.DELETE("/:id", middleware.AdminOnly(), couponController.DeleteCoupon)
+			}
+
+			// Community forum moderation
+			forumAdmin := admin.Group("/forum")
+			forumAdmin.Use(middleware.EditorOrAdmin())
+			{
+				forumAdmin.GET("/stats", forumAdminController.Stats)
+				forumAdmin.GET("/categories", forumAdminController.ListCategories)
+				forumAdmin.POST("/categories", forumAdminController.SaveCategory)
+				forumAdmin.PUT("/categories/:id", forumAdminController.SaveCategory)
+				forumAdmin.DELETE("/categories/:id", forumAdminController.DeleteCategory)
+				forumAdmin.GET("/posts", forumAdminController.ListPosts)
+				forumAdmin.POST("/posts", forumAdminController.CreatePost)
+				forumAdmin.POST("/posts/bulk-status", forumAdminController.BulkPostStatus)
+				forumAdmin.GET("/posts/:id", forumAdminController.GetPost)
+				forumAdmin.PUT("/posts/:id", forumAdminController.UpdatePost)
+				forumAdmin.DELETE("/posts/:id", forumAdminController.DeletePost)
+				forumAdmin.POST("/posts/:id/replies", forumAdminController.CreateReply)
+				forumAdmin.GET("/replies", forumAdminController.ListReplies)
+				forumAdmin.POST("/replies/bulk-status", forumAdminController.BulkReplyStatus)
+				forumAdmin.PUT("/replies/:id", forumAdminController.UpdateReply)
+				forumAdmin.DELETE("/replies/:id", forumAdminController.DeleteReply)
+				forumAdmin.GET("/reports", forumAdminController.ListReports)
+				forumAdmin.PUT("/reports/:id/resolve", forumAdminController.ResolveReport)
+				forumAdmin.GET("/settings", forumAdminController.GetSettings)
+				forumAdmin.PUT("/settings", forumAdminController.UpdateSettings)
+				forumAdmin.PUT("/members/:id", forumAdminController.UpdateMember)
 			}
 
 			// Customer management (admin and editor access)
@@ -769,6 +843,8 @@ func SetupRoutes(r *gin.Engine) {
 			customer.POST("/register", middleware.IPRateLimit("customer_register", 10, time.Hour), customerController.Register)
 			customer.POST("/login", middleware.IPRateLimit("customer_login", 20, 15*time.Minute), customerController.Login)
 			customer.POST("/logout", customerController.Logout)
+			// Lets the registration form check a display name before the account exists.
+			customer.GET("/display-name/available", middleware.OptionalCustomerAuth(), middleware.IPRateLimit("display_name_check", 60, time.Minute), forumController.CheckDisplayName)
 			customer.POST("/password-reset/request", middleware.IPRateLimit("customer_pwreset_request", 5, time.Hour), customerController.RequestPasswordReset)
 			customer.POST("/password-reset/confirm", middleware.IPRateLimit("customer_pwreset_confirm", 10, time.Hour), customerController.ConfirmPasswordReset)
 
@@ -780,6 +856,21 @@ func SetupRoutes(r *gin.Engine) {
 				customerProtected.GET("/profile", customerController.GetProfile)
 				customerProtected.PUT("/profile", customerController.UpdateProfile)
 				customerProtected.POST("/change-password", customerController.ChangePassword)
+
+				// Community identity + forum participation
+				customerProtected.PUT("/community-profile", forumController.UpdateCommunityProfile)
+				customerProtected.GET("/display-name/check", forumController.CheckDisplayName)
+				customerProtected.POST("/avatar", middleware.IPRateLimit("customer_avatar", 20, time.Hour), forumController.UploadAvatar)
+				customerProtected.GET("/forum/my-posts", forumController.MyPosts)
+				customerProtected.POST("/forum/posts", middleware.IPRateLimit("forum_post", 20, time.Hour), forumController.CreatePost)
+				customerProtected.PUT("/forum/posts/:id", forumController.UpdatePost)
+				customerProtected.DELETE("/forum/posts/:id", forumController.DeletePost)
+				customerProtected.POST("/forum/posts/:id/replies", middleware.IPRateLimit("forum_reply", 60, time.Hour), forumController.CreateReply)
+				customerProtected.PUT("/forum/replies/:id", forumController.UpdateReply)
+				customerProtected.DELETE("/forum/replies/:id", forumController.DeleteReply)
+				customerProtected.POST("/forum/like", middleware.IPRateLimit("forum_like", 300, time.Hour), forumController.ToggleLike)
+				customerProtected.POST("/forum/report", middleware.IPRateLimit("forum_report", 30, time.Hour), forumController.Report)
+				customerProtected.POST("/forum/images", middleware.IPRateLimit("forum_image", 60, time.Hour), forumController.UploadImage)
 
 				// Customer orders
 				customerProtected.GET("/orders", orderController.GetMyOrders)

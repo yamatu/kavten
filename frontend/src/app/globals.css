@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fbf6ee;
-  --foreground: #16120f;
-  --site-ink: #16120f;
-  --site-muted: #6b6259;
-  --site-primary: #d7192a;
-  --site-primary-strong: #ac1020;
+  --background: #fbf7f0;
+  --foreground: #1f1b18;
+  --site-ink: #1f1b18;
+  --site-muted: #665d54;
+  --site-primary: #d11b2b;
+  --site-primary-strong: #a91321;
   --site-primary-deep: #5c0614;
-  --site-primary-soft: #fde7e4;
-  --site-sky: #ffc21a;
-  --site-accent: #16120f;
-  --site-accent-strong: #000000;
-  --site-accent-soft: #fff4d6;
-  --site-yellow: #ffc21a;
-  --site-cream: #fbf6ee;
-  --site-line: #e9dfd2;
+  --site-primary-soft: #fdebe8;
+  --site-sky: #f5c344;
+  --site-accent: #1f1b18;
+  --site-accent-strong: #110e0c;
+  --site-accent-soft: #fdf3d7;
+  --site-yellow: #f5c344;
+  --site-cream: #fbf7f0;
+  --site-sand: #f2ebe0;
+  --site-line: #e7ddd0;
   --site-panel: #ffffff;
   --site-radius-sm: 0.75rem;
   --site-radius: 1.1rem;
   --site-radius-lg: 1.75rem;
-  --site-shadow: 0 18px 40px -28px rgba(22, 18, 15, 0.45);
+  --site-shadow: 0 18px 40px -28px rgba(31, 27, 24, 0.28);
 }
 
 @theme inline {
@@ -911,41 +912,44 @@ body {
 @media (min-width: 640px) { .kv-container { padding-left: 1.5rem; padding-right: 1.5rem; } }
 @media (min-width: 1024px) { .kv-container { padding-left: 2rem; padding-right: 2rem; } }
 
-.kv-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-  border: 2px solid var(--site-ink); border-radius: 999px;
-  padding: 0.8rem 1.4rem; font-weight: 800; font-size: 0.95rem; line-height: 1;
-  box-shadow: 4px 4px 0 var(--site-ink);
-  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
-  white-space: nowrap;
-}
-.kv-btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--site-ink); }
-.kv-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--site-ink); }
-.kv-btn-red { background: var(--site-primary); color: #fff; }
-.kv-btn-yellow { background: var(--site-yellow); color: var(--site-ink); }
-.kv-btn-white { background: #fff; color: var(--site-ink); }
-.kv-btn-sm { padding: 0.55rem 0.95rem; font-size: 0.82rem; box-shadow: 3px 3px 0 var(--site-ink); }
+@layer components {
+  .kv-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    border: 2px solid rgba(31, 27, 24, 0.88); border-radius: 999px;
+    padding: 0.8rem 1.4rem; font-weight: 800; font-size: 0.95rem; line-height: 1;
+    box-shadow: 3px 3px 0 rgba(31, 27, 24, 0.2);
+    transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+    white-space: nowrap;
+  }
+  .kv-btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 rgba(31, 27, 24, 0.24); }
+  .kv-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(31, 27, 24, 0.2); }
+  .kv-btn-red { background: var(--site-primary); color: #fff; }
+  .kv-btn-yellow { background: var(--site-yellow); color: var(--site-ink); }
+  .kv-btn-white { background: #fff; color: var(--site-ink); }
+  .kv-btn-sm { padding: 0.55rem 0.95rem; font-size: 0.82rem; box-shadow: 2px 2px 0 rgba(31, 27, 24, 0.16); }
 
-.kv-card {
-  background: #fff; border: 2px solid var(--site-ink); border-radius: var(--site-radius);
-  box-shadow: 4px 4px 0 var(--site-ink);
+  .kv-card {
+    background: #fff; border: 2px solid rgba(31, 27, 24, 0.82); border-radius: var(--site-radius);
+    box-shadow: 4px 4px 0 rgba(31, 27, 24, 0.12);
+  }
+  .kv-chip {
+    flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+    border: 1.5px solid rgba(31, 27, 24, 0.72); border-radius: 999px; background: #fff;
+    padding: 0.35rem 0.8rem; font-size: 0.8rem; font-weight: 700;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+  .kv-chip:hover { background: var(--site-accent-soft); border-color: var(--site-ink); }
+  .kv-chip-active { background: var(--site-ink); color: #fff; }
+  .kv-chip-active:hover { background: var(--site-ink); }
+  .kv-kicker {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    border-radius: 999px; background: var(--site-yellow); color: var(--site-ink);
+    border: 1.5px solid rgba(31, 27, 24, 0.85);
+    padding: 0.3rem 0.85rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  }
 }
-.kv-chip {
-  display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;
-  border: 2px solid var(--site-ink); border-radius: 999px; background: #fff;
-  padding: 0.35rem 0.8rem; font-size: 0.8rem; font-weight: 700;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-.kv-chip:hover { background: var(--site-yellow); }
-.kv-chip-active { background: var(--site-ink); color: #fff; }
-.kv-chip-active:hover { background: var(--site-ink); }
-.kv-kicker {
-  display: inline-flex; align-items: center; gap: 0.5rem;
-  border-radius: 999px; background: var(--site-yellow); color: var(--site-ink);
-  border: 2px solid var(--site-ink);
-  padding: 0.3rem 0.85rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
-}
-.kv-dots { background-image: radial-gradient(rgba(22, 18, 15, 0.12) 1.4px, transparent 1.4px); background-size: 20px 20px; }
+.kv-dots { background-image: radial-gradient(rgba(31, 27, 24, 0.085) 1.3px, transparent 1.3px); background-size: 20px 20px; }
 .kv-dots-light { background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1.4px, transparent 1.4px); background-size: 20px 20px; }
 .kv-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13.5rem, 1fr); gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0.25rem 0.5rem 1.25rem 0.25rem; scrollbar-width: thin; }
 .kv-rail > * { scroll-snap-align: start; }
@@ -958,3 +962,10 @@ body {
 @media (prefers-reduced-motion: reduce) { .kv-float { animation: none; } }
 .kv-scrollbar-none { scrollbar-width: none; }
 .kv-scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* kv-mobile-fixes: two cards per row in horizontal shelves on phones, and let
+   long (translated) button labels wrap instead of overflowing the screen. */
+@media (max-width: 639px) {
+  .kv-rail { grid-auto-columns: 46%; gap: 0.75rem; }
+  .kv-btn { white-space: normal; text-align: center; line-height: 1.2; }
+}

@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import type { Metadata } from 'next';
 import PublicLayout from '@/components/layout/PublicLayout';
 import AboutPageView, { ABOUT_DESCRIPTION } from '@/components/pages/AboutPageView';
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: { params: LocaleRouteParams }
     title: { absolute: metaTitle },
     description: ABOUT_DESCRIPTION,
     alternates: { canonical, languages },
-    openGraph: { title: metaTitle, description: ABOUT_DESCRIPTION, url: canonical, type: 'website' },
+    openGraph: { title: metaTitle, description: ABOUT_DESCRIPTION, url: canonical, type: 'website', images: DEFAULT_OG_IMAGES },
   };
 }
 

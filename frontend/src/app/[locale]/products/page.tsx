@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
@@ -13,6 +14,7 @@ import { getLocalizedMetadataPaths, getLocalizedMetadataPathsWithQuery, resolveR
 import { normalizeProductPageSize } from '@/lib/product-listing';
 import { translatePublicMessage } from '@/lib/i18n/messages';
 import { localizeCategoryContent, localizeProductContent } from '@/lib/i18n/content';
+import { toCardProduct } from '@/lib/product-card';
 import { localizePublicPath, type PublicLocale } from '@/lib/i18n/config';
 
 type SearchParamValue = string | string[] | undefined;
@@ -168,7 +170,7 @@ export async function generateMetadata({ params: routeParams, searchParams }: {
         openGraph: {
           title: withSiteName(title),
           description,
-          type: 'website',
+          type: 'website', images: DEFAULT_OG_IMAGES,
           url: catUrl,
         },
         alternates: {
@@ -185,13 +187,13 @@ export async function generateMetadata({ params: routeParams, searchParams }: {
     if (brandCategory && brandPath) {
       const brandMetadataPaths = await getLocalizedMetadataPaths(requestLocale, brandPath);
       title = `${brandCategory.name} Model Engine Parts`;
-      description = `Browse ${brandCategory.name} model engine parts, current and obsolete models, compatibility support, repair evaluation, and worldwide shipping from Kavten.`;
+      description = `Browse ${brandCategory.name} model engines, assembly kits, spare parts, and accessories with worldwide shipping from Kavten.`;
       return {
         title,
         description,
         robots: { index: true, follow: true },
         keywords: `${brandCategory.name} model engines, ${brandCategory.name} engine kits, model engine parts, Kavten`,
-        openGraph: { title: withSiteName(title), description, type: 'website', url: brandMetadataPaths.canonical },
+        openGraph: { title: withSiteName(title), description, type: 'website', images: DEFAULT_OG_IMAGES, url: brandMetadataPaths.canonical },
         alternates: { canonical: brandMetadataPaths.canonical, languages: brandMetadataPaths.languages },
       };
     }
@@ -223,7 +225,7 @@ export async function generateMetadata({ params: routeParams, searchParams }: {
     openGraph: {
       title: withSiteName(title),
       description,
-      type: 'website',
+      type: 'website', images: DEFAULT_OG_IMAGES,
       url: defaultMetadataPaths.canonical,
     },
     alternates: {
@@ -254,6 +256,9 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
   const brand = getFirstParamValue(searchParams.brand);
   const page = Math.max(1, Number.parseInt(getFirstParamValue(searchParams.page) || '1', 10) || 1);
   const pageSize = normalizeProductPageSize(searchParams.page_size);
+  const sortByParam = getFirstParamValue(searchParams.sort_by);
+  const sortBy = (['created_at', 'price', 'name'] as const).find((value) => value === sortByParam);
+  const sortDir: 'asc' | 'desc' = getFirstParamValue(searchParams.sort_dir) === 'asc' ? 'asc' : 'desc';
 
   try {
     // Fetch products and categories in parallel to reduce TTFB
@@ -266,6 +271,7 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
         is_active: 'true',
         page,
         page_size: pageSize,
+        ...(sortBy ? { sort_by: sortBy, sort_dir: sortDir } : {}),
       }),
       CategoryService.getCategories(),
     ]);
@@ -274,7 +280,7 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
       // The catalogue must keep every active product visible in every
       // language. Translated fields override the English record when they
       // exist; missing translations fall back to the canonical product data.
-      products: (productsData.data || []).map((product) => localizeProductContent(product, locale)),
+      products: (productsData.data || []).map((product) => toCardProduct(localizeProductContent(product, locale))),
       totalPages: Math.max(1, Math.ceil((productsData.total || 0) / pageSize)),
       total: productsData.total || 0,
       categories: (categories || []).map((category) => toFilterTreeNode(localizeCategoryContent(category, locale))),
@@ -364,7 +370,7 @@ export default async function ProductsPage({
           'item': {
             '@type': 'WebPage',
             'name': product.name,
-            'description': product.description || `${product.name} - Professional industrial part`,
+            'description': product.description || `${product.name} - Working model engine & RC part`,
             'url': `${baseUrl}${localizePublicPath(`/products/${productPathSegment(product)}`, locale)}`,
           },
         })),

@@ -1,13 +1,13 @@
 package main
 
 import (
+	"io"
 	"kavten-backend/config"
 	"kavten-backend/controllers"
 	"kavten-backend/middleware"
 	"kavten-backend/routes"
 	"kavten-backend/services"
 	"kavten-backend/utils"
-	"io"
 	"log"
 	"net/http"
 	"os"
@@ -54,6 +54,7 @@ func main() {
 
 	// Connect to database
 	config.ConnectDatabase()
+	controllers.EnsureForumDefaults()
 	// Connect to Redis (optional: rate limit + cache)
 	config.ConnectRedis()
 	// Resume bounded AI SEO jobs that were queued or interrupted by a container

@@ -1,16 +1,17 @@
 import PublicLayout from '@/components/layout/PublicLayout';
 import HomeHero from '@/components/store/home/HomeHero';
 import HomeCategoryTiles from '@/components/store/home/HomeCategoryTiles';
-import { CategoryShelf, FeaturedGrid } from '@/components/store/home/HomeShelves';
+import { CategoryShelf, FeaturedGrid, SaleShelf } from '@/components/store/home/HomeShelves';
 import { BrandMarquee, GiftBanner, StoreFaq, WhyKavten } from '@/components/store/home/HomeExtras';
 import { generateOrganizationSchema, generateWebsiteSchema } from '@/lib/structured-data';
 import { getSiteUrl } from '@/lib/url';
 import { getSocialMediaURLs } from '@/lib/social-media';
 import { getPublicSocialMediaSettings } from '@/services/social-media.server';
-import { getStoreCategoryTree, getStoreProducts } from '@/services/storefront.server';
+import { getHomeProducts, getMerchandising, getStoreCategoryTree, getStoreProducts } from '@/services/storefront.server';
 import { translatePublicMessage } from '@/lib/i18n/messages';
 import { getLocaleConfig, localizePublicPath, type PublicLocale } from '@/lib/i18n/config';
 import { localizeProductContent } from '@/lib/i18n/content';
+import { toCardProduct } from '@/lib/product-card';
 import { STORE_CATEGORIES } from '@/lib/store-catalog';
 
 const HOME_TITLE = 'Kavten | Working Model Engines, Stirling Engines & RC Kits';
@@ -37,7 +38,7 @@ export default async function HomePage({
   const t = (key: string, vars?: Record<string, string | number>) => translatePublicMessage(locale, key, vars);
   const href = (path: string) => localizePublicPath(path, locale);
 
-  const [tree, featured, all, shelves, socialMediaSettings] = await Promise.all([
+  const [tree, featured, all, shelves, socialMediaSettings, curated, merch] = await Promise.all([
     getStoreCategoryTree(),
     getStoreProducts({ is_featured: 'true', page_size: 12 }),
     getStoreProducts({ page_size: 1 }),
@@ -46,10 +47,37 @@ export default async function HomePage({
         getStoreProducts({ category_id: category.id, include_descendants: 'true', page_size: 10, sort_by: 'price', sort_dir: 'desc' }),
       ),
     ),
-    isAdminPreview ? getPublicSocialMediaSettings({ fresh: true }) : Promise.resolve(null),
+    // Social profiles feed the footer + Organization sameAs, so they must be
+    // fetched for public visitors too (admin preview bypasses the cache).
+    getPublicSocialMediaSettings({ fresh: isAdminPreview }),
+    // Admin-curated hero / fan favourites / sale / shelf pins (Marketing page).
+    getHomeProducts(),
+    getMerchandising(),
   ]);
 
-  const localize = (products: typeof featured.data) => products.map((product) => localizeProductContent(product, locale));
+  const localize = (products: typeof featured.data) => products.map((product) => toCardProduct(localizeProductContent(product, locale)));
+  const featuredItems = localize(featured.data);
+  // Keep Hero showcase cards on bright studio backgrounds when enough featured
+  // items exist, while keeping every featured product visible in FeaturedGrid.
+  const fallbackHero = featuredItems.length >= 6 ? featuredItems.slice(1, 4) : featuredItems.slice(0, 3);
+  const fallbackGrid = featuredItems.length >= 12
+    ? featuredItems.slice(4, 12)
+    : featuredItems.length >= 6
+      ? [...featuredItems.slice(4, 11), featuredItems[0]]
+      : featuredItems.slice(3);
+  // Curated blocks win; the featured-product fallback keeps the page full if
+  // the merchandising endpoint is unreachable.
+  const heroProducts = curated && curated.hero.length > 0 ? localize(curated.hero) : fallbackHero;
+  const fanBlock = merch?.home.fan_favourites;
+  const gridProducts = curated ? (fanBlock && !fanBlock.enabled ? [] : localize(curated.fan_favourites)) : fallbackGrid;
+  const saleBlock = merch?.home.sale;
+  const saleProducts = curated && saleBlock?.enabled !== false ? localize(curated.sale) : [];
+  const shelfProducts = (index: number) => {
+    const pinned = localize(curated?.shelf_pins[String(STORE_CATEGORIES[index].id)] || []);
+    if (pinned.length === 0) return localize(shelves[index].data);
+    const pinnedIds = new Set(pinned.map((p) => p.id));
+    return [...pinned, ...localize(shelves[index].data).filter((p) => !pinnedIds.has(p.id))].slice(0, 10);
+  };
   const childCounts = (slug: string) => {
     const node = tree.find((item) => item.slug === slug);
     return Object.fromEntries((node?.children || []).map((child) => [child.slug, child.product_count || 0]));
@@ -85,17 +113,30 @@ export default async function HomePage({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <PublicLayout socialMediaSettings={socialMediaSettings}>
-        <HomeHero t={t} href={href} products={localize(featured.data)} total={all.total} />
+        <HomeHero t={t} href={href} products={heroProducts} total={all.total} />
         <BrandMarquee t={t} href={href} />
         <HomeCategoryTiles t={t} href={href} tree={tree} />
-        <FeaturedGrid t={t} href={href} products={localize(featured.data.slice(3))} />
+        <FeaturedGrid
+          t={t}
+          href={href}
+          products={gridProducts}
+          title={locale === 'en' ? fanBlock?.title : undefined}
+          subtitle={locale === 'en' ? fanBlock?.subtitle : undefined}
+        />
+        <SaleShelf
+          t={t}
+          href={href}
+          products={saleProducts}
+          title={(locale === 'en' && saleBlock?.title) || t('store.sale.title')}
+          subtitle={locale === 'en' ? saleBlock?.subtitle : t('store.sale.text')}
+        />
         {STORE_CATEGORIES.map((category, index) => (
           <CategoryShelf
             key={category.slug}
             t={t}
             href={href}
             category={category}
-            products={localize(shelves[index].data)}
+            products={shelfProducts(index)}
             total={shelves[index].total}
             childCounts={childCounts(category.slug)}
             index={index}

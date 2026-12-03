@@ -93,6 +93,7 @@ type Product struct {
 	Translations  []ProductTranslation `json:"translations,omitempty" gorm:"foreignKey:ProductID"`
 	PurchaseLinks []PurchaseLink       `json:"purchase_links,omitempty" gorm:"foreignKey:ProductID"`
 	Reviews       []ProductReview      `json:"reviews,omitempty" gorm:"foreignKey:ProductID"`
+	Variants      []ProductVariant     `json:"variants,omitempty" gorm:"foreignKey:ProductID"`
 	FAQs          []ProductFAQ         `json:"faqs,omitempty" gorm:"foreignKey:ProductID"`
 	Tags          []ProductTag         `json:"tags,omitempty" gorm:"many2many:product_tag_relations"`
 }

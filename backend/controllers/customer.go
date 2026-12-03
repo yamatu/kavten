@@ -172,6 +172,10 @@ func (cc *CustomerController) Register(c *gin.Context) {
 		// If verification is enabled, code above was validated.
 		IsVerified: true,
 	}
+	if msg := assignRegistrationIdentity(db, &customer, req.DisplayName); msg != "" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: msg, Error: "invalid_display_name"})
+		return
+	}
 
 	if err := db.Create(&customer).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{

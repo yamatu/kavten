@@ -12,6 +12,7 @@ export const PRIVATE_ROBOTS_PATHS = [
   '/register',
   '/forgot-password',
   '/orders/track',
+  '/forum/new',
 ] as const;
 
 export function buildRobotsTxt(siteUrl: string): string {

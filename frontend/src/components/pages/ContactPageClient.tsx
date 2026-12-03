@@ -24,19 +24,14 @@ const contactPageSchema = {
   "@context": "https://schema.org",
   "@type": "ContactPage",
   "name": "Contact Kavten",
-  "description": "Get in touch with Kavten for multi-brand model engine parts, repair evaluation, technical support and quotes.",
+  "description": "Get in touch with Kavten for working model engines, Stirling and steam engines, RC vehicles, 3D metal kits, spare parts, and order support.",
   "url": `${siteUrl}/contact`,
   "mainEntity": {
     "@type": "Organization",
     "name": "Kavten",
     "telephone": "+86-13301553506",
     "email": "flora@kavten.com",
-    "address": {
-      "@type": "PostalAddress",
-      "addressLocality": "Kunshan",
-      "addressRegion": "Jiangsu",
-      "addressCountry": "CN"
-    },
+    "areaServed": "Worldwide",
     "openingHoursSpecification": [
       {
         "@type": "OpeningHoursSpecification",

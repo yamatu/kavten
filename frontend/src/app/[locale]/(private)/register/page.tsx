@@ -20,6 +20,8 @@ import {
 
 const registerSchema = yup.object({
   full_name: yup.string().required('Full name is required'),
+  display_name: yup.string().defined().default('')
+    .test('display-name', '3-30 characters: letters, numbers, spaces, dot, dash or underscore', (v) => !v || /^[A-Za-z0-9][A-Za-z0-9 _.-]{1,28}[A-Za-z0-9_]$/.test(v.trim())),
   email: yup.string().email('Invalid email').required('Email is required'),
   email_code: yup.string().defined().default(''),
   password: yup.string().min(6, 'Password must be at least 6 characters').required('Password is required'),
@@ -179,6 +181,30 @@ export default function RegisterPage() {
                 </div>
                 {errors.full_name && (
                   <p className="mt-2 text-sm text-red-600">{errors.full_name.message}</p>
+                )}
+              </div>
+
+              {/* Community display name */}
+              <div>
+                <label htmlFor="display_name" className="block text-sm font-semibold text-slate-700">
+                  Forum display name <span className="font-normal text-slate-500">(optional)</span>
+                </label>
+                <div className="mt-1 relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <UserIcon className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    {...register('display_name')}
+                    id="display_name"
+                    type="text"
+                    maxLength={30}
+                    className="site-input pl-10 block w-full appearance-none px-3 py-2.5 placeholder-gray-400 sm:text-sm"
+                    placeholder="e.g. SteamWorkshop42"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-slate-500">Shown in the community forum instead of your real name. Leave empty and we will create one for you; you can change it and your avatar later.</p>
+                {errors.display_name && (
+                  <p className="mt-2 text-sm text-red-600">{errors.display_name.message}</p>
                 )}
               </div>
 

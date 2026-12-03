@@ -32,7 +32,9 @@ import {
   SparklesIcon,
   ScaleIcon,
   StarIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  MegaphoneIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useLogout } from '@/hooks/useAuth';
@@ -43,35 +45,50 @@ import { Order } from '@/types';
 import { OrderService } from '@/services';
 import { formatCurrency } from '@/lib/utils';
 import AIAgentAssistant from '@/components/admin/AIAgentAssistant';
+import { ForumAdminService } from '@/services/forum.service';
 
-const navigation = [
-  { key: 'nav.dashboard', name: 'Dashboard', href: '/admin', icon: HomeIcon },
-  { key: 'nav.products', name: 'Products', href: '/admin/products', icon: CubeIcon },
-  { key: 'nav.ebayDrafts', name: 'eBay Drafts', href: '/admin/ebay-import-drafts', icon: ClipboardDocumentListIcon },
-  { key: 'nav.categories', name: 'Categories', href: '/admin/categories', icon: TagIcon },
-  { key: 'nav.orders', name: 'Orders', href: '/admin/orders', icon: ShoppingBagIcon },
-  { key: 'nav.customers', name: 'Customers', href: '/admin/customers', icon: UserCircleIcon },
-  { key: 'nav.reviews', name: 'Product Reviews', href: '/admin/reviews', icon: StarIcon },
-  { key: 'nav.tickets', name: 'Support Tickets', href: '/admin/tickets', icon: ChatBubbleLeftRightIcon },
-  { key: 'nav.coupons', name: 'Coupon Management', href: '/admin/coupons', icon: TicketIcon },
-  { key: 'nav.users', name: 'All Users', href: '/admin/users', icon: UsersIcon },
-  { key: 'nav.contacts', name: 'Contact Messages', href: '/admin/contacts', icon: EnvelopeIcon },
-  { key: 'nav.email', name: 'Email', href: '/admin/email', icon: PaperAirplaneIcon },
-  { key: 'nav.media', name: 'Media Library', href: '/admin/media', icon: PhotoIcon },
-  { key: 'nav.shipping', name: 'Shipping Rates', href: '/admin/shipping-rates', icon: TruckIcon },
-  { key: 'nav.commercePolicy', name: 'Commerce Policy', href: '/admin/commerce-policy', icon: ScaleIcon },
-  { key: 'nav.backup', name: 'Backup & Restore', href: '/admin/backup', icon: ArrowDownTrayIcon },
-  { key: 'nav.cache', name: 'Cache & CDN', href: '/admin/cache', icon: ArrowPathIcon },
-  { key: 'nav.paypal', name: 'PayPal', href: '/admin/paypal', icon: CreditCardIcon },
-  { key: 'nav.turnstile', name: 'Human Verification', href: '/admin/turnstile', icon: ShieldCheckIcon },
-  { key: 'nav.indexnow', name: 'IndexNow / Bing', href: '/admin/indexnow', icon: BellIcon },
-  { key: 'nav.analytics', name: 'Visitor Analytics', href: '/admin/analytics', icon: ChartBarIcon },
-  { key: 'nav.homepage', name: 'Homepage Content', href: '/admin/homepage', icon: DocumentTextIcon },
-  { key: 'nav.socialMedia', name: 'Social Media', href: '/admin/social-media', icon: ShareIcon },
-  { key: 'nav.news', name: 'News & Articles', href: '/admin/news', icon: NewspaperIcon },
-  { key: 'nav.sitePages', name: 'Site Pages', href: '/admin/site-pages', icon: DocumentTextIcon },
-  { key: 'nav.aiAssistant', name: 'AI Assistant', href: '/admin/ai-assistant', icon: SparklesIcon },
-  { key: 'nav.aiSeo', name: 'AI SEO Records', href: '/admin/ai-seo', icon: SparklesIcon },
+type NavGroup = 'overview' | 'catalog' | 'sales' | 'marketing' | 'content' | 'settings';
+
+const NAV_GROUPS: Array<{ key: NavGroup; en: string; zh: string }> = [
+  { key: 'overview', en: 'Overview', zh: '概览' },
+  { key: 'catalog', en: 'Catalogue', zh: '商品' },
+  { key: 'sales', en: 'Orders & customers', zh: '订单与客户' },
+  { key: 'marketing', en: 'Marketing', zh: '营销' },
+  { key: 'content', en: 'Content & community', zh: '内容与社区' },
+  { key: 'settings', en: 'Settings & tools', zh: '设置与工具' },
+];
+
+const navigation: Array<{ key: string; name: string; href: string; icon: typeof HomeIcon; group: NavGroup }> = [
+  { key: 'nav.dashboard', name: 'Dashboard', href: '/admin', icon: HomeIcon, group: 'overview' },
+  { key: 'nav.analytics', name: 'Visitor Analytics', href: '/admin/analytics', icon: ChartBarIcon, group: 'overview' },
+  { key: 'nav.products', name: 'Products', href: '/admin/products', icon: CubeIcon, group: 'catalog' },
+  { key: 'nav.catalogBoard', name: 'Category Board', href: '/admin/catalog-board', icon: Squares2X2Icon, group: 'catalog' },
+  { key: 'nav.categories', name: 'Categories', href: '/admin/categories', icon: TagIcon, group: 'catalog' },
+  { key: 'nav.reviews', name: 'Product Reviews', href: '/admin/reviews', icon: StarIcon, group: 'catalog' },
+  { key: 'nav.orders', name: 'Orders', href: '/admin/orders', icon: ShoppingBagIcon, group: 'sales' },
+  { key: 'nav.customers', name: 'Customers', href: '/admin/customers', icon: UserCircleIcon, group: 'sales' },
+  { key: 'nav.tickets', name: 'Support Tickets', href: '/admin/tickets', icon: ChatBubbleLeftRightIcon, group: 'sales' },
+  { key: 'nav.contacts', name: 'Contact Messages', href: '/admin/contacts', icon: EnvelopeIcon, group: 'sales' },
+  { key: 'nav.marketing', name: 'Marketing Center', href: '/admin/marketing', icon: MegaphoneIcon, group: 'marketing' },
+  { key: 'nav.coupons', name: 'Coupon Management', href: '/admin/coupons', icon: TicketIcon, group: 'marketing' },
+  { key: 'nav.homepage', name: 'Homepage Content', href: '/admin/homepage', icon: DocumentTextIcon, group: 'marketing' },
+  { key: 'nav.email', name: 'Email', href: '/admin/email', icon: PaperAirplaneIcon, group: 'marketing' },
+  { key: 'nav.socialMedia', name: 'Social Media', href: '/admin/social-media', icon: ShareIcon, group: 'marketing' },
+  { key: 'nav.forum', name: 'Community Forum', href: '/admin/forum', icon: ChatBubbleLeftRightIcon, group: 'content' },
+  { key: 'nav.news', name: 'News & Articles', href: '/admin/news', icon: NewspaperIcon, group: 'content' },
+  { key: 'nav.sitePages', name: 'Site Pages', href: '/admin/site-pages', icon: DocumentTextIcon, group: 'content' },
+  { key: 'nav.media', name: 'Media Library', href: '/admin/media', icon: PhotoIcon, group: 'content' },
+  { key: 'nav.shipping', name: 'Shipping Rates', href: '/admin/shipping-rates', icon: TruckIcon, group: 'settings' },
+  { key: 'nav.commercePolicy', name: 'Commerce Policy', href: '/admin/commerce-policy', icon: ScaleIcon, group: 'settings' },
+  { key: 'nav.paypal', name: 'PayPal', href: '/admin/paypal', icon: CreditCardIcon, group: 'settings' },
+  { key: 'nav.users', name: 'All Users', href: '/admin/users', icon: UsersIcon, group: 'settings' },
+  { key: 'nav.indexnow', name: 'IndexNow / Bing', href: '/admin/indexnow', icon: BellIcon, group: 'settings' },
+  { key: 'nav.aiSeo', name: 'AI SEO Records', href: '/admin/ai-seo', icon: SparklesIcon, group: 'settings' },
+  { key: 'nav.aiAssistant', name: 'AI Assistant', href: '/admin/ai-assistant', icon: SparklesIcon, group: 'settings' },
+  { key: 'nav.turnstile', name: 'Human Verification', href: '/admin/turnstile', icon: ShieldCheckIcon, group: 'settings' },
+  { key: 'nav.cache', name: 'Cache & CDN', href: '/admin/cache', icon: ArrowPathIcon, group: 'settings' },
+  { key: 'nav.backup', name: 'Backup & Restore', href: '/admin/backup', icon: ArrowDownTrayIcon, group: 'settings' },
+  { key: 'nav.ebayDrafts', name: 'eBay Drafts', href: '/admin/ebay-import-drafts', icon: ClipboardDocumentListIcon, group: 'settings' },
 ];
 
 interface AdminLayoutProps {
@@ -112,6 +129,17 @@ function AdminLayoutInner({ children }: AdminLayoutProps) {
   });
 
   const recentOrders = useMemo<Order[]>(() => recentOrdersData?.data ?? [], [recentOrdersData]);
+
+  // Moderation queue size shown next to "Community Forum" in the sidebar.
+  const { data: forumStats } = useQuery({
+    queryKey: ['admin', 'forum', 'stats'],
+    queryFn: () => ForumAdminService.stats(),
+    enabled: !!user && (user.role === 'admin' || user.role === 'editor'),
+    refetchInterval: 60000,
+    staleTime: 30000,
+    retry: false,
+  });
+  const forumQueueCount = (forumStats?.pending_posts ?? 0) + (forumStats?.pending_replies ?? 0) + (forumStats?.open_reports ?? 0);
 
   const persistLastSeenOrderId = useCallback((orderId: number) => {
     setLastSeenOrderId(orderId);
@@ -309,15 +337,20 @@ function AdminLayoutInner({ children }: AdminLayoutProps) {
           </div>
 
           <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-6 admin-sidebar-scroll">
-            <div className="space-y-1">
-              {navigation.map((item) => {
-                const isActive = pathname === item.href;
+            <div className="space-y-4">
+              {NAV_GROUPS.map((group) => (
+              <div key={group.key}>
+              <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{locale === 'zh' ? group.zh : group.en}</p>
+              <div className="space-y-0.5">
+              {navigation.filter((item) => item.group === group.key).map((item) => {
+                // Nested routes (/admin/products/12/edit) highlight their parent item.
+                const isActive = activeNav?.href === item.href;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     prefetch={false}
-                    className={`group flex items-center px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                    className={`group flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                       isActive
                         ? 'bg-blue-100 text-blue-700'
                         : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
@@ -329,10 +362,21 @@ function AdminLayoutInner({ children }: AdminLayoutProps) {
                         isActive ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'
                       }`}
                     />
-                    {t(item.key, item.name)}
+                    <span className="flex-1">{t(item.key, item.name)}</span>
+                    {item.href === '/admin/forum' && forumQueueCount > 0 && (
+                      <span
+                        className="ml-2 min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-semibold leading-5 text-white"
+                        title={locale === 'zh' ? '待审核帖子/回复 + 未处理举报' : 'Pending posts/replies + open reports'}
+                      >
+                        {forumQueueCount > 99 ? '99+' : forumQueueCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
+              </div>
+              </div>
+              ))}
             </div>
           </nav>
 

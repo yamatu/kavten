@@ -192,6 +192,12 @@ func (sc *ShippingRateController) PublicQuote(c *gin.Context) {
 			}
 		}
 	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		// Same last fallback as checkout: the commerce-policy flat rate.
+		if fq, ok := services.PolicyFlatShippingQuote(db, cc, weight); ok {
+			q, err = fq, nil
+		}
+	}
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Shipping template not found", Error: "not_found"})

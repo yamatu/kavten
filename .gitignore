@@ -51,3 +51,6 @@ backup_*.sql
 Thumbs.db
 *.swp
 *.swo
+
+# YAWS 编辑备份
+*.yaws-backup-*

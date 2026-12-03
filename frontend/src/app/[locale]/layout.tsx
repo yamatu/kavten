@@ -11,6 +11,9 @@ import { getLocaleConfig, isPublicLocale, normalizePublicLocale } from "@/lib/i1
 import { getPublicMessageOverrides, translatePublicMessage } from "@/lib/i18n/messages";
 import { buildPublicRobots, type LocaleRouteParams } from "@/lib/i18n/server";
 import TrackingCode, { type PublicTrackingConfig } from "@/components/analytics/TrackingCode";
+import AnnouncementBar from "@/components/store/promo/AnnouncementBar";
+import PromoPopup from "@/components/store/promo/PromoPopup";
+import { getMerchandising } from "@/services/storefront.server";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -126,7 +129,7 @@ export default async function RootLayout({
   if (!isPublicLocale(rawLocale)) notFound();
   const locale = normalizePublicLocale(rawLocale);
   const localeConfig = getLocaleConfig(locale);
-  const trackingConfig = await getTrackingConfig();
+  const [trackingConfig, merchandising] = await Promise.all([getTrackingConfig(), getMerchandising()]);
 
   return (
     <html lang={localeConfig.hreflang} dir={localeConfig.dir} className={`scroll-smooth ${geistSans.variable} ${geistMono.variable} ${displayFont.variable}`} suppressHydrationWarning>
@@ -142,7 +145,9 @@ export default async function RootLayout({
       <body className="antialiased font-sans">
         <ReactQueryProvider>
           <PublicI18nProvider initialLocale={locale} messageOverrides={getPublicMessageOverrides(locale)}>
+            {merchandising?.announcement ? <AnnouncementBar announcement={merchandising.announcement} /> : null}
             {children}
+            {merchandising?.popup ? <PromoPopup popup={merchandising.popup} /> : null}
             <Toaster
               position="top-right"
               toastOptions={{

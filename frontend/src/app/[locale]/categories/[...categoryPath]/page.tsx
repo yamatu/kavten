@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import PublicLayout from '@/components/layout/PublicLayout';
 import CategoryProductsClient from '@/components/categories/CategoryProductsClient';
+import { toCardProducts } from '@/lib/product-card';
 import CategorySidebarTree from '@/components/categories/CategorySidebarTree';
 import ScrollRestorer from '@/components/common/ScrollRestorer';
+import ClampText from '@/components/common/ClampText';
 import { CategoryService } from '@/services/category.service';
 import { getStoreProducts } from '@/services/storefront.server';
 import { getSiteUrl } from '@/lib/url';
@@ -198,7 +200,7 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
       <ScrollRestorer storageKey="category-scroll-y" />
       <div className="site-page-shell min-h-screen">
         <div className="kv-dots border-b-2 border-[var(--site-ink)] bg-[var(--site-cream)]">
-          <div className="kv-container py-10 lg:py-14">
+          <div className="kv-container py-6 sm:py-10 lg:py-14">
             <nav aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[var(--site-muted)]">
                 <li><a href={href('/')} className="hover:text-[var(--site-primary)]">{translatePublicMessage(locale, 'common.home')}</a></li>
@@ -215,12 +217,15 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
                 ))}
               </ol>
             </nav>
-            <h1 className="kv-display mt-4 text-4xl font-extrabold text-[var(--site-ink)] sm:text-6xl">{heading}</h1>
-            <p className="mt-3 max-w-3xl text-lg leading-8 text-[var(--site-muted)]">
-              {seo?.intro[0] || category.description}
-            </p>
+            <h1 className="kv-display mt-3 text-3xl font-extrabold text-[var(--site-ink)] sm:mt-4 sm:text-6xl">{heading}</h1>
+            {seo?.intro[0] || category.description ? (
+              <ClampText
+                text={seo?.intro[0] || category.description || ''}
+                className="mt-3 max-w-3xl text-base leading-7 text-[var(--site-muted)] sm:text-lg sm:leading-8"
+              />
+            ) : null}
             {chipNodes.length > 0 ? (
-              <div className="mt-6 flex flex-wrap gap-2">
+              <div className="kv-scrollbar-none -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 sm:mt-6 sm:flex-wrap sm:overflow-visible">
                 {parentNode ? (
                   <a href={href(`/categories/${parentNode.path || parentNode.slug}`)} className="kv-chip">
                     ← {label(parentNode)}
@@ -241,9 +246,9 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
           </div>
         </div>
 
-        <div className="kv-container py-10">
+        <div className="kv-container py-5 lg:py-10">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[256px_minmax(0,1fr)]">
-            <aside className="min-w-0">
+            <aside className="hidden min-w-0 lg:block">
               <div className="site-panel p-4 lg:sticky lg:top-28">
                 <div className="mb-3 border-b border-slate-200 pb-3 text-sm font-semibold uppercase tracking-wide text-slate-900">{translatePublicMessage(locale, 'nav.categories')}</div>
                 <CategorySidebarTree
@@ -256,7 +261,7 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
             </aside>
 
             <section className="min-w-0">
-              <CategoryProductsClient category={category} initialSearchParams={searchParamsResolved} initialPage={initialPage} />
+              <CategoryProductsClient category={category} initialSearchParams={searchParamsResolved} initialPage={{ ...initialPage, data: toCardProducts(initialPage.data) }} />
 
               {seo ? (
                 <div className="mt-12 grid gap-8 xl:grid-cols-[1.1fr_0.9fr]">

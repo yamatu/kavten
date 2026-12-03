@@ -22,6 +22,7 @@ import { queryKeys } from '@/lib/react-query';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
 import { localizeProductContent } from '@/lib/i18n/content';
 import { STORE_CATEGORIES, categoryHref, categoryLabelKey, type StoreCategory } from '@/lib/store-catalog';
+import CategoryIcon from '@/components/store/CategoryIcon';
 import { cn, formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, hasProductPrice, productPathSegment } from '@/lib/utils';
 import type { Category, Product } from '@/types';
 
@@ -91,7 +92,7 @@ function SearchBox({ onDone, autoFocus = false }: { onDone?: () => void; autoFoc
 
   return (
     <div ref={boxRef} className="relative w-full">
-      <form onSubmit={submit} className="flex h-12 items-center overflow-hidden rounded-full border-2 border-[var(--site-ink)] bg-white shadow-[3px_3px_0_var(--site-ink)] focus-within:shadow-[3px_3px_0_var(--site-primary)]">
+      <form onSubmit={submit} className="flex h-12 items-center overflow-hidden rounded-full border-2 border-[var(--site-ink)]/80 bg-white shadow-[3px_3px_0_rgba(31,27,24,0.12)] focus-within:border-[var(--site-primary)] focus-within:shadow-[3px_3px_0_rgba(209,27,43,0.2)]">
         <MagnifyingGlassIcon className="ml-4 h-5 w-5 shrink-0 text-[var(--site-ink)]" aria-hidden="true" />
         <input
           type="search"
@@ -107,7 +108,7 @@ function SearchBox({ onDone, autoFocus = false }: { onDone?: () => void; autoFoc
           aria-label={t('header.searchProducts')}
           className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-medium text-[var(--site-ink)] outline-none placeholder:text-[var(--site-muted)]"
         />
-        <button type="submit" className="mr-1.5 hidden h-9 rounded-full bg-[var(--site-ink)] px-4 text-xs font-bold uppercase tracking-wide text-white hover:bg-[var(--site-primary)] sm:block">
+        <button type="submit" className="mr-1.5 hidden h-9 rounded-full bg-[var(--site-primary)] px-4 text-xs font-bold uppercase tracking-wide text-white hover:bg-[var(--site-primary-strong)] sm:block">
           {t('header.search')}
         </button>
       </form>
@@ -164,7 +165,7 @@ function MegaMenu({ category, meta, onNavigate }: { category: StoreCategory; met
       <div className="grid gap-6 rounded-b-[1.4rem] border-2 border-t-0 border-[var(--site-ink)] bg-white p-6 shadow-[6px_6px_0_var(--site-ink)] lg:grid-cols-[1fr_17rem]">
         <div>
           <div className="mb-4 flex items-center gap-3">
-            <span className="text-2xl" aria-hidden>{category.emoji}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--site-ink)]/80 text-[var(--site-primary)]" style={{ background: category.tone }}><CategoryIcon slug={category.slug} className="h-5 w-5" /></span>
             <span className="kv-display text-2xl font-extrabold">{name}</span>
             {meta?.count ? <span className="rounded-full bg-[var(--site-cream)] px-2.5 py-0.5 text-xs font-bold text-[var(--site-muted)]">{t('store.cats.items', { count: meta.count })}</span> : null}
           </div>
@@ -196,12 +197,22 @@ function MegaMenu({ category, meta, onNavigate }: { category: StoreCategory; met
           {meta?.image ? (
             <Image src={meta.image} alt={name} fill sizes="272px" className="object-contain p-4 mix-blend-multiply" />
           ) : (
-            <span className="flex h-full items-center justify-center text-6xl">{category.emoji}</span>
+            <span className="flex h-full items-center justify-center text-[var(--site-ink)]/60"><CategoryIcon slug={category.slug} className="h-20 w-20" /></span>
           )}
         </Link>
       </div>
     </div>
   );
+}
+
+// Which nav item matches the current URL (locale prefixes such as /de/ are ignored).
+function activeCategorySlug(pathname: string | null): string | null {
+  const match = (pathname || '').match(/\/categories\/([^/?#]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function isProductsIndex(pathname: string | null): boolean {
+  return /^(\/[a-z]{2}(?:-[a-z]{2,4})?)?\/products\/?$/i.test(pathname || '');
 }
 
 function CategoryBar({ meta }: { meta: Record<string, CategoryMeta> }) {
@@ -222,29 +233,34 @@ function CategoryBar({ meta }: { meta: Record<string, CategoryMeta> }) {
   useEffect(() => setOpenSlug(null), [pathname]);
 
   const active = STORE_CATEGORIES.find((category) => category.slug === openSlug);
+  const currentSlug = activeCategorySlug(pathname);
+  const onAllProducts = isProductsIndex(pathname);
 
   return (
-    <nav aria-label={t('header.primaryNavigation')} className="relative hidden border-t-2 border-[var(--site-ink)] bg-[var(--site-primary)] lg:block" onMouseLeave={scheduleClose}>
+    <nav aria-label={t('header.primaryNavigation')} className="relative hidden border-y border-[var(--site-primary-strong)] bg-[var(--site-primary)] lg:block" onMouseLeave={scheduleClose}>
       <div className="kv-container flex items-stretch">
         <Link
           href={href('/products')}
-          className="flex items-center gap-2 bg-[var(--site-ink)] px-5 py-3 text-sm font-extrabold uppercase tracking-wide text-[var(--site-yellow)] hover:text-white"
+          className={cn('flex items-center gap-2 px-5 py-3 text-sm font-extrabold uppercase tracking-wide text-white transition-colors', onAllProducts ? 'bg-[var(--site-primary-strong)]' : 'hover:bg-white/15')}
+          aria-current={onAllProducts ? 'page' : undefined}
           onMouseEnter={() => open(null)}
         >
           <Bars3Icon className="h-5 w-5" /> {t('store.allProducts')}
         </Link>
-        <ul className="flex flex-1 items-stretch justify-between">
+        <ul className="flex flex-1 items-stretch">
           {STORE_CATEGORIES.map((category) => {
             const isOpen = openSlug === category.slug;
+            const isCurrent = currentSlug === category.slug;
             const hasChildren = category.children.length > 0;
             return (
-              <li key={category.slug} className="flex" onMouseEnter={() => open(hasChildren ? category.slug : null)}>
+              <li key={category.slug} className="flex shrink-0 grow" onMouseEnter={() => open(hasChildren ? category.slug : null)}>
                 <Link
                   href={href(categoryHref(category.slug))}
                   aria-expanded={hasChildren ? isOpen : undefined}
+                  aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-1 whitespace-nowrap px-2.5 py-3 text-[13px] font-bold text-white transition-colors xl:px-3.5 xl:text-sm',
-                    isOpen ? 'bg-white text-[var(--site-ink)]' : 'hover:bg-white/15',
+                    'flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-2.5 py-3 text-[13px] font-bold text-white transition-colors xl:px-3.5 xl:text-sm',
+                    isOpen ? 'bg-white text-[var(--site-ink)]' : isCurrent ? 'bg-[var(--site-primary-strong)]' : 'hover:bg-white/15',
                   )}
                   onFocus={() => open(hasChildren ? category.slug : null)}
                 >
@@ -262,6 +278,45 @@ function CategoryBar({ meta }: { meta: Record<string, CategoryMeta> }) {
         </div>
       ) : null}
     </nav>
+  );
+}
+
+function MobileCategoryStrip() {
+  const { t, href } = usePublicI18n();
+  const pathname = usePathname();
+  const currentSlug = activeCategorySlug(pathname);
+  const onAllProducts = isProductsIndex(pathname);
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  // Bring the current chip into view without moving the page vertically.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const current = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!strip || !current) return;
+    strip.scrollLeft = Math.max(0, current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2);
+  }, [pathname]);
+
+  const chip = (isCurrent: boolean) => cn(
+    'shrink-0 rounded-full border-2 px-3 py-1 text-xs font-bold',
+    isCurrent ? 'border-white bg-white text-[var(--site-primary)]' : 'border-white/80 text-white',
+  );
+
+  return (
+    <div ref={stripRef} className="kv-scrollbar-none relative overflow-x-auto border-b border-[var(--site-primary-strong)] bg-[var(--site-primary)] lg:hidden">
+      <div className="flex w-max gap-2 px-4 py-2.5">
+        <Link href={href('/products')} aria-current={onAllProducts ? 'page' : undefined} className={chip(onAllProducts)}>
+          {t('store.allProducts')}
+        </Link>
+        {STORE_CATEGORIES.map((category) => {
+          const isCurrent = currentSlug === category.slug;
+          return (
+            <Link key={category.slug} href={href(categoryHref(category.slug))} aria-current={isCurrent ? 'page' : undefined} className={chip(isCurrent)}>
+              {t(categoryLabelKey(category.slug))}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -291,7 +346,7 @@ function MobileDrawer({ onClose, meta }: { onClose: () => void; meta: Record<str
         <p className="px-4 pb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--site-muted)]">{t('store.browseCategories')}</p>
         <ul className="space-y-2 px-4">
           <li>
-            <Link href={href('/products')} onClick={onClose} className="flex items-center justify-between rounded-xl border-2 border-[var(--site-ink)] bg-[var(--site-ink)] px-4 py-3 font-bold text-[var(--site-yellow)]">
+            <Link href={href('/products')} onClick={onClose} className="flex items-center justify-between rounded-xl border-2 border-[var(--site-ink)]/85 bg-[var(--site-primary)] px-4 py-3 font-bold text-white">
               {t('store.allProducts')} <ArrowRightIcon className="h-4 w-4" />
             </Link>
           </li>
@@ -301,7 +356,7 @@ function MobileDrawer({ onClose, meta }: { onClose: () => void; meta: Record<str
               <li key={category.slug} className="overflow-hidden rounded-xl border-2 border-[var(--site-ink)] bg-white">
                 <div className="flex items-center">
                   <Link href={href(categoryHref(category.slug))} onClick={onClose} className="flex flex-1 items-center gap-3 px-4 py-3 font-bold">
-                    <span aria-hidden>{category.emoji}</span>
+                    <CategoryIcon slug={category.slug} className="h-5 w-5 shrink-0 text-[var(--site-primary)]" />
                     {t(categoryLabelKey(category.slug))}
                     {meta[category.slug]?.count ? <span className="text-xs font-semibold text-[var(--site-muted)]">{meta[category.slug].count}</span> : null}
                   </Link>
@@ -337,6 +392,8 @@ function MobileDrawer({ onClose, meta }: { onClose: () => void; meta: Record<str
           <Link href={href('/contact')} onClick={onClose} className="rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center">{t('store.contact')}</Link>
           <Link href={href('/track-order')} onClick={onClose} className="rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center">{t('store.footer.track')}</Link>
           <Link href={href('/faq')} onClick={onClose} className="rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center">{t('store.footer.faq')}</Link>
+          <Link href={href('/forum')} onClick={onClose} className="rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center">Community</Link>
+          <Link href={href('/blog')} onClick={onClose} className="rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center">Guides</Link>
         </div>
       </div>
     </div>
@@ -355,26 +412,28 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 bg-white">
-      <div className="bg-[var(--site-ink)] text-white">
+      <div className="border-b border-[var(--site-line)] bg-[var(--site-sand)] text-[var(--site-ink)]">
         <div className="kv-container flex h-9 items-center justify-between gap-4 text-xs">
           <p className="truncate font-semibold tracking-wide">
-            <span className="mr-2 text-[var(--site-yellow)]" aria-hidden>●</span>
+            <span className="mr-2 text-[var(--site-primary)]" aria-hidden>●</span>
             {t('store.announce')}
           </p>
           <div className="hidden shrink-0 items-center gap-4 md:flex">
-            <Link href={href('/about')} className="font-semibold text-white/80 hover:text-white">{t('store.about')}</Link>
-            <Link href={href('/contact')} className="font-semibold text-white/80 hover:text-white">{t('store.contact')}</Link>
-            <Link href={href('/track-order')} className="font-semibold text-white/80 hover:text-white">{t('store.footer.track')}</Link>
+            <Link href={href('/forum')} className="font-semibold text-[var(--site-muted)] hover:text-[var(--site-primary)]">Community</Link>
+            <Link href={href('/blog')} className="font-semibold text-[var(--site-muted)] hover:text-[var(--site-primary)]">Guides</Link>
+            <Link href={href('/about')} className="font-semibold text-[var(--site-muted)] hover:text-[var(--site-primary)]">{t('store.about')}</Link>
+            <Link href={href('/contact')} className="font-semibold text-[var(--site-muted)] hover:text-[var(--site-primary)]">{t('store.contact')}</Link>
+            <Link href={href('/track-order')} className="font-semibold text-[var(--site-muted)] hover:text-[var(--site-primary)]">{t('store.footer.track')}</Link>
           </div>
         </div>
       </div>
 
-      <div className="border-b-2 border-[var(--site-ink)] lg:border-b-0">
+      <div className="border-b border-[var(--site-line)] lg:border-b-0">
         <div className="kv-container flex items-center gap-3 py-3 sm:gap-6">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="rounded-full border-2 border-[var(--site-ink)] p-2 lg:hidden"
+            className="rounded-full border-2 border-[var(--site-ink)]/80 p-2 lg:hidden"
             aria-label={t('header.openMenu')}
           >
             <Bars3Icon className="h-5 w-5" />
@@ -388,7 +447,7 @@ export function Header() {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link
               href={href(isAuthenticated ? '/account' : '/login')}
-              className="flex items-center gap-2 rounded-full border-2 border-[var(--site-ink)] bg-white px-3 py-2 text-sm font-bold hover:bg-[var(--site-yellow)]"
+              className="flex items-center gap-2 rounded-full border-2 border-[var(--site-ink)]/80 bg-white px-3 py-2 text-sm font-bold hover:bg-[var(--site-accent-soft)]"
             >
               <UserIcon className="h-5 w-5" />
               <span className="hidden xl:inline">{isAuthenticated ? t('header.myAccount') : t('header.login')}</span>
@@ -396,13 +455,13 @@ export function Header() {
             <button
               type="button"
               onClick={toggleCart}
-              className="relative flex items-center gap-2 rounded-full border-2 border-[var(--site-ink)] bg-[var(--site-yellow)] px-3 py-2 text-sm font-bold shadow-[3px_3px_0_var(--site-ink)] hover:-translate-y-0.5"
+              className="relative flex items-center gap-2 rounded-full border-2 border-[var(--site-ink)]/85 bg-[var(--site-yellow)] px-3 py-2 text-sm font-bold text-[var(--site-ink)] shadow-[3px_3px_0_rgba(31,27,24,0.14)] hover:-translate-y-0.5"
               aria-label={t('header.cart')}
             >
               <ShoppingBagIcon className="h-5 w-5" />
               <span className="hidden sm:inline">{t('store.cart')}</span>
               {mounted && itemCount > 0 ? (
-                <span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-[var(--site-ink)] bg-[var(--site-primary)] px-1 text-[11px] font-extrabold text-white">
+                <span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-[var(--site-ink)]/85 bg-[var(--site-primary)] px-1 text-[11px] font-extrabold text-white">
                   {itemCount}
                 </span>
               ) : null}
@@ -417,15 +476,7 @@ export function Header() {
       <CategoryBar meta={meta} />
 
       {/* Mobile category strip keeps every category one tap away. */}
-      <div className="kv-scrollbar-none overflow-x-auto border-b-2 border-[var(--site-ink)] bg-[var(--site-primary)] lg:hidden">
-        <div className="flex w-max gap-2 px-4 py-2.5">
-          {STORE_CATEGORIES.map((category) => (
-            <Link key={category.slug} href={href(categoryHref(category.slug))} className="rounded-full border-2 border-white/80 px-3 py-1 text-xs font-bold text-white">
-              {t(categoryLabelKey(category.slug))}
-            </Link>
-          ))}
-        </div>
-      </div>
+      <MobileCategoryStrip />
 
       {drawerOpen ? <MobileDrawer onClose={() => setDrawerOpen(false)} meta={meta} /> : null}
     </header>

@@ -57,5 +57,88 @@ function toCardProduct(product: Product): Product {
     category_id: product.category_id,
     image_urls: images,
     translations: product.translations,
+    promotion: product.promotion ?? null,
   } as Product;
+}
+
+export type PublicAnnouncement = {
+  enabled: boolean;
+  text: string;
+  link_url: string;
+  link_text: string;
+  coupon_code: string;
+  background: string;
+  text_color: string;
+  dismissible: boolean;
+  countdown_to?: string | null;
+};
+
+export type PublicPopup = {
+  title: string;
+  body: string;
+  image_url: string;
+  coupon_code: string;
+  button_text: string;
+  button_url: string;
+  delay_seconds: number;
+  frequency_days: number;
+  pages: 'all' | 'home';
+  version: number;
+};
+
+type BlockHeading = { enabled: boolean; title: string; subtitle: string };
+
+export type PublicMerchandising = {
+  announcement: PublicAnnouncement | null;
+  popup: PublicPopup | null;
+  home: { fan_favourites: BlockHeading; sale: BlockHeading };
+};
+
+async function getShortJSON<T>(path: string, tags: string[]): Promise<T | null> {
+  try {
+    const res = await fetch(`${apiBase()}${path}`, { next: { revalidate: 120, tags }, signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { success?: boolean; data?: T };
+    return json.success === false ? null : (json.data ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/** Announcement bar + popup + homepage block headings (null when unavailable). */
+export async function getMerchandising(): Promise<PublicMerchandising | null> {
+  return getShortJSON<PublicMerchandising>('/merchandising', ['merchandising']);
+}
+
+export type HomeProductBlocks = {
+  hero: Product[];
+  fan_favourites: Product[];
+  sale: Product[];
+  shelf_pins: Record<string, Product[]>;
+};
+
+/** Curated homepage products; null when the backend could not be reached. */
+export async function getHomeProducts(): Promise<HomeProductBlocks | null> {
+  const data = await getJSON<Partial<HomeProductBlocks>>('/merchandising/home-products', ['all-products', 'merchandising']);
+  if (!data) return null;
+  const pins: Record<string, Product[]> = {};
+  for (const [key, items] of Object.entries(data.shelf_pins || {})) pins[key] = (items || []).map(toCardProduct);
+  return {
+    hero: (data.hero || []).map(toCardProduct),
+    fan_favourites: (data.fan_favourites || []).map(toCardProduct),
+    sale: (data.sale || []).map(toCardProduct),
+    shelf_pins: pins,
+  };
+}
+
+/** Every discounted product, biggest discount first. */
+export async function getDeals(page = 1, pageSize = 24): Promise<StoreProductPage> {
+  const data = await getJSON<Partial<StoreProductPage>>(`/merchandising/deals?page=${page}&page_size=${pageSize}`, ['all-products', 'merchandising']);
+  return {
+    data: (data?.data || []).map(toCardProduct),
+    total: data?.total || 0,
+    page: data?.page || page,
+    page_size: data?.page_size || pageSize,
+    total_pages: data?.total_pages || 0,
+  };
 }

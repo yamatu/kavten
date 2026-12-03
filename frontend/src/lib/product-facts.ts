@@ -49,11 +49,11 @@ function inferPower(product: Product, specs: Record<string, string>, attrs: Reco
 
 /** Packing list lines published under the "What's in the Box" heading. */
 export function productBoxContents(product: Product, limit = 8): string[] {
-  const text = String(product.description || '');
+  const text = String(product.description || '').replace(/\r\n/g, '\n');
   const start = text.search(/What's in the Box\s*\n/i);
   if (start < 0) return [];
-  return text
-    .slice(start)
+  const block = text.slice(start).split(/\n\s*\n/)[0] || '';
+  return block
     .split('\n')
     .slice(1)
     .map((line) => line.trim())
@@ -88,8 +88,13 @@ export function getProductFacts(product: Product, categorySlug = ''): ProductFac
   return facts;
 }
 
-/** Variant prices parsed from the "Versions & Prices" attribute. */
+/** Prices of the purchasable configurations (falls back to the legacy "Versions & Prices" attribute). */
 export function productVariantPrices(product: Product): number[] {
+  const configured = (product.variants || [])
+    .filter((v) => v.is_active !== false)
+    .map((v) => Number(v.price))
+    .filter((n) => n > 0);
+  if (configured.length > 0) return configured;
   const listing = (product.attributes || []).find((a) => a.attribute_name === 'Versions & Prices')?.attribute_value || '';
   return [...listing.matchAll(/\$([0-9]+(?:\.[0-9]+)?)/g)].map((m) => Number(m[1])).filter((n) => n > 0);
 }
@@ -109,4 +114,13 @@ export function productLeadSentence(product: Product): string {
   const sentence = text.match(/^.{40,260}?[.!?](?=\s|$)/)?.[0] || text;
   const trimmed = sentence.length > 260 ? `${sentence.slice(0, 257).replace(/\s+\S*$/, '')}...` : sentence;
   return trimmed && !/[.!?]$/.test(trimmed) ? `${trimmed}.` : trimmed;
+}
+
+// Unbranded / white-label items are catalogued under the store's own house
+// label. Kavten does not manufacture them, so copy must never say "made by
+// Kavten" and the label is not prepended to product names.
+export const HOUSE_BRAND = 'Kavten';
+
+export function isHouseBrand(brand?: string | null): boolean {
+  return String(brand || '').trim().toLowerCase() === HOUSE_BRAND.toLowerCase();
 }

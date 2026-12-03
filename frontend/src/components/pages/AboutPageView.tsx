@@ -7,6 +7,7 @@ import { localizePublicPath, type PublicLocale } from '@/lib/i18n/config';
 import { translatePublicMessage } from '@/lib/i18n/messages';
 import { getStoreCategoryTree } from '@/services/storefront.server';
 import { STORE_CATEGORIES, categoryHref, categoryLabelKey } from '@/lib/store-catalog';
+import CategoryIcon from '@/components/store/CategoryIcon';
 import { createPageText, type PageData } from '@/lib/page-content';
 import { ABOUT_PAGE_SCHEMA } from '@/lib/page-content-schema';
 
@@ -126,7 +127,7 @@ export default async function AboutPageView({ locale, data }: { locale: PublicLo
                 className="kv-card flex items-center gap-4 p-4 transition-transform hover:-translate-y-0.5"
                 style={{ background: category.tone }}
               >
-                <span className="text-3xl" aria-hidden>{category.emoji}</span>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--site-ink)]/80 bg-white text-[var(--site-primary)]"><CategoryIcon slug={category.slug} className="h-6 w-6" /></span>
                 <span>
                   <span className="block font-extrabold">{t(categoryLabelKey(category.slug))}</span>
                   {bySlug.get(category.slug)?.product_count ? (

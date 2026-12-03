@@ -56,7 +56,7 @@ Returns require prior authorization and are subject to the published returns and
 
 ## Limitation of Liability
 
-To the extent permitted by law, liability is limited to the amount paid for the affected product. Kavten is not responsible for indirect or consequential loss, production downtime, or incorrect installation.
+To the extent permitted by law, liability is limited to the amount paid for the affected product. Kavten is not responsible for indirect or consequential loss or improper operation.
 
 ## Contact
 
@@ -64,22 +64,22 @@ Questions may be sent to [flora@kavten.com](mailto:flora@kavten.com).` },
   { pageKey: 'warranty-policy', title: 'Warranty Policy', summary: 'Coverage, exclusions, and claims process for products supplied by Kavten.', metaDescription: 'Review warranty coverage, exclusions, and the claims process for Kavten model engines and spare parts.', metaKeywords: 'warranty policy, model engine warranty, engine parts claim', content: `## Coverage
 
 - Standard coverage is 12 months (1 year) unless the quotation or product page states otherwise
-- Coverage applies to verified functional defects under normal operating conditions
-- Repair, replacement, or another appropriate remedy is determined after inspection
+- Coverage applies to verified manufacturing defects under normal hobby operation
+- Replacement parts, repair, or another appropriate remedy is determined after review
 
-Warranty coverage depends on the product condition, manufacturer, and quotation.
+Warranty coverage depends on the product condition, manufacturer, and order terms.
 
 ## Exclusions
 
-- Incorrect installation, wiring, storage, or operation
-- Physical damage, contamination, moisture, surge, or overheating
-- Unauthorized repair, modification, or disassembly
-- Normal wear or failure elsewhere in the machine
+- Incorrect assembly, fuel mixture, wiring, storage, or operation
+- Physical damage, crash impact, contamination, moisture, or overheating
+- Unauthorized modification or improper disassembly
+- Normal wear on consumables such as gaskets, spark plugs, glow plugs, belts, or tires
 
 ## Claims Process
 
-1. Contact us with your order number, product SKU, and serial number when available.
-2. Provide a clear fault description plus photos or video where possible.
+1. Contact us with your order number and product SKU.
+2. Provide a clear description plus photos or short video where possible.
 3. Follow the issued return and packaging instructions.
 4. We inspect the item and confirm the available remedy.
 
@@ -98,36 +98,51 @@ We ship worldwide using established express and freight carriers such as DHL, Fe
 
 ## Packaging
 
-Electronic products are packed with suitable anti-static and protective materials. Customers should report visible transit damage promptly and retain the original packaging.
+Model engines, RC models, assembly kits, and electronic components are packed with protective foam and export cartons. Customers should report visible transit damage promptly and retain the original packaging.
 
 ## Duties and Customs
 
 Unless otherwise agreed, import duties, taxes, brokerage charges, and customs requirements are the recipient's responsibility.` },
-  { pageKey: 'returns', title: 'Returns Policy', summary: 'Eligibility, authorization, inspection, and refund terms for product returns.', metaDescription: 'Read Kavten return eligibility, authorization, inspection, refund, and shipping requirements for model engines and parts.', metaKeywords: 'returns policy, model engine return, parts refund', content: `## Return Authorization
+  { pageKey: 'returns', title: 'Returns & Refunds Policy', summary: '30-day no-reason returns: send back any eligible item within 30 days of delivery for a refund.', metaDescription: 'Kavten offers 30-day no-reason returns on model engines, RC models and kits. How to start a return, eligibility, return shipping and refunds.', metaKeywords: 'returns policy, 30 day returns, model engine return, refund policy', content: `## 30-Day No-Reason Returns
 
-Contact us before returning any product. Unauthorized returns may be refused. Provide the order number, SKU, reason for return, and product condition.
+Changed your mind? You can return an eligible item within **30 days of delivery** for a refund of the product price. No reason is required.
+
+## How to Start a Return
+
+1. Email [flora@kavten.com](mailto:flora@kavten.com) with your order number, the item (SKU) and whether it is a change-of-mind return or a problem with the product.
+2. We reply with the return address and instructions. Please do not ship an item back before you receive them, so the parcel can be matched to your order.
+3. Pack the item securely and send it with a tracked service. Keep the tracking number until the refund is complete.
 
 ## Eligibility
 
-Unused standard-stock products may be eligible for return when requested within 1 year of delivery; return shipping costs are shared between the buyer and Kavten. Special-order, configured, damaged, installed, opened, or used products may not be returnable unless defective.
+- The return is requested within 30 days of the delivery date shown in tracking.
+- The item is in new, resalable condition: complete with all parts, accessories, manuals and the original packaging. Opening the box to inspect the item is fine.
+- Engines that have been fueled or run, kits that have been assembled, and custom or special-order items cannot be returned for change of mind. If they are defective or not as described, they are covered by our [warranty](/warranty) instead.
 
-## Inspection and Refunds
+## Return Shipping
 
-Returned products are inspected before a refund or credit is approved. Return shipping is shared between the buyer and Kavten; original shipping charges and import costs are non-refundable unless the return results from our error or a confirmed defect.
+- **Change of mind:** the buyer pays the return shipping.
+- **Defective, damaged in transit, or wrong item:** Kavten covers the return shipping or sends a replacement part at no cost.
 
-## Packaging
+## Refunds
 
-Use protective packaging appropriate for industrial electronics and include all accessories supplied with the product.` },
-  { pageKey: 'technical-support', title: 'Technical Support', summary: 'Product selection, compatibility, troubleshooting, and remote support.', metaDescription: 'Get product selection, compatibility, troubleshooting, and remote technical support for model engines and parts.', metaKeywords: 'technical support, model engine troubleshooting, engine parts support', content: `## How We Help
+- Refunds are issued to the original payment method after the returned item arrives and passes inspection.
+- For change-of-mind returns, the original shipping charge is not refunded.
+- Import duties and taxes collected by customs are not refunded by Kavten; you may be able to reclaim them from your local customs authority.
 
-- Product identification and replacement selection
-- Compatibility and specification review
-- Installation and troubleshooting guidance
-- Remote review of fault descriptions, photos, and video
+## Damaged on Arrival
+
+If a parcel arrives damaged, take photos of the box and the item before unpacking further and contact us within 7 days of delivery so we can open a claim with the carrier.` },
+  { pageKey: 'technical-support', title: 'Technical Support', summary: 'Model selection, compatibility, assembly, and running support.', metaDescription: 'Get product selection, compatibility, assembly, and running support for model engines, RC vehicles, and parts.', metaKeywords: 'technical support, model engine troubleshooting, engine parts support', content: `## How We Help
+
+- Model selection and spare part matching
+- Fitment and specification verification
+- Fuel, ignition, and initial break-in guidance
+- Remote review of fault descriptions, photos, and short video
 
 ## Before Contacting Support
 
-Prepare the product SKU, machine model, control model, alarm code, serial number, and a description of recent changes or failure conditions.
+Prepare the product SKU, model name, power or fuel type, order number, and a brief description or video of the issue.
 
 ## Contact
 

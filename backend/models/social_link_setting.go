@@ -14,6 +14,12 @@ type SocialLinkSetting struct {
 	InstagramURL string `json:"instagram_url" gorm:"size:500;default:''"`
 	LinkedInURL  string `json:"linkedin_url" gorm:"size:500;default:''"`
 
+	// Column names are pinned so GORM's initialism splitter cannot turn these
+	// into you_tube_url / tik_tok_url and silently create duplicate columns.
+	YouTubeURL  string `json:"youtube_url" gorm:"column:youtube_url;size:500;default:''"`
+	TikTokURL   string `json:"tiktok_url" gorm:"column:tiktok_url;size:500;default:''"`
+	WhatsAppURL string `json:"whatsapp_url" gorm:"column:whatsapp_url;size:500;default:''"`
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -24,6 +30,9 @@ type SocialLinksPublicConfig struct {
 	FacebookURL  string `json:"facebook_url"`
 	InstagramURL string `json:"instagram_url"`
 	LinkedInURL  string `json:"linkedin_url"`
+	YouTubeURL   string `json:"youtube_url"`
+	TikTokURL    string `json:"tiktok_url"`
+	WhatsAppURL  string `json:"whatsapp_url"`
 }
 
 func (s *SocialLinkSetting) ToPublicConfig() SocialLinksPublicConfig {
@@ -37,5 +46,8 @@ func (s *SocialLinkSetting) ToPublicConfig() SocialLinksPublicConfig {
 		FacebookURL:  s.FacebookURL,
 		InstagramURL: s.InstagramURL,
 		LinkedInURL:  s.LinkedInURL,
+		YouTubeURL:   s.YouTubeURL,
+		TikTokURL:    s.TikTokURL,
+		WhatsAppURL:  s.WhatsAppURL,
 	}
 }

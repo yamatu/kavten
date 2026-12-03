@@ -70,16 +70,20 @@ type Refund struct {
 }
 
 type OrderItem struct {
-	ID         uint      `json:"id" gorm:"primaryKey"`
-	OrderID    uint      `json:"order_id" gorm:"not null;index"`
-	Order      *Order    `json:"order,omitempty" gorm:"foreignKey:OrderID"`
-	ProductID  uint      `json:"product_id" gorm:"not null;index"`
-	Product    *Product  `json:"product,omitempty" gorm:"foreignKey:ProductID"`
-	Quantity   int       `json:"quantity" gorm:"not null"`
-	UnitPrice  float64   `json:"unit_price" gorm:"not null"`
-	TotalPrice float64   `json:"total_price" gorm:"not null"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID          uint     `json:"id" gorm:"primaryKey"`
+	OrderID     uint     `json:"order_id" gorm:"not null;index"`
+	Order       *Order   `json:"order,omitempty" gorm:"foreignKey:OrderID"`
+	ProductID   uint     `json:"product_id" gorm:"not null;index"`
+	Product     *Product `json:"product,omitempty" gorm:"foreignKey:ProductID"`
+	VariantID   *uint    `json:"variant_id,omitempty" gorm:"index"`
+	VariantName string   `json:"variant_name,omitempty" gorm:"size:255"`
+	// PromotionName records the automatic promotion that priced this line.
+	PromotionName string    `json:"promotion_name,omitempty" gorm:"size:150"`
+	Quantity      int       `json:"quantity" gorm:"not null"`
+	UnitPrice     float64   `json:"unit_price" gorm:"not null"`
+	TotalPrice    float64   `json:"total_price" gorm:"not null"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // PaymentTransaction represents a payment transaction

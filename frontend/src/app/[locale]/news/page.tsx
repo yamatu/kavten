@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
@@ -27,17 +28,26 @@ export async function generateMetadata({ params: routeParams, searchParams }: { 
   }
 
   const hasSearch = typeof search === 'string' && search.trim().length > 0;
+  // An empty archive is a thin page: keep it out of the index until the
+  // first news post is published.
+  let hasArticles = true;
+  try {
+    const probe = await NewsService.getArticles({ page: 1, page_size: 1, content_type: 'news' });
+    hasArticles = (probe.total || 0) > 0;
+  } catch {
+    // API errors keep the default (indexable) instead of deindexing the page.
+  }
   return {
     title,
     description,
     // Paged archives repeat page 1's headlines. They stay crawlable so the
     // article links are followed, but they are not indexable pages of their own.
-    robots: hasSearch || page > 1 ? { index: false, follow: true } : { index: true, follow: true },
-    keywords: ['Engine news', 'CNC articles', 'model engine', 'technical blog', search].filter(Boolean).join(', '),
+    robots: hasSearch || page > 1 || !hasArticles ? { index: false, follow: true } : { index: true, follow: true },
+    keywords: ['model engine news', 'RC model updates', 'Stirling engines', 'Kavten news', search].filter(Boolean).join(', '),
     openGraph: {
       title: withSiteName(title),
       description,
-      type: 'website',
+      type: 'website', images: DEFAULT_OG_IMAGES,
       url: canonicalUrl,
     },
     alternates: {

@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 // PublicCommercePolicySetting is the customer-visible subset of
 // CommercePolicySetting. Internal market-pricing controls are intentionally not
 // exposed by /public/commerce-policy: the storefront needs shipping/returns,
@@ -23,6 +25,10 @@ type PublicCommercePolicySetting struct {
 	ReturnShippingPayer          string  `json:"return_shipping_payer"`
 	ReturnPolicyCountry          string  `json:"return_policy_country"`
 	ReturnPolicyNotes            string  `json:"return_policy_notes"`
+	// Confirmed is true once an admin has saved the policy (the seeded row is
+	// never edited, so created_at == updated_at). The storefront only publishes
+	// shipping / return structured data for a confirmed policy.
+	Confirmed bool `json:"confirmed"`
 }
 
 func (setting CommercePolicySetting) Public() PublicCommercePolicySetting {
@@ -45,5 +51,6 @@ func (setting CommercePolicySetting) Public() PublicCommercePolicySetting {
 		ReturnShippingPayer:          setting.ReturnShippingPayer,
 		ReturnPolicyCountry:          setting.ReturnPolicyCountry,
 		ReturnPolicyNotes:            setting.ReturnPolicyNotes,
+		Confirmed:                    !setting.CreatedAt.IsZero() && setting.UpdatedAt.Sub(setting.CreatedAt) > time.Second,
 	}
 }

@@ -24,6 +24,9 @@ var socialPlatformDomains = map[string][]string{
 	"facebook":  {"facebook.com", "fb.com"},
 	"instagram": {"instagram.com"},
 	"linkedin":  {"linkedin.com", "lnkd.in"},
+	"youtube":   {"youtube.com", "youtu.be"},
+	"tiktok":    {"tiktok.com"},
+	"whatsapp":  {"wa.me", "whatsapp.com", "api.whatsapp.com", "web.whatsapp.com"},
 }
 
 func getOrCreateSocialLinkSetting(db *gorm.DB) (*models.SocialLinkSetting, error) {
@@ -36,10 +39,6 @@ func getOrCreateSocialLinkSetting(db *gorm.DB) (*models.SocialLinkSetting, error
 		setting = models.SocialLinkSetting{
 			ID:           1,
 			ShowInFooter: true,
-			XURL:         "https://twitter.com/vcocnc",
-			LinkedInURL:  "https://www.linkedin.com/company/vcocnc",
-			FacebookURL:  "",
-			InstagramURL: "",
 		}
 		if err := db.Create(&setting).Error; err != nil {
 			return nil, err
@@ -132,6 +131,9 @@ type updateSocialLinksRequest struct {
 	FacebookURL  *string `json:"facebook_url"`
 	InstagramURL *string `json:"instagram_url"`
 	LinkedInURL  *string `json:"linkedin_url"`
+	YouTubeURL   *string `json:"youtube_url"`
+	TikTokURL    *string `json:"tiktok_url"`
+	WhatsAppURL  *string `json:"whatsapp_url"`
 }
 
 // Admin: PUT /api/v1/admin/social-links/settings
@@ -168,6 +170,9 @@ func (controller *SocialLinksController) UpdateSettings(c *gin.Context) {
 		{platform: "facebook", value: req.FacebookURL, apply: func(value string) { next.FacebookURL = value }},
 		{platform: "instagram", value: req.InstagramURL, apply: func(value string) { next.InstagramURL = value }},
 		{platform: "linkedin", value: req.LinkedInURL, apply: func(value string) { next.LinkedInURL = value }},
+		{platform: "youtube", value: req.YouTubeURL, apply: func(value string) { next.YouTubeURL = value }},
+		{platform: "tiktok", value: req.TikTokURL, apply: func(value string) { next.TikTokURL = value }},
+		{platform: "whatsapp", value: req.WhatsAppURL, apply: func(value string) { next.WhatsAppURL = value }},
 	}
 
 	for _, update := range updates {
@@ -189,7 +194,7 @@ func (controller *SocialLinksController) UpdateSettings(c *gin.Context) {
 
 	services.InvalidatePublicCaches(c.Request.Context(), "social-links:update", []string{"/", "/api/v1/public/social-links"})
 	services.TriggerNextRevalidate(nil, []string{"/"}, false)
-	services.TriggerNextRevalidateTags([]string{"social-links"})
+	services.TriggerNextRevalidateTags([]string{"social-links", "social-media"})
 
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Saved", Data: &next})
 }

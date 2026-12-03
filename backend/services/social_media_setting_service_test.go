@@ -18,6 +18,20 @@ func TestNormalizeSocialMediaURL(t *testing.T) {
 		{name: "javascript scheme", platform: "Facebook", raw: "javascript:alert(1)", wantErr: true},
 		{name: "domain suffix attack", platform: "Facebook", raw: "https://facebook.com.attacker.test/kavten", wantErr: true},
 		{name: "credentials rejected", platform: "LinkedIn", raw: "https://user:pass@linkedin.com/company/kavten", wantErr: true},
+
+		// YouTube
+		{name: "youtube handle", platform: "YouTube", raw: "https://youtube.com/@kavten?si=pi9dLpU5fYMAh-1v", want: "https://youtube.com/@kavten?si=pi9dLpU5fYMAh-1v"},
+		{name: "youtube short link", platform: "YouTube", raw: "https://youtu.be/abc123", want: "https://youtu.be/abc123"},
+		{name: "youtube rejects other host", platform: "YouTube", raw: "https://vimeo.com/kavten", wantErr: true},
+
+		// TikTok
+		{name: "tiktok profile", platform: "TikTok", raw: "https://www.tiktok.com/@kavtendiy", want: "https://www.tiktok.com/@kavtendiy"},
+		{name: "tiktok rejects lookalike", platform: "TikTok", raw: "https://tiktok.com.attacker.test/@kavtendiy", wantErr: true},
+
+		// WhatsApp
+		{name: "whatsapp message link", platform: "WhatsApp", raw: "https://wa.me/message/7L4YVHYQ5JBQJ1", want: "https://wa.me/message/7L4YVHYQ5JBQJ1"},
+		{name: "whatsapp api host", platform: "WhatsApp", raw: "https://api.whatsapp.com/send?phone=8613301553506", want: "https://api.whatsapp.com/send?phone=8613301553506"},
+		{name: "whatsapp rejects other host", platform: "WhatsApp", raw: "https://telegram.me/kavten", wantErr: true},
 	}
 
 	for _, tt := range tests {

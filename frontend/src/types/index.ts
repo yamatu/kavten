@@ -106,6 +106,9 @@ export interface Product {
   datasheet_url?: string;
   manual_url?: string;
   video_urls?: string;
+  variants?: ProductVariant[];
+  /** Automatic promotion applied by the server (public responses only). */
+  promotion?: ProductPromotion | null;
   view_count?: number;
   seo_score?: number;
   created_at: string;
@@ -563,6 +566,10 @@ export interface OrderItem {
   order?: Order;
   product_id: number;
   product?: Product;
+  variant_id?: number | null;
+  variant_name?: string;
+  /** Automatic promotion that priced this line. */
+  promotion_name?: string;
   quantity: number;
   unit_price: number;
   total_price: number;
@@ -657,13 +664,22 @@ export interface SocialMediaSettings {
   facebook_url: string;
   instagram_url: string;
   linkedin_url: string;
+  youtube_url: string;
+  tiktok_url: string;
+  whatsapp_url: string;
   created_at?: string;
   updated_at?: string;
 }
 
 export type SocialMediaSettingsRequest = Pick<
   SocialMediaSettings,
-  'x_url' | 'facebook_url' | 'instagram_url' | 'linkedin_url'
+  | 'x_url'
+  | 'facebook_url'
+  | 'instagram_url'
+  | 'linkedin_url'
+  | 'youtube_url'
+  | 'tiktok_url'
+  | 'whatsapp_url'
 >;
 
 // Image Request Type
@@ -744,6 +760,47 @@ export interface Language {
 export interface CartItem {
   product: Product;
   quantity: number;
+  /** Selected purchasable configuration; price is re-checked server-side at checkout. */
+  variant?: { id: number; name: string; price: number } | null;
+}
+
+export interface ProductPromotion {
+  id: number;
+  label: string;
+  discount_type: 'percent' | 'fixed';
+  discount_value: number;
+  percent_off: number;
+  ends_at?: string | null;
+  show_countdown: boolean;
+}
+
+export interface ProductVariantOption {
+  name: string;
+  value: string;
+}
+
+export interface ProductVariant {
+  id: number;
+  product_id: number;
+  name: string;
+  /** JSON string: ProductVariantOption[] */
+  options: string;
+  price: number;
+  compare_price?: number | null;
+  sku_suffix?: string;
+  image_url?: string;
+  stock_quantity?: number | null;
+  is_default: boolean;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface ProductVideo {
+  type: 'youtube' | 'vimeo' | 'file';
+  url: string;
+  video_id?: string;
+  title?: string;
+  thumbnail?: string;
 }
 
 export interface Cart {
@@ -932,6 +989,8 @@ export interface CommercePolicySetting {
   return_shipping_payer: 'shared' | 'customer' | 'merchant' | string;
   return_policy_country: string;
   return_policy_notes: string;
+  /** Public endpoint only: true once an admin has saved the policy. */
+  confirmed?: boolean;
   /** eBay market pricing is opt-in and always previewed before manual apply. */
   price_sync_enabled: boolean;
   price_sync_factor: number;

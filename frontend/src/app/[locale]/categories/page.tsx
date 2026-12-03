@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import PublicLayout from '@/components/layout/PublicLayout';
@@ -15,16 +16,16 @@ export const revalidate = 3600;
 export async function generateMetadata({ params }: { params: LocaleRouteParams }): Promise<Metadata> {
   const { locale, canonical, languages } = await getLocalizedMetadataPaths(await resolveRouteLocale(params), '/categories');
   const localized = {
-    en: { title: 'Model Engine Product Categories', description: 'Browse multi-brand model engine parts by manufacturer and equipment type, including PLC, HMI, servo, drive, motor, power supply and control components.' },
-    zh: { title: '工业自动化产品分类', description: '按制造商和设备类型浏览多品牌工业自动化零部件，包括 PLC、HMI、伺服、驱动器、电机、电源和控制组件。' },
+    en: { title: 'Model Engine & RC Categories', description: 'Browse working model engines, Stirling and steam engines, RC vehicles, 3D metal kits, science models, and spare parts by category.' },
+    zh: { title: '模型发动机与 RC 分类', description: '按分类浏览微型发动机模型、斯特林与蒸汽机、RC 遥控模型、3D 金属拼装及配件。' },
   }[locale as 'en' | 'zh'];
-  const title = localized?.title || 'Model Engine Product Categories';
-  const description = localized?.description || 'Browse multi-brand model engine parts by manufacturer and equipment type, including PLC, HMI, servo, drive, motor, power supply and control components.';
+  const title = localized?.title || 'Model Engine & RC Categories';
+  const description = localized?.description || 'Browse working model engines, Stirling and steam engines, RC vehicles, 3D metal kits, science models, and spare parts by category.';
   return {
     title,
     description,
     alternates: { canonical, languages },
-    openGraph: { title: `${title} | ${SITE_NAME}`, description, type: 'website', url: canonical },
+    openGraph: { title: `${title} | ${SITE_NAME}`, description, type: 'website', images: DEFAULT_OG_IMAGES, url: canonical },
   };
 }
 
@@ -49,13 +50,13 @@ export default async function CategoriesPage({ params }: { params: LocaleRoutePa
   const copy = locale === 'zh'
     ? {
         kicker: '多品牌产品目录',
-        title: '工业自动化产品分类',
-        intro: '按制造商和设备系列查找自动化零部件，并通过每个分类继续浏览现有、老旧及停产型号。',
+        title: '模型发动机与 RC 分类',
+        intro: '按机械类型与产品系列浏览工作模型发动机、斯特林与蒸汽机、RC 车辆、金属拼装与配件。',
         browse: '浏览',
         empty: '产品分类正在更新。',
         all: '浏览全部产品',
-        parts: '全部自动化零部件',
-        repair: '维修评估',
+        parts: '全部模型与配件',
+        repair: '常见问答',
         blog: '技术博客',
         products: '件产品',
         otherBrands: '更多品牌与分类',
@@ -63,13 +64,13 @@ export default async function CategoriesPage({ params }: { params: LocaleRoutePa
       }
     : {
         kicker: 'Multi-brand catalogue',
-        title: 'Model Engine Product Categories',
-        intro: 'Explore engine parts by manufacturer and equipment family, then follow each category to current, legacy and obsolete product models.',
+        title: 'Model Engine & RC Categories',
+        intro: 'Explore working model engines, Stirling and steam models, RC vehicles, 3D metal kits, and matching spare parts by category.',
         browse: 'Browse',
         empty: 'Product categories are being updated.',
         all: 'Browse all products',
-        parts: 'All engine parts',
-        repair: 'Repair evaluation',
+        parts: 'All engines & kits',
+        repair: 'Frequently asked questions',
         blog: 'Technical blog',
         products: 'products',
         otherBrands: 'More brands & categories',
@@ -151,7 +152,7 @@ export default async function CategoriesPage({ params }: { params: LocaleRoutePa
 
           <div className="mt-12 grid gap-4 rounded-xl bg-slate-950 p-7 text-white sm:grid-cols-3">
             <Link href={localizePublicPath('/products', locale)} className="rounded-lg border border-slate-700 p-5 hover:border-orange-400">{copy.parts} →</Link>
-            <Link href={localizePublicPath('/repair-request', locale)} className="rounded-lg border border-slate-700 p-5 hover:border-orange-400">{copy.repair} →</Link>
+            <Link href={localizePublicPath('/faq', locale)} className="rounded-lg border border-slate-700 p-5 hover:border-orange-400">{copy.repair} →</Link>
             <Link href={localizePublicPath('/blog', locale)} className="rounded-lg border border-slate-700 p-5 hover:border-orange-400">{copy.blog} →</Link>
           </div>
         </section>

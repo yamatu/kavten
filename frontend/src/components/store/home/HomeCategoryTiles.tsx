@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowUpRightIcon } from '@heroicons/react/24/outline';
 import type { Category } from '@/types';
 import { STORE_CATEGORIES, categoryHref, categoryLabelKey } from '@/lib/store-catalog';
+import CategoryIcon from '@/components/store/CategoryIcon';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -27,12 +28,12 @@ export default function HomeCategoryTiles({ t, href, tree }: { t: T; href: (p: s
               <Link
                 key={category.slug}
                 href={href(categoryHref(category.slug))}
-                className={`group relative flex flex-col overflow-hidden rounded-[1.4rem] border-2 border-[var(--site-ink)] p-5 shadow-[4px_4px_0_var(--site-ink)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--site-ink)] ${big ? 'col-span-2 row-span-2' : ''} ${index >= 5 ? 'lg:col-span-2' : ''}`}
+                className={`group relative flex flex-col overflow-hidden rounded-[1.4rem] border-2 border-[var(--site-ink)]/80 p-5 shadow-[4px_4px_0_rgba(31,27,24,0.12)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-[var(--site-ink)] hover:shadow-[6px_6px_0_rgba(31,27,24,0.18)] ${big ? 'col-span-2 row-span-2' : ''} ${index >= 5 ? 'lg:col-span-2' : ''}`}
                 style={{ background: category.tone }}
               >
                 <div className="relative z-10 flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-2xl" aria-hidden>{category.emoji}</span>
+                    <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[var(--site-ink)]/80 bg-white text-[var(--site-primary)]"><CategoryIcon slug={category.slug} className="h-6 w-6" /></span>
                     <h3 className={`kv-display mt-1 font-extrabold leading-tight text-[var(--site-ink)] ${big ? 'text-3xl sm:text-4xl' : 'text-xl'}`}>
                       {t(categoryLabelKey(category.slug))}
                     </h3>
@@ -40,7 +41,7 @@ export default function HomeCategoryTiles({ t, href, tree }: { t: T; href: (p: s
                       <p className="mt-1 text-xs font-bold text-[var(--site-muted)]">{t('store.cats.items', { count: node.product_count })}</p>
                     ) : null}
                   </div>
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--site-ink)] bg-white transition-colors group-hover:bg-[var(--site-primary)] group-hover:text-white">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--site-ink)]/80 bg-white transition-colors group-hover:border-[var(--site-primary)] group-hover:bg-[var(--site-primary)] group-hover:text-white">
                     <ArrowUpRightIcon className="h-5 w-5" />
                   </span>
                 </div>
@@ -58,7 +59,7 @@ export default function HomeCategoryTiles({ t, href, tree }: { t: T; href: (p: s
                       alt=""
                       fill
                       sizes={big ? '(min-width: 1024px) 45vw, 90vw' : '(min-width: 1024px) 20vw, 40vw'}
-                      className="object-contain object-bottom mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
+                      className="object-contain object-bottom mix-blend-multiply transition-transform duration-500 [mask-image:radial-gradient(ellipse_90%_90%_at_54%_56%,black_64%,transparent_98%)] group-hover:scale-105"
                     />
                   </div>
                 ) : null}

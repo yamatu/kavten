@@ -19,8 +19,8 @@ export const FALLBACK_COMMERCE_POLICY: CommercePolicySetting = {
   shipping_notes: '',
   default_warranty_period: '12 months',
   default_lead_time: '4-5 DAYS',
-  return_window_days: 365,
-  return_window_text: '1 year',
+  return_window_days: 30,
+  return_window_text: '30 days',
   return_shipping_payer: 'shared',
   return_policy_country: 'US',
   return_policy_notes: '',
@@ -62,7 +62,9 @@ export function commercePolicyReturnShippingText(policy?: CommercePolicySetting,
   const zh = locale === 'zh';
   switch (policy?.return_shipping_payer) {
     case 'customer':
-      return zh ? '退货运费由买家承担' : 'return shipping is arranged and paid by the buyer';
+      return zh
+        ? '无理由退货的运费由买家承担，商品有质量问题或发错货时由 Kavten 承担'
+        : 'return shipping is paid by the buyer for change-of-mind returns and by Kavten when an item is defective or wrong';
     case 'merchant':
       return zh ? '退货运费由 Kavten 承担' : 'return shipping is covered by Kavten';
     default:
@@ -121,6 +123,9 @@ export function resolveWarrantyPeriod(
  * the real policy, so placeholder defaults never reach structured data.
  */
 export function isCommercePolicyConfirmed(policy?: CommercePolicySetting | null): boolean {
+  // The public endpoint reports this directly; timestamps are only present on
+  // the admin endpoint.
+  if (typeof policy?.confirmed === 'boolean') return policy.confirmed;
   if (!policy?.created_at || !policy.updated_at) return false;
   return new Date(policy.updated_at).getTime() - new Date(policy.created_at).getTime() > 1000;
 }

@@ -6,7 +6,7 @@ import {
   ChevronLeftIcon,
   EnvelopeIcon,
   PhoneIcon,
-  MapPinIcon,
+  TruckIcon,
   GlobeAltIcon,
   BuildingOfficeIcon,
 } from '@heroicons/react/24/outline';
@@ -16,16 +16,15 @@ export default function ContactPage() {
   const contactInfo = [
     {
       icon: BuildingOfficeIcon,
-      label: 'Company Name',
+      label: 'Store Name',
       value: 'Kavten',
-      description: 'Model Engine Specialists',
+      description: 'Model Engines, RC Vehicles & Assembly Kits',
     },
     {
       icon: EnvelopeIcon,
       label: 'Email',
       value: 'flora@kavten.com',
       link: 'mailto:flora@kavten.com',
-
       description: 'Send us an email anytime',
     },
     {
@@ -33,21 +32,20 @@ export default function ContactPage() {
       label: 'Phone',
       value: '+86 13301553506',
       link: 'tel:+8613301553506',
-
-      description: 'Monday to Friday, 9:00 AM - 6:00 PM (China Time)',
+      description: 'Monday to Friday, 9:00 AM - 6:00 PM',
     },
     {
-      icon: MapPinIcon,
-      label: 'Address',
-      value: 'Kunshan, Jiangsu Province, China',
-      description: '3,500 sqm inspection and service facility',
+      icon: TruckIcon,
+      label: 'Fulfillment',
+      value: 'Worldwide Tracked Express Shipping',
+      description: 'Protective export packing on every order',
     },
     {
       icon: GlobeAltIcon,
       label: 'Website',
       value: new URL(getSiteUrl()).hostname,
       link: getSiteUrl(),
-      description: 'Visit our website for more information',
+      description: 'Visit our store for full product details',
     },
   ];
 
@@ -55,7 +53,6 @@ export default function ContactPage() {
     <Layout>
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Header */}
           <div className="mb-8">
             <Link
               href="/account"
@@ -64,13 +61,12 @@ export default function ContactPage() {
               <ChevronLeftIcon className="h-4 w-4 mr-1" />
               Back to Account
             </Link>
-            <h1 className="text-3xl font-bold text-gray-900">Contact Information</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Support & Contact Information</h1>
             <p className="mt-2 text-sm text-gray-600">
-              Get in touch with us for any questions or inquiries
+              Get in touch with us for product, parts, or order questions
             </p>
           </div>
 
-          {/* Contact Cards */}
           <div className="space-y-4">
             {contactInfo.map((info) => {
               const Icon = info.icon;
@@ -125,7 +121,6 @@ export default function ContactPage() {
             })}
           </div>
 
-          {/* Additional Info */}
           <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
             <div className="flex">
               <div className="flex-shrink-0">
@@ -146,17 +141,15 @@ export default function ContactPage() {
                 <h3 className="text-sm font-medium text-blue-800">About Kavten</h3>
                 <div className="mt-2 text-sm text-blue-700">
                   <p>
-                    Established in 2007, we supply parts and support for 20+ model engine brands worldwide.
-                    We specialize in engine components including System units, Circuit boards,
-                    PLC, HMI, Inverters, Encoders, Amplifiers, Servomotors, and Servodrives from
-                    manufacturers like AB, ABB, Engine, TOYAN, and ENJOMOR.
+                    Kavten stocks over 1,500 working model engines, Stirling and steam engines,
+                    RC vehicles, 3D metal assembly kits, science demonstration models, and spare parts
+                    from CISON, ENJOMOR, TOYAN, RETROL, SEMTO, TECHING and 15+ brands.
                   </p>
                   <ul className="list-disc pl-5 mt-3 space-y-1">
-                    <li>27 dedicated workers</li>
-                    <li>10 professional sales staff</li>
-                    <li>100,000+ items regularly stocked</li>
-                    <li>50-100 daily parcels shipped worldwide</li>
-                    <li>Part-number and model verification support</li>
+                    <li>1,500+ model engines, kits and spare parts</li>
+                    <li>Spare starters, clutches, ignition modules and hardware</li>
+                    <li>Protective export packing on every parcel</li>
+                    <li>Worldwide tracked express shipping</li>
                   </ul>
                 </div>
               </div>

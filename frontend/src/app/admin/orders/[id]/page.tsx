@@ -292,6 +292,8 @@ export default function OrderDetailPage() {
                     <div className="flex-1">
                       <h4 className="font-medium text-gray-900">
                         {item.product?.name || t('orders.items.productId', locale === 'zh' ? '产品ID：{id}' : 'Product ID: {id}', { id: item.product_id })}
+                        {item.variant_name ? <span className="ml-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700">{locale === 'zh' ? '配置：' : 'Config: '}{item.variant_name}</span> : null}
+                        {item.promotion_name ? <span className="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700">{locale === 'zh' ? '促销：' : 'Promo: '}{item.promotion_name}</span> : null}
                       </h4>
                       <p className="text-sm text-gray-500">
                         {t('products.field.skuLabel', locale === 'zh' ? 'SKU：' : 'SKU:')} {item.product?.sku || t('common.na', locale === 'zh' ? '无' : 'N/A')}

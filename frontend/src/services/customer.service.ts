@@ -12,6 +12,10 @@ export interface Customer {
   state?: string;
   country?: string;
   postal_code?: string;
+  display_name?: string | null;
+  avatar_url?: string;
+  bio?: string;
+  forum_banned?: boolean;
   is_active: boolean;
   is_verified: boolean;
   last_login_at?: string;
@@ -24,9 +28,18 @@ export interface RegisterRequest {
   email_code?: string;
   password: string;
   full_name: string;
+  display_name?: string;
   phone?: string;
   company?: string;
 }
+
+export interface CommunityProfileRequest {
+  display_name: string;
+  avatar_url: string;
+  bio?: string;
+}
+
+export const DEFAULT_AVATARS = Array.from({ length: 8 }, (_, i) => `/images/avatars/default-${i + 1}.svg`);
 
 export interface LoginRequest {
   email: string;
@@ -113,6 +126,37 @@ export class CustomerService {
     }
 
     throw new Error('Failed to update profile');
+  }
+
+  // 社区资料（昵称 / 头像 / 简介）
+  static async updateCommunityProfile(data: CommunityProfileRequest): Promise<Customer> {
+    const response = await apiClient.put<APIResponse<Customer>>('/customer/community-profile', data);
+    if (response.data.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data.message || 'Failed to save profile');
+  }
+
+  // 上传头像（服务端裁成 256x256 JPEG）
+  static async uploadAvatar(file: File): Promise<string> {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await apiClient.post<APIResponse<{ avatar_url: string }>>('/customer/avatar', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    if (response.data.success && response.data.data) {
+      return response.data.data.avatar_url;
+    }
+    throw new Error(response.data.message || 'Upload failed');
+  }
+
+  // 昵称是否可用（注册前也能调用）
+  static async checkDisplayName(name: string): Promise<{ available: boolean; message?: string }> {
+    const response = await apiClient.get<APIResponse<{ available: boolean; message?: string }>>(
+      '/customer/display-name/available',
+      { params: { name } }
+    );
+    return response.data.data || { available: false };
   }
 
   // 修改密码

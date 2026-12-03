@@ -317,3 +317,44 @@ func limitRuneCount(value string, max int) string {
 	}
 	return strings.TrimSpace(string(runes[:max]))
 }
+
+// PolicyFlatShippingQuote is the last fallback when no shipping template covers
+// a destination: the flat rate configured in Admin -> Commerce Policy. It is the
+// same value published as OfferShippingDetails, so checkout and structured data
+// always agree. Returns false when the country is outside the policy's
+// destination list.
+func PolicyFlatShippingQuote(db *gorm.DB, countryCode string, weightKg float64) (ShippingQuoteResult, bool) {
+	p, err := GetCommercePolicy(db)
+	if err != nil {
+		return ShippingQuoteResult{}, false
+	}
+	cc := NormalizeCountryCode(countryCode)
+	if cc == "" {
+		return ShippingQuoteResult{}, false
+	}
+	dest := strings.ToUpper(strings.TrimSpace(p.ShippingDestinationCountries))
+	if dest != "" && dest != "GLOBAL" {
+		allowed := false
+		for _, c := range strings.Split(dest, ",") {
+			if strings.TrimSpace(c) == cc {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return ShippingQuoteResult{}, false
+		}
+	}
+	currency := strings.TrimSpace(p.ShippingCurrency)
+	if currency == "" {
+		currency = "USD"
+	}
+	if weightKg < 0 {
+		weightKg = 0
+	}
+	rate := math.Round(math.Max(p.ShippingRateAmount, 0)*100) / 100
+	return ShippingQuoteResult{
+		CountryCode: cc, Currency: currency, WeightKg: weightKg, BillingWeight: weightKg,
+		BaseQuote: rate, ShippingFee: rate, Source: "policy_flat_rate",
+	}, true
+}

@@ -95,7 +95,7 @@ export function buildHomeFaqEntries(
     {
       question: 'What model engine parts do you stock?',
       answer:
-        'We stock over 100,000 model engine items across brands such as CISON, ENJOMOR, TOYAN, RETROL',
+        'We stock over 1,500 working model engines, Stirling and steam engines, RC vehicles, 3D metal kits, and spare parts from brands including CISON, ENJOMOR, TOYAN, RETROL, SEMTO, and TECHING.',
     },
     {
       question: 'Do you ship worldwide?',
@@ -117,12 +117,12 @@ export function buildHomeFaqEntries(
     {
       question: 'How can I get technical support?',
       answer:
-        'Our technical support team is available via email at flora@kavten.com or phone. We provide installation guidance, troubleshooting, compatibility assistance, and replacement recommendations.',
+        'Our support team is available via email at flora@kavten.com or phone. We help with part compatibility, assembly questions, fuel and setup guidance, and spare replacement selection.',
     },
     {
       question: 'How do I place an order?',
       answer:
-        'You can place orders directly on our website, via email, or by phone. We accept PayPal, bank transfers, and major credit cards. For large orders, we offer flexible payment terms for established customers.',
+        'You can place orders directly on our website, via email, or by phone. We accept PayPal, bank transfers, and major credit cards.',
     },
     {
       question: 'Do you offer quantity discounts?',
@@ -130,14 +130,14 @@ export function buildHomeFaqEntries(
         'Yes, we offer competitive quantity discounts for bulk orders. Contact our sales team for custom pricing on large quantities or long-term supply agreements.',
     },
     {
-      question: 'How do I know if a part is compatible with my system?',
+      question: 'How do I know if a part is compatible with my model?',
       answer:
-        'Our technical team can help verify compatibility. Provide your system model, current part number, and application details. We maintain extensive compatibility databases and can suggest alternatives if needed.',
+        'Our team can help verify fitment. Send your engine or RC model name, current part SKU, and photos if available, and we will confirm compatibility.',
     },
     {
       question: 'What payment methods do you accept?',
       answer:
-        'We accept PayPal, wire transfers, major credit cards (Visa, MasterCard, American Express), and for established customers, we offer terms payments and purchase orders.',
+        'We accept PayPal, wire transfers, and major credit cards (Visa, MasterCard, American Express).',
     },
     {
       question: 'How do I track my order?',

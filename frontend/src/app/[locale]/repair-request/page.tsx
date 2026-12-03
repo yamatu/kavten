@@ -1,3 +1,4 @@
+import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import type { Metadata } from 'next';
 import PublicLayout from '@/components/layout/PublicLayout';
 import RepairRequestForm from '@/components/repair/RepairRequestForm';
@@ -15,10 +16,10 @@ export async function generateMetadata({ params }: { params: LocaleRouteParams }
   return {
     title,
     description,
-    // Legacy service page from the previous catalogue; kept reachable, not indexed.
+    // Legacy support page; kept reachable, not indexed.
     robots: { index: false, follow: true },
     alternates: { canonical, languages },
-    openGraph: { title: withSiteName(title), description, type: 'website', url: canonical },
+    openGraph: { title: withSiteName(title), description, type: 'website', images: DEFAULT_OG_IMAGES, url: canonical },
   };
 }
 
@@ -30,8 +31,8 @@ export default async function RepairRequestPage({ params }: { params: LocaleRout
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Service',
-    name: 'Model Engine Parts Repair Evaluation',
-    serviceType: 'Industrial electronics repair and replacement evaluation',
+    name: 'Model Engine & RC Parts Support',
+    serviceType: 'Model engine parts matching and setup support',
     provider: { '@type': 'Organization', '@id': `${baseUrl}/#organization`, name: 'Kavten' },
     areaServed: 'Worldwide',
     url: localizedUrl,
@@ -60,7 +61,7 @@ export default async function RepairRequestPage({ params }: { params: LocaleRout
           <div className="rounded-lg border border-orange-200 bg-orange-50 p-6 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">{copy.quoteTitle}</p>
             <p className="mt-3 text-sm leading-6 text-slate-700">{copy.quoteDescription}</p>
-            <a href={localizePublicPath('/contact?inquiry_type=quote', locale)} className="mt-5 inline-flex w-full items-center justify-center rounded-md bg-orange-700 px-5 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-[var(--site-primary)]">{copy.quoteButton}</a>
+            <a href={localizePublicPath('/contact?inquiry_type=parts', locale)} className="mt-5 inline-flex w-full items-center justify-center rounded-md bg-orange-700 px-5 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-[var(--site-primary)]">{copy.quoteButton}</a>
           </div>
         </aside>
       </div>

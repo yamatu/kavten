@@ -674,6 +674,8 @@ export class ProductService {
     is_active?: boolean;
     is_featured?: boolean;
     seo_noindex?: boolean;
+    /** Move the selection into this category. */
+    target_category_id?: number;
     // optional commerce fields (omit to leave the column untouched)
     warranty_period?: string;
     lead_time?: string;

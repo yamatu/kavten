@@ -15,10 +15,6 @@ const LEGACY_COPY_REPLACEMENTS: Array<[string, string]> = [
     'CISON, ENJOMOR, TOYAN, RETROL and 15+ engine brands',
   ],
   [
-    'Kavten established in 2005 in Kunshan, China. We are selling engine components like System unit, Circuit board, PLC, HMI, Inverter, Encoder, Amplifier, Servomotor, Servodrive etc of AB, ABB, Fanuc, TOYAN, ENJOMOR and other manufacturers.',
-    'Kavten stocks miniature model engines, RC vehicles, Stirling engines, 3D assembly kits and spare parts from CISON, ENJOMOR, TOYAN, RETROL, SEMTO, TECHING and 15+ brands — shipped worldwide.',
-  ],
-  [
     '5,000sqm Workshop Facility',
     '1,500+ Products In Stock',
   ],
@@ -27,16 +23,16 @@ const LEGACY_COPY_REPLACEMENTS: Array<[string, string]> = [
     'Model engines, RC cars, Stirling engines and accessories',
   ],
   [
-    'Especially Fanuc, We are one of the top three suppliers in China. We now have 27 workers, 10 sales and 100,000 items regularly stocked. Daily parcel around 50-100pcs, yearly turnover around 200 million.',
-    'We carry over 1,500 products from 15+ engine brands and ship worldwide to hobbyists, collectors and RC enthusiasts.',
-  ],
-  [
     '20+ Years Professional Service',
     '15+ Engine Brands Stocked',
   ],
   [
-    'More than 18 years experience we have ability to coordinate specific strengths into a whole, providing clients with solutions that consider various import and export transportation options.',
-    'Our catalog covers CISON, ENJOMOR, TOYAN, RETROL, SEMTO, TECHING, VRX, FLYWING and more — with worldwide shipping on every order.',
+    'Kunshan, Jiangsu Province, China',
+    'Worldwide Online Dispatch',
+  ],
+  [
+    'Kunshan, China',
+    'Worldwide Online Dispatch',
   ],
 ];
 
@@ -48,8 +44,11 @@ export function normalizeLegacyCompanyText(value: unknown): string {
 
   return text
     .replace(/\b2005\b/g, String(COMPANY_FACTS.foundingYear))
+    .replace(/\b2007\b/g, String(COMPANY_FACTS.foundingYear))
+    .replace(/100,000\+?\s*items(?:\s*regularly\s*stocked)?/gi, '1,500+ products stocked')
     .replace(/5,000\s*(?:sqm|m²)?/gi, '1,500+ products')
     .replace(/\b5000\s*(?:sqm|m²)?/gi, '1,500+ products')
+    .replace(/3,500\s*(?:sqm|m²)?/gi, '1,500+ products')
     .replace(/\b20\+\s*years?/gi, '15+ engine brands')
     .replace(/more than 20 years/gi, '15+ engine brands');
 }
@@ -65,9 +64,10 @@ export function normalizeCompanyStat<T extends Record<string, unknown>>(stat: T)
     next.value = COMPANY_FACTS.experienceYears;
     next.suffix = '+';
     next.description = 'Dedicated to the model engine community';
-  } else if (/workshop|facility|square meters|\bsqm\b/.test(context)) {
+  } else if (/workshop|facility|square meters|\bsqm\b|items stocked|regular inventory/.test(context)) {
     next.value = COMPANY_FACTS.productCount;
     next.suffix = '+';
+    next.label = 'Products Stocked';
     next.description = 'Engines, RC vehicles, kits and spare parts';
   } else if (/brands?/.test(context)) {
     next.value = COMPANY_FACTS.engineBrands;

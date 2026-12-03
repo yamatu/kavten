@@ -20,6 +20,12 @@ type Customer struct {
 	Country    string `json:"country" gorm:"size:100;default:'China'"`
 	PostalCode string `json:"postal_code" gorm:"size:20"`
 
+	// Public community identity. DisplayName is unique (NULL allowed for legacy rows).
+	DisplayName *string `json:"display_name" gorm:"size:40;uniqueIndex"`
+	AvatarURL   string  `json:"avatar_url" gorm:"size:500"`
+	Bio         string  `json:"bio" gorm:"size:300"`
+	ForumBanned bool    `json:"forum_banned" gorm:"default:false"`
+
 	// Account status
 	IsActive   bool `json:"is_active" gorm:"default:true;index"`
 	IsVerified bool `json:"is_verified" gorm:"default:false"`
@@ -36,12 +42,13 @@ type Customer struct {
 
 // CustomerRegisterRequest represents the registration payload
 type CustomerRegisterRequest struct {
-	Email     string `json:"email" binding:"required,email"`
-	EmailCode string `json:"email_code"`
-	Password  string `json:"password" binding:"required,min=6"`
-	FullName  string `json:"full_name" binding:"required"`
-	Phone     string `json:"phone"`
-	Company   string `json:"company"`
+	Email       string `json:"email" binding:"required,email"`
+	EmailCode   string `json:"email_code"`
+	Password    string `json:"password" binding:"required,min=6"`
+	FullName    string `json:"full_name" binding:"required"`
+	DisplayName string `json:"display_name"`
+	Phone       string `json:"phone"`
+	Company     string `json:"company"`
 }
 
 // CustomerLoginRequest represents the login payload
@@ -66,6 +73,13 @@ type CustomerProfileUpdateRequest struct {
 	State      string `json:"state"`
 	Country    string `json:"country"`
 	PostalCode string `json:"postal_code"`
+}
+
+// CustomerCommunityProfileRequest updates the public forum identity.
+type CustomerCommunityProfileRequest struct {
+	DisplayName string `json:"display_name"`
+	AvatarURL   string `json:"avatar_url"`
+	Bio         string `json:"bio"`
 }
 
 // CustomerPasswordChangeRequest represents password change payload

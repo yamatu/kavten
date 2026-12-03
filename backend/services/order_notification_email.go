@@ -96,6 +96,9 @@ func BuildOrderNotificationEmail(siteURL string, order models.Order, event strin
 			sku = it.Product.SKU
 			name = it.Product.Name
 		}
+		if strings.TrimSpace(it.VariantName) != "" {
+			name = strings.TrimSpace(name + " (" + it.VariantName + ")")
+		}
 		if strings.TrimSpace(sku) == "" {
 			sku = fmt.Sprintf("PID-%d", it.ProductID)
 		}
@@ -150,6 +153,9 @@ func BuildOrderNotificationEmail(siteURL string, order models.Order, event strin
 			if it.Product != nil {
 				sku = it.Product.SKU
 				name = it.Product.Name
+			}
+			if strings.TrimSpace(it.VariantName) != "" {
+				name = strings.TrimSpace(name + " (" + it.VariantName + ")")
 			}
 			if strings.TrimSpace(sku) == "" {
 				sku = fmt.Sprintf("PID-%d", it.ProductID)

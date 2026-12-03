@@ -32,6 +32,15 @@ func withArticlePreloads(db *gorm.DB) *gorm.DB {
 	return db.Preload("Author").Preload("Translations").Preload("FeaturedMedia")
 }
 
+// withPublicArticlePreloads is used by the unauthenticated endpoints. The full
+// AdminUser row (username, email, role, last login) must not reach the public
+// page payload, so only the display name is loaded for the byline.
+func withPublicArticlePreloads(db *gorm.DB) *gorm.DB {
+	return db.Preload("Author", func(tx *gorm.DB) *gorm.DB {
+		return tx.Select("id", "full_name")
+	}).Preload("Translations").Preload("FeaturedMedia")
+}
+
 var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
 var multiSlashes = regexp.MustCompile(`/+`)
 
@@ -318,7 +327,7 @@ func (nc *NewsController) GetPublicArticles(c *gin.Context) {
 		pageSize = 12
 	}
 
-	q := withArticlePreloads(db).Where("is_published = ?", true)
+	q := withPublicArticlePreloads(db).Where("is_published = ?", true)
 	if contentType := strings.TrimSpace(c.Query("content_type")); contentType != "" {
 		q = withContentTypeFilter(q, contentType)
 	}
@@ -378,7 +387,7 @@ func (nc *NewsController) GetPublicArticle(c *gin.Context) {
 	}
 
 	var article models.Article
-	if err := withArticlePreloads(db).Where("id = ? AND is_published = ?", id, true).First(&article).Error; err != nil {
+	if err := withPublicArticlePreloads(db).Where("id = ? AND is_published = ?", id, true).First(&article).Error; err != nil {
 		respondArticleReadError(c, err)
 		return
 	}
@@ -398,7 +407,7 @@ func (nc *NewsController) GetPublicArticleBySlug(c *gin.Context) {
 
 	slug := c.Param("slug")
 	var article models.Article
-	q := withArticlePreloads(db).Where("slug = ? AND is_published = ?", slug, true)
+	q := withPublicArticlePreloads(db).Where("slug = ? AND is_published = ?", slug, true)
 	if contentType := strings.TrimSpace(c.Query("content_type")); contentType != "" {
 		q = withContentTypeFilter(q, contentType)
 	}
@@ -427,7 +436,7 @@ func (nc *NewsController) GetPublicArticleByPath(c *gin.Context) {
 	}
 
 	var article models.Article
-	if err := withArticlePreloads(db).Where("custom_path = ? AND is_published = ?", path, true).First(&article).Error; err != nil {
+	if err := withPublicArticlePreloads(db).Where("custom_path = ? AND is_published = ?", path, true).First(&article).Error; err != nil {
 		respondArticleReadError(c, err)
 		return
 	}

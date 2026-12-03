@@ -148,6 +148,17 @@ export default function AdminCategoriesPage() {
     return m;
   }, [categoriesData]);
 
+  // Deep link from the category board: /admin/categories?edit=<id>
+  const [deepLinkHandled, setDeepLinkHandled] = useState(false);
+  useEffect(() => {
+    if (deepLinkHandled || categoryById.size === 0) return;
+    setDeepLinkHandled(true);
+    const id = Number(new URLSearchParams(window.location.search).get('edit'));
+    const target = id ? categoryById.get(id) : undefined;
+    if (target) openEdit(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryById, deepLinkHandled]);
+
   const sortedCategories = useMemo(() => {
     const list = Array.isArray(categoriesData) ? [...categoriesData] : [];
     list.sort((a: Category, b: Category) => {
@@ -486,6 +497,13 @@ export default function AdminCategoriesPage() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2">
+                            <Link
+                              href={`/admin/catalog-board?category=${encodeURIComponent(String(category.id))}`}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 text-sm text-blue-700 hover:bg-blue-50"
+                              title={locale === 'zh' ? '以卡片方式查看并批量管理该分类的商品' : 'View and manage this category’s products as cards'}
+                            >
+                              {locale === 'zh' ? `商品 (${Number(category.product_count) || 0})` : `Products (${Number(category.product_count) || 0})`}
+                            </Link>
                             <Link
                               href={`/admin/products?category=${encodeURIComponent(String(category.id))}`}
                               className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-violet-200 text-sm text-violet-700 hover:bg-violet-50"

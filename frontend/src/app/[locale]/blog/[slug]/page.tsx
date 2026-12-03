@@ -1,3 +1,4 @@
+import { publicAuthorName } from '@/lib/article-author';
 import type { Metadata } from 'next';
 import { getSiteUrl } from '@/lib/url';
 import { SITE_NAME, withSiteName, withoutSiteNameSuffix } from '@/lib/seo';
@@ -67,7 +68,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title,
     description,
-    keywords: article.meta_keywords || [article.title, 'model engine', 'CNC guide'].join(', '),
+    keywords: article.meta_keywords || [article.title, 'model engine', 'build guide'].join(', '),
     robots: { index: hasRequestedTranslation, follow: true, 'max-image-preview': 'large' },
     alternates: { canonical, languages },
     openGraph: { title: withSiteName(title), description, type: 'article', url: canonical, images, publishedTime: article.published_at || article.created_at, modifiedTime: article.updated_at },
@@ -88,7 +89,7 @@ export default async function BlogArticlePage({ params }: { params: Promise<{ lo
     '@context': 'https://schema.org', '@type': 'BlogPosting', headline: article.title,
     description: article.summary || article.meta_description || '', image: article.featured_image || undefined,
     datePublished: article.published_at || article.created_at, dateModified: article.updated_at, url: articleUrl,
-    author: article.author?.full_name ? { '@type': 'Person', name: article.author.full_name } : { '@type': 'Organization', name: SITE_NAME },
+    author: publicAuthorName(article.author?.full_name) ? { '@type': 'Person', name: publicAuthorName(article.author?.full_name) } : { '@type': 'Organization', name: SITE_NAME },
     publisher: { '@type': 'Organization', '@id': `${baseUrl}/#organization`, name: SITE_NAME, url: baseUrl },
     mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
     inLanguage: hasRequestedTranslation ? (locale === 'zh' ? 'zh-CN' : locale) : 'en',

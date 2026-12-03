@@ -15,6 +15,9 @@ import SeoPreview from '@/components/admin/SeoPreview';
 import CategoryCombobox from '@/components/admin/CategoryCombobox';
 import ShippingQuoteCalculator from '@/components/admin/ShippingQuoteCalculator';
 import TranslationEditor from '@/components/admin/TranslationEditor';
+import ProductVariantsEditor, { type VariantSummary } from '@/components/admin/ProductVariantsEditor';
+import ProductVideosEditor from '@/components/admin/ProductVideosEditor';
+import ProductPricingPanel from '@/components/admin/ProductPricingPanel';
 import AIListingAssist from '@/components/admin/AIListingAssist';
 import type { AIListingGenerateResult } from '@/services/ai-listing.service';
 import { ProductService, CategoryService, CommercePolicyService } from '@/services';
@@ -143,6 +146,14 @@ export default function EditProductPage() {
 
 	const watchedWeight = Number(watch('weight') || 0);
 	const watchedPrice = Number(watch('price') || 0);
+  // Products sold in configurations are priced by their default configuration.
+  const [variantSummary, setVariantSummary] = useState<VariantSummary | null>(null);
+  const priceLockedByVariants = (variantSummary?.activeCount ?? 0) > 0;
+  useEffect(() => {
+    if (variantSummary?.defaultPrice && variantSummary.activeCount > 0) {
+      setValue('price', variantSummary.defaultPrice);
+    }
+  }, [variantSummary, setValue]);
 
   // Fetch product details
   const { data: product, isLoading } = useQuery({
@@ -506,10 +517,21 @@ export default function EditProductPage() {
                           })}
                         type="number"
                         step="0.01"
-                        className="block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                        readOnly={priceLockedByVariants}
+                        className={`block w-full pl-7 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 ${priceLockedByVariants ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
                         placeholder="0.00"
                       />
                     </div>
+                    {priceLockedByVariants && variantSummary && (
+                      <p className="mt-1 text-xs text-gray-600">
+                        {locale === 'zh'
+                          ? `由 ${variantSummary.activeCount} 个选装配置决定（区间 $${(variantSummary.minPrice ?? 0).toFixed(2)}–$${(variantSummary.maxPrice ?? 0).toFixed(2)}），`
+                          : `Set by ${variantSummary.activeCount} configurations ($${(variantSummary.minPrice ?? 0).toFixed(2)}–$${(variantSummary.maxPrice ?? 0).toFixed(2)}). `}
+                        <a href="#product-configurations" className="font-medium text-blue-600 hover:underline">
+                          {locale === 'zh' ? '去配置表里修改价格 ↓' : 'Edit prices in Configurations ↓'}
+                        </a>
+                      </p>
+                    )}
                     {errors.price && (
                       <p className="mt-1 text-sm text-red-600">{errors.price.message}</p>
                     )}
@@ -648,7 +670,13 @@ export default function EditProductPage() {
 		  <ShippingQuoteCalculator
 			weightKg={watchedWeight}
 			price={watchedPrice}
-			onSetPrice={(nextPrice) => setValue('price', nextPrice, { shouldDirty: true, shouldValidate: true })}
+			onSetPrice={(nextPrice) => {
+				if (priceLockedByVariants) {
+					toast.error(locale === 'zh' ? '该商品价格由选装配置决定，请在下方配置表里调价' : 'Price is set by configurations — edit them below');
+					return;
+				}
+				setValue('price', nextPrice, { shouldDirty: true, shouldValidate: true });
+			}}
 		  />
 
           {/* SEO Basic Information */}
@@ -810,6 +838,18 @@ export default function EditProductPage() {
             </div>
           </div>
         </form>
+
+        {/* Saved independently of the main form so large edits never collide. */}
+        <div className="mt-8 space-y-8">
+          <ProductPricingPanel
+            productId={productId}
+            sku={product?.sku}
+            isFeatured={!!watch('is_featured')}
+            onFeaturedChange={(value) => setValue('is_featured', value)}
+          />
+          <ProductVariantsEditor productId={productId} basePrice={product?.price} onSummary={setVariantSummary} />
+          <ProductVideosEditor productId={productId} />
+        </div>
       </div>
 
     </AdminLayout>

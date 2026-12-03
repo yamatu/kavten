@@ -34,6 +34,7 @@ type OrderCreateRequest struct {
 	CouponCode      string `json:"coupon_code"` // Optional coupon code
 	Items           []struct {
 		ProductID uint    `json:"product_id" binding:"required"`
+		VariantID *uint   `json:"variant_id"`
 		Quantity  int     `json:"quantity" binding:"required,min=1"`
 		UnitPrice float64 `json:"unit_price" binding:"required,min=0"`
 	} `json:"items" binding:"required,min=1"`
@@ -103,6 +104,39 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 
 		// Prices are authoritative server-side; never trust a browser-submitted unit price.
 		unitPrice := product.Price
+		var variantID *uint
+		variantName := ""
+		variant, vErr := resolveOrderVariant(config.DB, product.ID, item.VariantID)
+		if vErr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": fmt.Sprintf("Selected configuration is no longer available for %s", product.SKU),
+			})
+			return
+		}
+		if variant != nil {
+			if variant.StockQuantity != nil && *variant.StockQuantity < item.Quantity {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"success": false,
+					"message": fmt.Sprintf("Insufficient stock for %s (%s)", product.Name, variant.Name),
+				})
+				return
+			}
+			unitPrice = variant.Price
+			vid := variant.ID
+			variantID = &vid
+			variantName = variant.Name
+		}
+
+		// Automatic promotions are priced here exactly as the storefront shows
+		// them (same rule, same base price), never from the browser.
+		promotionName := ""
+		if promo, _ := services.BestPromotion(config.DB, product.ID, product.CategoryID, product.Brand, product.Price); promo != nil {
+			if discounted := promo.DiscountedPrice(unitPrice); discounted > 0 && discounted < unitPrice {
+				unitPrice = discounted
+				promotionName = promo.Name
+			}
+		}
 
 		itemTotal := unitPrice * float64(item.Quantity)
 		subtotalAmount += itemTotal
@@ -111,10 +145,13 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 		}
 
 		orderItems = append(orderItems, models.OrderItem{
-			ProductID:  item.ProductID,
-			Quantity:   item.Quantity,
-			UnitPrice:  unitPrice,
-			TotalPrice: itemTotal,
+			ProductID:     item.ProductID,
+			VariantID:     variantID,
+			VariantName:   variantName,
+			PromotionName: promotionName,
+			Quantity:      item.Quantity,
+			UnitPrice:     unitPrice,
+			TotalPrice:    itemTotal,
 		})
 	}
 
@@ -126,7 +163,12 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 	// Check free shipping first
 	if services.IsFreeShippingCountry(config.DB, cc) {
 		shippingFee = 0
-	} else if totalWeightKg > 0 {
+	} else if totalWeightKg <= 0 {
+		// No weight to quote against: charge the commerce-policy flat rate.
+		if fq, ok := services.PolicyFlatShippingQuote(config.DB, cc, 0); ok {
+			shippingFee = fq.ShippingFee
+		}
+	} else {
 		// Use same fallback chain as PublicQuote: default template -> carrier template
 		quote, shipErr := services.CalculateShippingQuote(config.DB, cc, totalWeightKg)
 		if errors.Is(shipErr, gorm.ErrRecordNotFound) {
@@ -144,6 +186,12 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 				Scan(&pairs).Error
 			if qe == nil && len(pairs) > 0 {
 				quote, shipErr = services.CalculateCarrierShippingQuote(config.DB, pairs[0].Carrier, pairs[0].ServiceCode, cc, totalWeightKg)
+			}
+		}
+		if errors.Is(shipErr, gorm.ErrRecordNotFound) {
+			// No template for this country: fall back to the commerce-policy flat rate.
+			if fq, ok := services.PolicyFlatShippingQuote(config.DB, cc, totalWeightKg); ok {
+				quote, shipErr = fq, nil
 			}
 		}
 		if shipErr != nil {
@@ -772,4 +820,31 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 		"message": "Order updated successfully",
 		"data":    order,
 	})
+}
+
+// resolveOrderVariant returns the configuration being bought. A product with
+// active variants always resolves to one (the default when the client sent
+// none, e.g. carts saved before configurations existed). Products without
+// variants return nil and keep using product.Price.
+func resolveOrderVariant(db *gorm.DB, productID uint, requested *uint) (*models.ProductVariant, error) {
+	if requested != nil && *requested > 0 {
+		var v models.ProductVariant
+		if err := db.Where("id = ? AND product_id = ? AND is_active = ?", *requested, productID, true).First(&v).Error; err != nil {
+			return nil, err
+		}
+		if v.Price <= 0 {
+			return nil, errors.New("variant has no price")
+		}
+		return &v, nil
+	}
+	var v models.ProductVariant
+	err := db.Where("product_id = ? AND is_active = ? AND price > 0", productID, true).
+		Order("is_default DESC, sort_order ASC, id ASC").First(&v).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
 }

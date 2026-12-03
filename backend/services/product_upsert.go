@@ -233,6 +233,14 @@ func UpdateProductFromRequest(db *gorm.DB, productID uint, req models.ProductCre
 		return nil, &ProductUpsertError{Code: "db_error", Message: "Database error", Err: err}
 	}
 
+	// Products sold in configurations are priced by their default configuration:
+	// the base price is derived and must never drift from what checkout charges.
+	var defaultVariant models.ProductVariant
+	if err := db.Where("product_id = ? AND is_active = ?", product.ID, true).
+		Order("is_default DESC, price ASC, id ASC").First(&defaultVariant).Error; err == nil && defaultVariant.Price > 0 {
+		req.Price = defaultVariant.Price
+	}
+
 	if req.Name != product.Name {
 		baseSlug := utils.GenerateSlug(req.Name)
 		product.Slug = utils.GenerateUniqueSlug(baseSlug, func(s string) bool {

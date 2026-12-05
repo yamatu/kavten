@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowsPointingOutIcon,
   CameraIcon,
   ChatBubbleLeftRightIcon,
   CheckBadgeIcon,
@@ -13,6 +14,7 @@ import {
   KeyIcon,
   PhotoIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   StarIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
@@ -32,15 +34,22 @@ import TurnstileWidget, { type TurnstileWidgetHandle } from '@/components/common
 
 const REVIEWS_PER_PAGE = 4;
 const MAX_REVIEW_PHOTOS = 5;
+const STAR_GOLD = '#f59e0b';
 
 export function RatingStars({ rating, className = 'h-4 w-4' }: { rating: number; className?: string }) {
   const rounded = Math.round(rating);
   return (
     <span className="inline-flex items-center gap-0.5" aria-hidden="true">
       {[1, 2, 3, 4, 5].map((star) =>
-        star <= rounded
-          ? <StarIconSolid key={star} className={`${className} text-amber-500`} />
-          : <StarIcon key={star} className={`${className} text-slate-300`} />,
+        star <= rounded ? (
+          <StarIconSolid
+            key={star}
+            className={`kv-star-gold ${className}`}
+            style={{ color: STAR_GOLD }}
+          />
+        ) : (
+          <StarIcon key={star} className={`${className} text-slate-300`} />
+        ),
       )}
     </span>
   );
@@ -78,6 +87,132 @@ interface GalleryPhotoItem {
   rating: number;
   title: string;
   isVerified: boolean;
+}
+
+/**
+ * Inline photo carousel inside each review card:
+ * - Desktop: sits cleanly in the right column (300–340px wide, 4:3 aspect)
+ * - Mobile: full-width 4:3 below review copy, with both touch swipe & tap arrows
+ * - Always allows flipping one-by-one via Left/Right arrows and clicking to zoom in Lightbox
+ */
+function ReviewPhotoCarousel({
+  images,
+  reviewerName,
+  onOpenLightbox,
+}: {
+  images: string[];
+  reviewerName: string;
+  onOpenLightbox: (url: string) => void;
+}) {
+  const [idx, setIdx] = useState(0);
+  const touchStartX = useRef<number | null>(null);
+  const safeIdx = Math.min(idx, Math.max(0, images.length - 1));
+  const currentUrl = images[safeIdx];
+  const hasMultiple = images.length > 1;
+
+  const prev = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setIdx((i) => (i - 1 + images.length) % images.length);
+  };
+  const next = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setIdx((i) => (i + 1) % images.length);
+  };
+
+  return (
+    <div
+      className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#e3d7c3] bg-[#181513] select-none"
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (!hasMultiple || touchStartX.current === null) return;
+        const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+        const dx = endX - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(dx) > 40) {
+          if (dx < 0) setIdx((i) => (i + 1) % images.length);
+          else setIdx((i) => (i - 1 + images.length) % images.length);
+        }
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => onOpenLightbox(currentUrl)}
+        aria-label={`View full size photo ${safeIdx + 1} by ${reviewerName}`}
+        className="block h-full w-full cursor-zoom-in focus:outline-none"
+      >
+        <img
+          src={currentUrl}
+          alt={`${reviewerName} review photo ${safeIdx + 1}`}
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      </button>
+
+      {/* Top-right counter badge */}
+      {hasMultiple && (
+        <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+          {safeIdx + 1} / {images.length}
+        </span>
+      )}
+
+      {/* Left / Right Navigation Arrows */}
+      {hasMultiple && (
+        <>
+          <button
+            type="button"
+            onClick={prev}
+            aria-label="Previous review photo"
+            className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white shadow-md backdrop-blur-sm transition hover:bg-black/85 active:scale-95 sm:h-9 sm:w-9"
+          >
+            <ChevronLeftIcon className="h-4 w-4 stroke-[2.5] sm:h-5 sm:w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={next}
+            aria-label="Next review photo"
+            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white shadow-md backdrop-blur-sm transition hover:bg-black/85 active:scale-95 sm:h-9 sm:w-9"
+          >
+            <ChevronRightIcon className="h-4 w-4 stroke-[2.5] sm:h-5 sm:w-5" />
+          </button>
+        </>
+      )}
+
+      {/* Bottom Controls: Dots + Fullscreen Expand Button */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/65 via-black/20 to-transparent px-3 pb-2.5 pt-6">
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          {hasMultiple &&
+            images.map((u, i) => (
+              <button
+                key={u}
+                type="button"
+                aria-label={`Show photo ${i + 1}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIdx(i);
+                }}
+                className={`h-1.5 rounded-full transition-all ${
+                  i === safeIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'
+                }`}
+              />
+            ))}
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenLightbox(currentUrl);
+          }}
+          aria-label="Open photo in fullscreen"
+          className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-sm transition hover:bg-black/85"
+        >
+          <ArrowsPointingOutIcon className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Zoom</span>
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function ReviewPhotoPicker({
@@ -125,7 +260,7 @@ export function ReviewPhotoPicker({
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
-          <CameraIcon className="h-4 w-4 text-amber-600" />
+          <CameraIcon className="h-4 w-4" style={{ color: '#d97706' }} />
           Add Photos (optional, up to {MAX_REVIEW_PHOTOS})
         </span>
         <span className="text-[11px] font-medium text-slate-500">
@@ -189,7 +324,8 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const [guestMode, setGuestMode] = useState(false);
-  const listAnchorRef = useRef<HTMLDivElement>(null);
+  const firstReviewRef = useRef<HTMLDivElement>(null);
+  const pendingScrollRef = useRef(false);
   const { isAuthenticated } = useCustomer();
 
   useEffect(() => setMounted(true), []);
@@ -251,6 +387,20 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
     setPage(1);
   }, [starFilter, photosOnly, productId]);
 
+  // After React commits the newly paginated reviews, jump cleanly to the first review card
+  // without smooth-scroll stutter fighting DOM height reflow or parallax layers.
+  useEffect(() => {
+    if (!pendingScrollRef.current) return;
+    pendingScrollRef.current = false;
+    const raf = window.requestAnimationFrame(() => {
+      const el = firstReviewRef.current;
+      if (!el) return;
+      const targetTop = Math.max(0, window.scrollY + el.getBoundingClientRect().top - 92);
+      window.scrollTo({ top: targetTop, behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [safePage]);
+
   useEffect(() => {
     if (lightboxIndex === null) return;
     const onKey = (e: KeyboardEvent) => {
@@ -269,13 +419,9 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
 
   const goToPage = (next: number) => {
     const clamped = Math.max(1, Math.min(totalPages, next));
+    if (clamped === safePage) return;
+    pendingScrollRef.current = true;
     setPage(clamped);
-    if (listAnchorRef.current) {
-      const rect = listAnchorRef.current.getBoundingClientRect();
-      if (rect.top < 80) {
-        listAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
   };
 
   const openPhotoInLightbox = (reviewId: number, url: string) => {
@@ -311,35 +457,34 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
       </div>
 
       <div className="site-detail-panel p-4 sm:p-6">
-        {/* Top Summary + Action Grid — Equal height & visually balanced on desktop, compact on mobile */}
-        <div className="grid gap-5 md:grid-cols-[minmax(250px,290px)_1fr] md:items-stretch md:gap-6">
+        {/* Top Summary + Action Grid — Compact, well-proportioned on desktop & mobile */}
+        <div className="grid gap-4 md:grid-cols-[minmax(240px,275px)_1fr] md:items-stretch md:gap-5">
           {/* Left: Rating Summary & Interactive Gold Breakdown Bars */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[#efe5d5] bg-[#fffdf9] p-4 sm:p-5">
+          <div className="flex flex-col justify-center rounded-2xl border border-[#efe5d5] bg-[#fffdf9] p-4">
             {ratedCount > 0 ? (
-              <div className="flex flex-col gap-4 sm:gap-5">
-                {/* Compact row on mobile, clean stack on desktop */}
-                <div className="flex items-center justify-between gap-4 md:block">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3 md:block">
                   <div>
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-4xl font-extrabold tracking-tight text-slate-950">
+                      <span className="text-4xl font-extrabold leading-none tracking-tight text-slate-950">
                         {average.toFixed(1)}
                       </span>
                       <span className="text-sm font-semibold text-slate-400">/ 5</span>
                     </div>
-                    <div className="mt-1">
+                    <div className="mt-1.5">
                       <RatingStars rating={average} className="h-5 w-5" />
                       <span className="sr-only">{t('review.stars', { count: average.toFixed(1) })}</span>
                     </div>
                   </div>
-                  <p className="text-right text-xs font-medium text-slate-600 md:mt-1.5 md:text-left sm:text-sm">
+                  <p className="text-right text-xs font-medium text-slate-600 md:mt-1 md:text-left">
                     {ratedCount === 1
                       ? t('review.basedOnOne')
                       : t('review.basedOn', { count: ratedCount })}
                   </p>
                 </div>
 
-                {/* Clickable Amber/Gold Rating Distribution Bars */}
-                <div className="space-y-1.5">
+                {/* Clickable Gold Rating Distribution Bars */}
+                <div className="space-y-1">
                   {[5, 4, 3, 2, 1].map((star) => {
                     const n = distribution[star - 1];
                     const pct = ratedCount ? Math.round((n / ratedCount) * 100) : 0;
@@ -353,7 +498,7 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                         title={n > 0 ? `Filter by ${star}-star reviews` : undefined}
                         className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-0.5 text-xs transition ${
                           active
-                            ? 'bg-amber-50 font-bold text-slate-950 ring-1 ring-amber-300'
+                            ? 'bg-[#fef3c7] font-bold text-slate-950 ring-1 ring-[#f59e0b]'
                             : n > 0
                               ? 'text-slate-700 hover:bg-[#f8f2e7]'
                               : 'cursor-default text-slate-400'
@@ -361,22 +506,28 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                       >
                         <span className="inline-flex w-8 shrink-0 items-center gap-0.5 font-semibold">
                           <span>{star}</span>
-                          <StarIconSolid className="h-3.5 w-3.5 text-amber-500" />
-                        </span>
-                        <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#f0e9dd]">
-                          <span
-                            className="block h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
-                            style={{ width: `${pct}%` }}
+                          <StarIconSolid
+                            className="kv-star-gold h-3.5 w-3.5"
+                            style={{ color: STAR_GOLD }}
                           />
                         </span>
-                        <span className="w-6 shrink-0 text-right font-semibold tabular-nums">{n}</span>
+                        <span className="h-2 flex-1 overflow-hidden rounded-full bg-[#efe7da]">
+                          <span
+                            className="block h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              background: 'linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%)',
+                            }}
+                          />
+                        </span>
+                        <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{n}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
             ) : (
-              <div className="flex h-full flex-col justify-center py-2">
+              <div className="flex flex-col justify-center py-2">
                 <RatingStars rating={0} className="h-5 w-5" />
                 <p className="mt-2 text-sm font-semibold text-slate-900">No ratings yet</p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('review.none')}</p>
@@ -384,14 +535,14 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
             )}
           </div>
 
-          {/* Right: Balanced Action / Review Composer Card */}
+          {/* Right: Structured Action / Review Composer Card — Zero awkward empty space */}
           <div className="flex flex-col">
             {loggedIn ? (
               <ReviewForm productId={productId} moderationNote={moderationNote} />
             ) : (
-              <div className="flex h-full flex-col justify-between rounded-2xl border border-[#e3d7c3] bg-[#fffcf7] p-4 sm:p-5">
-                <div>
-                  <div className="mb-3.5 flex flex-wrap gap-2 border-b border-[#ece2d3] pb-3">
+              <div className="flex h-full flex-col justify-between gap-3.5 rounded-2xl border border-[#e3d7c3] bg-[#fffcf7] p-4 sm:p-5">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2 border-b border-[#ece2d3] pb-2.5">
                     <button
                       type="button"
                       onClick={() => setGuestMode(false)}
@@ -425,12 +576,28 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                           <p className="font-bold text-slate-950">
                             Only verified Kavten buyers can submit a product review.
                           </p>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                             Sign in with your checkout account to verify your order automatically — or switch to &ldquo;Verify Order #&rdquo; if you checked out as a guest.
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+
+                      <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#e8decb] bg-white px-2.5 py-1">
+                          <CheckBadgeIcon className="h-3.5 w-3.5 text-green-600" />
+                          100% Order-Verified
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#e8decb] bg-white px-2.5 py-1">
+                          <CameraIcon className="h-3.5 w-3.5" style={{ color: '#d97706' }} />
+                          Up to 5 Photos
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#e8decb] bg-white px-2.5 py-1">
+                          <SparklesIcon className="h-3.5 w-3.5 text-[var(--site-primary)]" />
+                          Real Builder Feedback
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                         <Link
                           href={loginHref}
                           className="site-primary-action inline-flex items-center justify-center px-4 py-2 text-sm"
@@ -450,7 +617,7 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                   )}
                 </div>
 
-                <p className="mt-4 flex items-center gap-1.5 border-t border-[#efe4d2] pt-3 text-xs text-slate-500">
+                <p className="flex items-center gap-1.5 border-t border-[#efe4d2] pt-2.5 text-xs text-slate-500">
                   <ShieldCheckIcon className="h-4 w-4 shrink-0 text-slate-400" />
                   <span>{moderationNote}</span>
                 </p>
@@ -461,10 +628,10 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
 
         {/* Customer Photos Gallery Strip (when any approved review includes photos) */}
         {allGalleryPhotos.length > 0 && (
-          <div className="mt-6 border-t border-[#efe5d4] pt-5">
+          <div className="mt-5 border-t border-[#efe5d4] pt-4">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <CameraIcon className="h-4 w-4 text-amber-600" />
+                <CameraIcon className="h-4 w-4" style={{ color: '#d97706' }} />
                 <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-800 sm:text-sm sm:normal-case sm:tracking-normal">
                   Customer Photos ({allGalleryPhotos.length})
                 </h3>
@@ -479,7 +646,6 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                 </button>
               )}
             </div>
-            {/* Mobile: smooth horizontal scroll; Desktop: crisp single row up to 8 + overflow badge */}
             <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-8 sm:overflow-visible">
               {allGalleryPhotos.slice(0, 8).map((item, idx) => {
                 const isLastWithMore = idx === 7 && allGalleryPhotos.length > 8;
@@ -488,7 +654,7 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                     key={`${item.reviewId}-${item.url}-${idx}`}
                     type="button"
                     onClick={() => setLightboxIndex(idx)}
-                    className="group relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-[#e3d7c3] bg-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400 sm:h-auto sm:w-full sm:aspect-square"
+                    className="group relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-xl border border-[#e3d7c3] bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#f59e0b] sm:aspect-square sm:h-auto sm:w-full"
                   >
                     <img
                       src={item.url}
@@ -508,11 +674,11 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
           </div>
         )}
 
-        {/* Filter Bar + Paginated Review List */}
+        {/* Filter Bar + Paginated Editorial Review Cards */}
         {count > 0 && (
-          <div ref={listAnchorRef} className="mt-6 scroll-mt-24 border-t border-[#efe5d4] pt-5">
+          <div ref={firstReviewRef} className="mt-5 scroll-mt-24 border-t border-[#efe5d4] pt-4">
             {/* Compact Filter Pills & Counter */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -532,10 +698,15 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                   <button
                     type="button"
                     onClick={() => setPhotosOnly((v) => !v)}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition ${
+                    style={
                       photosOnly
-                        ? 'bg-amber-500 text-white'
-                        : 'border border-[#dfd3c0] bg-white text-slate-700 hover:border-amber-500'
+                        ? { backgroundColor: '#f59e0b', borderColor: '#f59e0b', color: '#ffffff' }
+                        : undefined
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      photosOnly
+                        ? ''
+                        : 'border-[#dfd3c0] bg-white text-slate-700 hover:border-[#f59e0b]'
                     }`}
                   >
                     <PhotoIcon className="h-3.5 w-3.5" />
@@ -546,7 +717,7 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                   <button
                     type="button"
                     onClick={() => setStarFilter(null)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#f59e0b] bg-[#fef3c7] px-3 py-1 text-xs font-bold text-[#92400e] hover:bg-[#fde68a]"
                   >
                     {starFilter}★ only
                     <XMarkIcon className="h-3.5 w-3.5" />
@@ -561,84 +732,87 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
             </div>
 
             {pageItems.length > 0 ? (
-              <ul className="divide-y divide-[#efe5d4]">
-                {pageItems.map(({ review, imageList }) => (
-                  <li key={review.id} className="py-4 first:pt-2 last:pb-1">
-                    {/* Reviewer Row */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e3d7c3] bg-[var(--site-cream)] text-xs font-extrabold text-[var(--site-ink)]">
-                          {buyerInitials(review.customer_name)}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-sm font-bold text-slate-950">
-                              {review.customer_name}
-                            </span>
-                            {review.is_verified ? (
-                              <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800">
-                                <CheckBadgeIcon className="mr-0.5 h-3.5 w-3.5" />
-                                {t('review.verifiedBuyer')}
-                              </span>
-                            ) : review.source ? (
-                              <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                {t('review.via', { source: t(`review.source.${review.source}`) })}
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-2">
-                            <RatingStars rating={review.rating} className="h-3.5 w-3.5" />
-                            <span className="sr-only">{t('review.stars', { count: review.rating })}</span>
-                            <time
-                              dateTime={review.created_at}
-                              className="text-xs text-slate-400 sm:hidden"
-                            >
-                              {new Date(review.created_at).toLocaleDateString(dateLocale)}
-                            </time>
-                          </div>
-                        </div>
-                      </div>
-                      <time
-                        dateTime={review.created_at}
-                        className="hidden shrink-0 text-xs font-medium text-slate-500 sm:block"
+              <ul
+                key={`page-${safePage}-${starFilter ?? 'all'}-${photosOnly ? 'img' : 'any'}`}
+                className="kv-review-page-enter space-y-3.5"
+              >
+                {pageItems.map(({ review, imageList }) => {
+                  const hasPhotos = imageList.length > 0;
+                  return (
+                    <li
+                      key={review.id}
+                      className="kv-review-card rounded-2xl border border-[#ebe1d1] bg-[#fffefb] p-4 sm:p-5"
+                    >
+                      <div
+                        className={
+                          hasPhotos
+                            ? 'flex flex-col gap-4 md:flex-row md:items-start md:gap-6'
+                            : 'flex flex-col'
+                        }
                       >
-                        {new Date(review.created_at).toLocaleDateString(dateLocale)}
-                      </time>
-                    </div>
+                        {/* Left Column (or Full Width): Reviewer Info + Stars + Review Text */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e3d7c3] bg-[var(--site-cream)] text-xs font-extrabold text-[var(--site-ink)]">
+                                {buyerInitials(review.customer_name)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="truncate text-sm font-bold text-slate-950">
+                                    {review.customer_name}
+                                  </span>
+                                  {review.is_verified ? (
+                                    <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800">
+                                      <CheckBadgeIcon className="mr-0.5 h-3.5 w-3.5" />
+                                      {t('review.verifiedBuyer')}
+                                    </span>
+                                  ) : review.source ? (
+                                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                      {t('review.via', { source: t(`review.source.${review.source}`) })}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-2">
+                                  <RatingStars rating={review.rating} className="h-4 w-4" />
+                                  <span className="sr-only">
+                                    {t('review.stars', { count: review.rating })}
+                                  </span>
+                                  <time
+                                    dateTime={review.created_at}
+                                    className="text-xs text-slate-400"
+                                  >
+                                    {new Date(review.created_at).toLocaleDateString(dateLocale)}
+                                  </time>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
 
-                    {/* Review Copy + Coordinated Photo Thumbnails */}
-                    <div className="mt-2.5 sm:pl-[42px]">
-                      {review.review_title && (
-                        <h4 className="text-sm font-bold text-slate-950 sm:text-[15px]">
-                          {review.review_title}
-                        </h4>
-                      )}
-                      <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-slate-700">
-                        {review.review_content}
-                      </p>
-
-                      {imageList.length > 0 && (
-                        <div className="mt-3 flex gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
-                          {imageList.map((url, idx) => (
-                            <button
-                              key={url}
-                              type="button"
-                              onClick={() => openPhotoInLightbox(review.id, url)}
-                              className="group relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-[#e3d7c3] bg-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-400 sm:h-[84px] sm:w-[84px]"
-                            >
-                              <img
-                                src={url}
-                                alt={`${review.customer_name} review photo ${idx + 1}`}
-                                loading="lazy"
-                                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                              />
-                            </button>
-                          ))}
+                          {review.review_title && (
+                            <h4 className="mt-3 text-sm font-extrabold leading-snug text-slate-950 sm:text-base">
+                              {review.review_title}
+                            </h4>
+                          )}
+                          <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-slate-700">
+                            {review.review_content}
+                          </p>
                         </div>
-                      )}
-                    </div>
-                  </li>
-                ))}
+
+                        {/* Right Column (Desktop) / Bottom Full-Width (Mobile): Interactive Photo Carousel */}
+                        {hasPhotos && (
+                          <div className="w-full shrink-0 md:w-[300px] lg:w-[340px]">
+                            <ReviewPhotoCarousel
+                              images={imageList}
+                              reviewerName={review.customer_name}
+                              onOpenLightbox={(url) => openPhotoInLightbox(review.id, url)}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="rounded-xl border border-dashed border-[#dfd3c0] bg-[#fffcf7] p-6 text-center text-sm text-slate-600">
@@ -658,7 +832,7 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
 
             {/* Pagination Bar — Matches Product Discussions & Q&A */}
             {totalPages > 1 && (
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
+              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
                 <button
                   type="button"
                   disabled={safePage <= 1}
@@ -669,7 +843,6 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
                   Previous
                 </button>
 
-                {/* Mobile: concise label; Desktop: clickable page pills */}
                 <span className="font-semibold text-slate-500 sm:hidden">
                   Page {safePage} of {totalPages}
                 </span>
@@ -718,7 +891,6 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
             className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-[#161311] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Top Bar */}
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-xs text-white/80">
               <span className="font-semibold">
                 Customer Photo {lightboxIndex + 1} / {allGalleryPhotos.length}
@@ -733,7 +905,6 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
               </button>
             </div>
 
-            {/* Image Stage */}
             <div className="relative flex min-h-[260px] flex-1 items-center justify-center bg-black p-2 sm:p-4">
               <img
                 src={allGalleryPhotos[lightboxIndex].url}
@@ -766,7 +937,6 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
               )}
             </div>
 
-            {/* Photo Caption with Reviewer Info */}
             <div className="border-t border-white/10 bg-[#1e1916] px-4 py-3 text-white">
               <div className="flex flex-wrap items-center gap-2">
                 <RatingStars rating={allGalleryPhotos[lightboxIndex].rating} className="h-4 w-4" />
@@ -858,17 +1028,33 @@ function ReviewForm({
       );
     }
     return (
-      <div className="flex h-full flex-col justify-between rounded-2xl border border-[#e3d7c3] bg-[#fffcf7] p-4 text-sm text-slate-700 sm:p-5">
-        <div className="space-y-3.5">
+      <div className="flex h-full flex-col justify-between gap-3.5 rounded-2xl border border-[#e3d7c3] bg-[#fffcf7] p-4 text-sm text-slate-700 sm:p-5">
+        <div className="space-y-3">
           <div className="flex items-start gap-2.5">
             <CheckBadgeIcon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--site-primary)]" />
             <div>
               <p className="font-bold text-slate-950">Verified Buyers Only</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                 We didn&apos;t find a paid or shipped order for this product under your current account. To keep ratings 100% authentic, only verified buyers can write reviews.
               </p>
             </div>
           </div>
+
+          <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#e8decb] bg-white px-2.5 py-1">
+              <CheckBadgeIcon className="h-3.5 w-3.5 text-green-600" />
+              100% Order-Verified
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#e8decb] bg-white px-2.5 py-1">
+              <CameraIcon className="h-3.5 w-3.5" style={{ color: '#d97706' }} />
+              Up to 5 Photos
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#e8decb] bg-white px-2.5 py-1">
+              <SparklesIcon className="h-3.5 w-3.5 text-[var(--site-primary)]" />
+              Pre-Purchase Q&amp;A Below
+            </span>
+          </div>
+
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <a
               href="#discussions"
@@ -887,13 +1073,13 @@ function ReviewForm({
             </button>
           </div>
           {showAltOrderVerify && (
-            <div className="border-t border-[#ece2d3] pt-3.5">
+            <div className="border-t border-[#ece2d3] pt-3">
               <GuestOrderReviewFlow productId={productId} />
             </div>
           )}
         </div>
 
-        <p className="mt-4 flex items-center gap-1.5 border-t border-[#efe4d2] pt-3 text-xs text-slate-500">
+        <p className="flex items-center gap-1.5 border-t border-[#efe4d2] pt-2.5 text-xs text-slate-500">
           <ShieldCheckIcon className="h-4 w-4 shrink-0 text-slate-400" />
           <span>{moderationNote}</span>
         </p>
@@ -965,10 +1151,13 @@ function ReviewForm({
               aria-label={t('review.stars', { count: star })}
               onClick={() => setRating(star)}
               onMouseEnter={() => setHover(star)}
-              className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="rounded p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
             >
               {star <= shown ? (
-                <StarIconSolid className="pointer-events-none h-7 w-7 text-amber-500" />
+                <StarIconSolid
+                  className="kv-star-gold pointer-events-none h-7 w-7"
+                  style={{ color: STAR_GOLD }}
+                />
               ) : (
                 <StarIcon className="pointer-events-none h-7 w-7 text-slate-300" />
               )}
@@ -1242,7 +1431,7 @@ function GuestOrderReviewFlow({ productId }: { productId: number }) {
                 className="rounded p-0.5"
               >
                 {star <= shown ? (
-                  <StarIconSolid className="h-7 w-7 text-amber-500" />
+                  <StarIconSolid className="kv-star-gold h-7 w-7" style={{ color: STAR_GOLD }} />
                 ) : (
                   <StarIcon className="h-7 w-7 text-slate-300" />
                 )}

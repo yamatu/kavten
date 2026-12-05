@@ -102,37 +102,140 @@ function normalizeComparisonText(text?: string): string {
     .trim();
 }
 
-function FAQAccordionItem({ question, answer }: { question: string; answer: string }) {
-  const [open, setOpen] = useState(false);
+function FAQAccordionItem({
+  index,
+  question,
+  answer,
+  open,
+  onToggle,
+}: {
+  index: number;
+  question: string;
+  answer: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const answerId = useId();
+  const num = String(index + 1).padStart(2, '0');
   return (
-    <div>
+    <div
+      className={`transition-colors duration-200 ${
+        open ? 'bg-[#fffcf6]' : 'bg-white'
+      }`}
+    >
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={onToggle}
         aria-expanded={open}
         aria-controls={answerId}
-        className="pdp-faq-q flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-semibold text-slate-950 sm:px-6 sm:py-4"
+        className="pdp-faq-q flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-6 sm:py-4"
       >
-        <span>{question}</span>
-        <ChevronDownIcon
-          className={`h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-        />
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold tracking-tight transition-colors duration-200 ${
+              open
+                ? 'bg-[var(--site-primary)] text-white'
+                : 'border border-[#e5d9c5] bg-[var(--site-cream)] text-[#6d5a47]'
+            }`}
+          >
+            {num}
+          </span>
+          <span className="pdp-faq-title text-sm font-bold leading-snug text-slate-950 transition-colors duration-200 sm:text-[15px]">
+            {question}
+          </span>
+        </div>
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${
+            open
+              ? 'border-[var(--site-primary)]/30 bg-[var(--site-primary)]/10 text-[var(--site-primary)]'
+              : 'border-slate-200 bg-slate-50 text-slate-500'
+          }`}
+        >
+          <ChevronDownIcon
+            className={`h-4 w-4 transition-transform duration-300 ease-out ${open ? 'rotate-180' : ''}`}
+          />
+        </span>
       </button>
       {/*
-        The answer stays in the DOM when collapsed (hidden, not unmounted) so
-        crawlers and AI answer engines can read it. Unmounting on toggle was the
-        reason FAQ text never reached the index while the FAQPage markup claimed
-        it existed.
+        The answer stays mounted in the DOM when collapsed so crawlers and AI
+        answer engines can index it, while CSS Grid rows provide buttery-smooth
+        GPU-friendly expand/collapse animation with zero layout snap.
       */}
       <div
         id={answerId}
-        hidden={!open}
-        className="px-4 pb-4 text-sm leading-relaxed text-slate-700 sm:px-6"
+        aria-hidden={!open}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+        }`}
       >
-        {answer}
+        <div className="overflow-hidden">
+          <div className="px-4 pb-4 pt-0.5 sm:px-6 sm:pb-5">
+            <div className="border-l-2 border-[var(--site-primary)]/35 pl-3.5 text-sm leading-relaxed text-slate-700 sm:ml-10">
+              {answer}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+  );
+}
+
+function ProductFAQSection({
+  title,
+  faqs,
+}: {
+  title: string;
+  faqs: Array<{ id?: number | string; question: string; answer: string }>;
+}) {
+  const [openSet, setOpenSet] = useState<Set<number>>(() => new Set([0]));
+  const allOpen = faqs.length > 0 && openSet.size >= faqs.length;
+
+  const toggleIndex = (idx: number) => {
+    setOpenSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (allOpen) setOpenSet(new Set());
+    else setOpenSet(new Set(faqs.map((_, i) => i)));
+  };
+
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-slate-950 sm:text-xl">{title}</h2>
+          <span className="rounded-full border border-[#e3d7c3] bg-[var(--site-cream)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--site-ink)]">
+            {faqs.length}
+          </span>
+        </div>
+        {faqs.length > 1 && (
+          <button
+            type="button"
+            onClick={toggleAll}
+            className="rounded-full border border-[#dfd3c0] bg-white px-3 py-1 text-xs font-bold text-slate-700 transition hover:border-[var(--site-ink)] hover:text-[var(--site-ink)]"
+          >
+            {allOpen ? 'Collapse all' : 'Expand all'}
+          </button>
+        )}
+      </div>
+      <div className="site-detail-panel overflow-hidden divide-y divide-[#efe5d5]">
+        {faqs.map((faq, idx) => (
+          <FAQAccordionItem
+            key={faq.id || faq.question}
+            index={idx}
+            question={faq.question}
+            answer={faq.answer}
+            open={openSet.has(idx)}
+            onToggle={() => toggleIndex(idx)}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -971,14 +1074,7 @@ export default function ProductDetailClient({
             )}
 
             {/* Product FAQ */}
-            <section>
-              <h2 className="mb-3 text-lg font-semibold text-slate-950 sm:mb-4 sm:text-xl">{t('product.faq')}</h2>
-              <div className="site-detail-panel overflow-hidden divide-y divide-slate-200">
-                {activeFaqs.map((faq) => (
-                  <FAQAccordionItem key={faq.id || faq.question} question={faq.question} answer={faq.answer} />
-                ))}
-              </div>
-            </section>
+            <ProductFAQSection title={t('product.faq')} faqs={activeFaqs} />
 
             <ProductReviews productId={product.id} reviews={product.reviews} />
 

@@ -292,7 +292,7 @@ function InviteItemCard({
                   className="rounded p-0.5"
                 >
                   {star <= shown ? (
-                    <StarIconSolid className="h-7 w-7 text-amber-500" />
+                    <StarIconSolid className="kv-star-gold h-7 w-7" style={{ color: '#f59e0b' }} />
                   ) : (
                     <StarIcon className="h-7 w-7 text-slate-300" />
                   )}

@@ -160,6 +160,13 @@ body {
 .site-public .bg-amber-700 { background-color: var(--site-accent-strong) !important; }
 .site-public .text-amber-500,
 .site-public .text-amber-600 { color: var(--site-accent) !important; }
+.site-public .kv-star-gold,
+.kv-star-gold { color: #f59e0b !important; }
+@keyframes kv-review-fade {
+  from { opacity: 0.45; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kv-review-page-enter { animation: kv-review-fade 200ms ease-out; }
 .site-public .text-amber-700,
 .site-public .text-amber-800,
 .site-public .text-amber-900 { color: #7a3517 !important; }
@@ -1293,20 +1300,17 @@ body {
   .kv-pdp .pdp-video-frame:hover { box-shadow: 6px 6px 0 var(--pdp-red); transform: translate(-2px, -2px); }
 
   /* FAQ rows */
-  .kv-pdp .pdp-faq-q:hover { background: var(--site-cream); }
-  .kv-pdp .pdp-faq-q:hover > span { transform: translateX(6px); color: var(--pdp-red); }
-  .kv-pdp .pdp-faq-q:hover svg { color: var(--pdp-red); }
+  .kv-pdp .pdp-faq-q:hover { background: #fdf9f2; }
+  .kv-pdp .pdp-faq-q:hover .pdp-faq-title { color: var(--pdp-red); }
 
-  /* Reviews */
-  .kv-pdp #reviews ul > li {
-    transition: background-color 160ms ease, transform 160ms var(--pdp-ease);
-    border-radius: 0.65rem;
-    margin-left: -0.5rem;
-    margin-right: -0.5rem;
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
+  /* Reviews: clean card lift without negative-margin overlap */
+  .kv-pdp #reviews .kv-review-card {
+    transition: border-color 180ms ease, box-shadow 180ms ease;
   }
-  .kv-pdp #reviews ul > li:hover { background: var(--site-cream); }
+  .kv-pdp #reviews .kv-review-card:hover {
+    border-color: #d6c5ab;
+    box-shadow: 0 6px 18px -12px rgba(31, 27, 24, 0.22);
+  }
 
   /* Community CTA */
   .kv-pdp .pdp-cta:hover {

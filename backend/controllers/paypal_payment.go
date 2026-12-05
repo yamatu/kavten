@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"kavten-backend/utils"
@@ -158,16 +159,19 @@ func (pc *PayPalPaymentController) CapturePayPalOrder(c *gin.Context) {
 		return
 	}
 
-	// Idempotent: already-paid orders simply return the current state.
-	if strings.EqualFold(order.PaymentStatus, "paid") {
-		db.Preload("Items.Product").Preload("Coupon").First(&order, order.ID)
-		c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Order is already paid", Data: order})
+	// Verify the caller possesses the exact PayPal order session ID created for
+	// this order BEFORE returning any order state (prevents unauthenticated IDOR
+	// enumeration of already-paid orders).
+	stored := strings.TrimSpace(order.PaymentID)
+	if stored == "" || req.PayPalOrderID == "" || subtle.ConstantTimeCompare([]byte(stored), []byte(req.PayPalOrderID)) != 1 {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Payment session does not match this order"})
 		return
 	}
 
-	// The captured PayPal order must be the one we created for this order.
-	if stored := strings.TrimSpace(order.PaymentID); stored == "" || stored != req.PayPalOrderID {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Payment session does not match this order"})
+	// Idempotent: already-paid orders with a matching PayPal session ID simply return the current state.
+	if strings.EqualFold(order.PaymentStatus, "paid") {
+		db.Preload("Items.Product").Preload("Coupon").First(&order, order.ID)
+		c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Order is already paid", Data: order})
 		return
 	}
 

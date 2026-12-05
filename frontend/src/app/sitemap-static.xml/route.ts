@@ -9,8 +9,8 @@ export const revalidate = 86400 // 24 hours
 // Use a stable deployment/content baseline for pages without a database-backed
 // modification timestamp. A request timestamp falsely tells crawlers that every
 // static page changed each time they fetch the sitemap.
-const STATIC_CONTENT_LAST_MODIFIED = process.env.SITEMAP_STATIC_LAST_MODIFIED || '2026-11-13T00:00:00.000Z'
-const HOME_CONTENT_LAST_MODIFIED = process.env.SITEMAP_HOME_LAST_MODIFIED || '2026-11-13T00:00:00.000Z'
+const STATIC_CONTENT_LAST_MODIFIED = process.env.SITEMAP_STATIC_LAST_MODIFIED || '2026-12-05T00:00:00.000Z'
+const HOME_CONTENT_LAST_MODIFIED = process.env.SITEMAP_HOME_LAST_MODIFIED || '2026-12-05T00:00:00.000Z'
 // Only English is published; the renderer emits one <url> per active locale.
 const ENGLISH_ONLY = ACTIVE_PUBLIC_LOCALES
 
@@ -44,6 +44,27 @@ export async function GET() {
       availableLocales: ENGLISH_ONLY,
     },
     {
+      pathname: '/manuals',
+      lastModified,
+      changeFrequency: 'weekly',
+      priority: '0.85',
+      availableLocales: ENGLISH_ONLY,
+    },
+    {
+      pathname: '/deals',
+      lastModified,
+      changeFrequency: 'daily',
+      priority: '0.8',
+      availableLocales: ENGLISH_ONLY,
+    },
+    {
+      pathname: '/community-help',
+      lastModified,
+      changeFrequency: 'weekly',
+      priority: '0.75',
+      availableLocales: ENGLISH_ONLY,
+    },
+    {
       pathname: '/about',
       lastModified,
       changeFrequency: 'monthly',
@@ -62,6 +83,13 @@ export async function GET() {
       lastModified,
       changeFrequency: 'monthly',
       priority: '0.6',
+      availableLocales: ENGLISH_ONLY,
+    },
+    {
+      pathname: '/track-order',
+      lastModified,
+      changeFrequency: 'monthly',
+      priority: '0.5',
       availableLocales: ENGLISH_ONLY,
     },
     {

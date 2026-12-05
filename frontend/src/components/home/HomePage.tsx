@@ -152,9 +152,9 @@ export default async function HomePage({
             index={index}
           />
         ))}
-        <WhyKavten t={t} />
+        <WhyKavten t={t} href={href} />
         <GiftBanner t={t} href={href} />
-        <StoreFaq t={t} />
+        <StoreFaq t={t} href={href} />
       </PublicLayout>
     </>
   );

@@ -15,6 +15,7 @@ import {
   ArrowRightIcon,
   ChatBubbleLeftRightIcon,
   BookOpenIcon,
+  DocumentTextIcon,
   TruckIcon,
   EnvelopeIcon,
   InformationCircleIcon,
@@ -144,6 +145,8 @@ function SiteNavIcon({ icon, className = 'h-5 w-5' }: { icon?: string; className
       return <ChatBubbleLeftRightIcon className={className} aria-hidden="true" />;
     case 'guides':
       return <BookOpenIcon className={className} aria-hidden="true" />;
+    case 'manuals':
+      return <DocumentTextIcon className={className} aria-hidden="true" />;
     case 'track':
       return <TruckIcon className={className} aria-hidden="true" />;
     case 'contact':

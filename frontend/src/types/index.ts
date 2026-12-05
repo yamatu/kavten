@@ -120,6 +120,40 @@ export interface Product {
   reviews?: ProductReview[];
   faqs?: ProductFAQ[];
   tags?: ProductTag[];
+  manuals?: ProductManualSummary[];
+}
+
+export interface ManualProductRef {
+  id: number;
+  sku: string;
+  name: string;
+  slug: string;
+  brand: string;
+  price: number;
+  image_url?: string;
+}
+
+export interface ProductManualSummary {
+  id: number;
+  slug: string;
+  title: string;
+  brand: string;
+  model_code: string;
+  model_group: string;
+  aliases?: string;
+  doc_type: 'manual' | 'wiring' | 'base' | 'vehicle' | string;
+  fuel_type: 'gasoline' | 'nitro' | 'rotary' | 'accessory' | string;
+  language: 'EN' | 'CN' | string;
+  pages: number;
+  file_size_bytes: number;
+  file_url: string;
+  download_url: string;
+  preview_url: string;
+  summary: string;
+  key_specs?: Record<string, string>;
+  download_count: number;
+  sort_order: number;
+  products?: ManualProductRef[];
 }
 
 export interface ProductImage {

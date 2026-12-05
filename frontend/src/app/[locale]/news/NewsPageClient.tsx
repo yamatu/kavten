@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { MagnifyingGlassIcon, NewspaperIcon, CalendarDaysIcon, EyeIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, NewspaperIcon, CalendarDaysIcon, EyeIcon, DocumentTextIcon, ArrowRightIcon, ClockIcon } from '@heroicons/react/24/outline';
 import Layout from '@/components/layout/Layout';
 import SmartPagination from '@/components/ui/SmartPagination';
 import type { Article } from '@/types';
@@ -34,6 +34,11 @@ function markdownToExcerpt(md: string, maxLen = 160): string {
   text = text.replace(/\n+/g, ' ').trim();
   if (text.length > maxLen) text = text.substring(0, maxLen) + '...';
   return text;
+}
+
+function estimateReadingMinutes(md: string): number {
+  const words = (md || '').replace(/[^\w\s]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(3, Math.round(words / 210));
 }
 
 export default function NewsPageClient({ initialData, contentType = 'news' }: NewsPageClientProps) {
@@ -104,6 +109,35 @@ export default function NewsPageClient({ initialData, contentType = 'news' }: Ne
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+          {/* Official PDF Manuals Cross-Link Banner (Guides / Blog only) */}
+          {contentType === 'blog' && (
+            <Link
+              href={href('/manuals')}
+              className="mb-8 flex flex-col gap-3 rounded-2xl border-2 border-[var(--site-ink)] bg-[#fbf7f0] p-4 shadow-[4px_4px_0_var(--site-ink)] transition-transform hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            >
+              <div className="flex items-start gap-3.5 sm:items-center">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[var(--site-ink)] bg-white text-[var(--site-primary)]">
+                  <DocumentTextIcon className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="inline-block rounded-full border border-[#e2c675] bg-[var(--site-yellow)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--site-ink)]">
+                    45 Official PDFs
+                  </span>
+                  <h2 className="mt-1 text-base font-extrabold text-[var(--site-ink)] sm:text-lg">
+                    Looking for a specific model&rsquo;s PDF manual or wiring diagram?
+                  </h2>
+                  <p className="text-xs text-[var(--site-muted)] sm:text-sm">
+                    Search TOYAN &amp; HOWIN operating manuals, exploded parts lists, and starter kit schematics by model code.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--site-ink)] px-4 py-2.5 text-xs font-extrabold text-white sm:text-sm">
+                <span>Open Manuals Library</span>
+                <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </Link>
+          )}
+
           {/* Search results info */}
           {initialData.searchQuery && (
             <div className="mb-6 flex items-center justify-between">
@@ -164,6 +198,10 @@ export default function NewsPageClient({ initialData, contentType = 'news' }: Ne
                               {new Date(article.published_at || article.created_at).toLocaleDateString(localeTag)}
                             </span>
                             <span className="flex items-center gap-1">
+                              <ClockIcon className="h-4 w-4" />
+                              {estimateReadingMinutes(article.content)} min read
+                            </span>
+                            <span className="flex items-center gap-1">
                               <EyeIcon className="h-4 w-4" />
                               {t('common.views', { count: article.view_count })}
                             </span>
@@ -214,6 +252,10 @@ export default function NewsPageClient({ initialData, contentType = 'news' }: Ne
                           <span className="flex items-center gap-1">
                             <CalendarDaysIcon className="h-3.5 w-3.5" />
                             {new Date(article.published_at || article.created_at).toLocaleDateString(localeTag)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <ClockIcon className="h-3.5 w-3.5" />
+                            {estimateReadingMinutes(article.content)} min
                           </span>
                           <span className="flex items-center gap-1">
                             <EyeIcon className="h-3.5 w-3.5" />

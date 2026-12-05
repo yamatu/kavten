@@ -1,25 +1,8 @@
-import type { Metadata } from 'next';
-import PublicLayout from '@/components/layout/PublicLayout';
-import { buildStaticPageMetadata } from '@/lib/seo';
-import { getLocalizedMetadataPaths, resolveRouteLocale, type LocaleRouteParams } from '@/lib/i18n/server';
-import { translatePublicMessage } from '@/lib/i18n/messages';
+import { redirect } from 'next/navigation';
+import { localizePublicPath } from '@/lib/i18n/config';
+import { resolveRouteLocale, type LocaleRouteParams } from '@/lib/i18n/server';
 
-export async function generateMetadata({ params }: { params: LocaleRouteParams }): Promise<Metadata> {
-  const { locale, canonical, languages } = await getLocalizedMetadataPaths(await resolveRouteLocale(params), '/docs');
-  const title = translatePublicMessage(locale, 'docs.title');
-  const metadata = buildStaticPageMetadata('/docs', title, 'Documentation and user manuals for Kavten model engines, Stirling models, and RC kits.', 'model engine documentation, engine manuals, Stirling engine guides, Kavten docs');
-  // Legacy documentation page; kept reachable, not indexed.
-  return { ...metadata, robots: { index: false, follow: true }, alternates: { canonical, languages }, openGraph: metadata.openGraph ? { ...metadata.openGraph, url: canonical } : undefined };
-}
-
-export default async function DocsPage({ params }: { params: LocaleRouteParams }) {
+export default async function DocsRedirectPage({ params }: { params: LocaleRouteParams }) {
   const locale = await resolveRouteLocale(params);
-  return (
-    <PublicLayout>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <h1 className="text-3xl font-bold mb-6">{translatePublicMessage(locale, 'docs.title')}</h1>
-        <p className="text-gray-600">{translatePublicMessage(locale, 'docs.comingSoon')}</p>
-      </main>
-    </PublicLayout>
-  );
+  redirect(localizePublicPath('/manuals', locale));
 }

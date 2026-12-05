@@ -744,6 +744,7 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	prevCarrier := order.ShippingCarrier
 	prevEmailSent := order.ShippedEmailSentAt
 	prevStatus := order.Status
+	prevPaymentStatus := order.PaymentStatus
 
 	// Update order fields if provided
 	if req.CustomerEmail != "" {
@@ -861,10 +862,11 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 						}
 					}
 
-					// Load items/products so the email includes what was shipped.
+					// Load items/products so the email includes what was shipped and any linked PDF manuals.
 					sendOrder := order
 					_ = config.DB.Preload("Items.Product").First(&sendOrder, order.ID).Error
-					subj, txt, html := services.BuildShipmentNotificationEmail(siteURL, sendOrder)
+					orderManuals := services.GetOrderManualsForEmail(config.DB, siteURL, sendOrder)
+					subj, txt, html := services.BuildShipmentNotificationEmail(siteURL, sendOrder, orderManuals...)
 					err := services.SendEmail(config.DB, services.EmailSendOptions{To: order.CustomerEmail, Subject: subj, Text: txt, HTML: html, Headers: map[string]string{"X-Entity-Ref-ID": "shipment:" + order.OrderNumber}})
 					if err == nil {
 						now := time.Now()
@@ -877,6 +879,16 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 				}
 			}
 		}
+	}
+
+	// Send customer order confirmation + PDF manual links once when payment transitions to paid.
+	if prevPaymentStatus != "paid" && order.PaymentStatus == "paid" && order.CustomerPaidEmailSentAt == nil {
+		baseURL := resolveSiteURL(c)
+		go func(oid uint, url string) {
+			if err := services.SendCustomerOrderPaidEmail(config.DB, url, oid); err != nil {
+				log.Printf("customer paid email for order %d: %v", oid, err)
+			}
+		}(order.ID, baseURL)
 	}
 
 	// Auto-send a verified buyer review invite once when an order transitions to delivered.

@@ -771,6 +771,9 @@ func (pc *ProductController) GetProduct(c *gin.Context) {
 		return
 	}
 
+	// Attach linked downloadable PDF manuals (if any)
+	AttachManualsToProduct(db, &product)
+
 	// Convert to response format with deserialized image URLs
 	productResponse := convertToProductResponse(product)
 	if isPublicRequest(c) {
@@ -797,6 +800,8 @@ func (pc *ProductController) GetProductBySKU(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Database error", Error: err.Error()})
 		return
 	}
+
+	AttachManualsToProduct(config.GetDB(), &product)
 
 	// Convert to response format with deserialized image URLs
 	productResponse := convertToProductResponse(product)
@@ -827,6 +832,7 @@ func (pc *ProductController) GetProductBySKUQuery(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Database error", Error: err.Error()})
 		return
 	}
+	AttachManualsToProduct(config.GetDB(), &product)
 	productResponse := convertToProductResponse(product)
 	if isPublicRequest(c) {
 		applyPublicPricing(config.GetDB(), &productResponse)

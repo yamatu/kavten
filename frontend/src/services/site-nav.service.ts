@@ -1,7 +1,7 @@
 import { apiClient } from '@/lib/api';
 import type { APIResponse } from '@/types';
 
-export type SiteNavIconKey = 'community' | 'guides' | 'track' | 'contact' | 'about' | 'link';
+export type SiteNavIconKey = 'community' | 'guides' | 'manuals' | 'track' | 'contact' | 'about' | 'link';
 export type SiteNavPlacement = 'category_hub' | 'category_pin' | 'hidden';
 
 export interface SiteNavItem {
@@ -47,6 +47,17 @@ export const DEFAULT_SITE_NAV_CONFIG: SiteNavConfig = {
       badge: '',
       enabled: true,
       sort_order: 20,
+    },
+    {
+      key: 'manuals',
+      label: 'Manuals',
+      description: 'Search & download official engine PDF manuals & wiring diagrams',
+      href: '/manuals',
+      icon: 'manuals',
+      placement: 'category_hub',
+      badge: 'PDF',
+      enabled: true,
+      sort_order: 25,
     },
     {
       key: 'track_order',

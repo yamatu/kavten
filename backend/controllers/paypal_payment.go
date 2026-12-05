@@ -204,6 +204,9 @@ func (pc *PayPalPaymentController) CapturePayPalOrder(c *gin.Context) {
 		if err := services.NotifyAdminOrderPaid(config.GetDB(), baseURL, orderID); err != nil {
 			log.Printf("order notification: %v", err)
 		}
+		if err := services.SendCustomerOrderPaidEmail(config.GetDB(), baseURL, orderID); err != nil {
+			log.Printf("customer paid email: %v", err)
+		}
 	}(order.ID, requestBaseURL(c))
 
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Payment processed successfully", Data: order})
@@ -320,7 +323,19 @@ func (pc *PayPalPaymentController) reconcileCaptureCompleted(db *gorm.DB, captur
 	if err := verifyPayPalPayment(order, details); err != nil {
 		return fmt.Errorf("verify webhook capture: %w", err)
 	}
-	return finalizePaidOrder(db, order.ID, details)
+	if err := finalizePaidOrder(db, order.ID, details); err != nil {
+		return err
+	}
+	go func(orderID uint) {
+		baseURL := strings.TrimSpace(os.Getenv("SITE_URL"))
+		if baseURL == "" {
+			baseURL = "https://kavten.com"
+		}
+		if err := services.SendCustomerOrderPaidEmail(config.GetDB(), baseURL, orderID); err != nil {
+			log.Printf("customer paid email (webhook): %v", err)
+		}
+	}(order.ID)
+	return nil
 }
 
 // verifyPayPalPayment rejects captures whose amount, currency or reference do

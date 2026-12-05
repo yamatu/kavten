@@ -73,6 +73,7 @@ func SetupRoutes(r *gin.Engine) {
 	productProfileDraftController := &controllers.ProductProfileDraftController{}
 	aiAgentController := &controllers.AIAgentController{}
 	reviewController := &controllers.ReviewController{}
+	manualController := &controllers.ManualController{}
 	homepageDraftController := &controllers.HomepageDraftController{}
 	turnstileController := &controllers.TurnstileController{}
 	// eBay drafts are never auto-imported. AI optimization queues a proposal;
@@ -183,6 +184,12 @@ func SetupRoutes(r *gin.Engine) {
 			public.POST("/reviews/images", middleware.IPRateLimit("review_public_image", 20, time.Hour), reviewController.PublicUploadReviewImage)
 			public.GET("/reviews/invite/:token", middleware.IPRateLimit("review_invite_read", 60, time.Minute), reviewController.GetReviewInvite)
 			public.POST("/reviews/invite/:token", middleware.IPRateLimit("review_invite_submit", 15, time.Minute), reviewController.SubmitReviewInvite)
+
+			// Public PDF Manuals library & direct download (bypasses hotlink checks for email links)
+			public.GET("/manuals", manualController.GetPublicManuals)
+			public.GET("/manuals/:slug", manualController.GetPublicManualBySlug)
+			public.GET("/manuals/:slug/download", manualController.DownloadPublicManual)
+			public.HEAD("/manuals/:slug/download", manualController.DownloadPublicManual)
 		}
 
 		// Community forum (public read; viewer-specific "liked" flags, so not cached)
@@ -615,6 +622,16 @@ func SetupRoutes(r *gin.Engine) {
 			{
 				paymentMethods.GET("", paymentMethodController.GetAdmin)
 				paymentMethods.PUT("", paymentMethodController.UpdateAdmin)
+			}
+
+			// Product PDF Manuals library (editor or admin)
+			manualsAdmin := admin.Group("/manuals")
+			manualsAdmin.Use(middleware.EditorOrAdmin())
+			{
+				manualsAdmin.GET("", manualController.AdminListManuals)
+				manualsAdmin.POST("", manualController.AdminCreateManual)
+				manualsAdmin.PUT("/:id", manualController.AdminUpdateManual)
+				manualsAdmin.DELETE("/:id", manualController.AdminDeleteManual)
 			}
 
 			// Storefront header navigation links (editor or admin)

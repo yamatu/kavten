@@ -28,7 +28,7 @@ func carrierTrackingURL(carrier string, tracking string) string {
 	}
 }
 
-func BuildShipmentNotificationEmail(siteURL string, order models.Order) (subject, text, html string) {
+func BuildShipmentNotificationEmail(siteURL string, order models.Order, manuals ...OrderManualAttachment) (subject, text, html string) {
 	orderNo := order.OrderNumber
 	if orderNo == "" {
 		orderNo = fmt.Sprintf("ORDER-%d", order.ID)
@@ -73,12 +73,15 @@ func BuildShipmentNotificationEmail(siteURL string, order models.Order) (subject
 		itemsText = "\nItems:\n" + strings.Join(itemLines, "\n") + "\n"
 	}
 
+	manualsText, manualsHTML := renderOrderManualsEmailBlock(siteURL, manuals)
+
 	text = fmt.Sprintf(
-		"Kavten\n\nGood news - your order %s has shipped.\n\nCarrier: %s\nTracking number: %s\n%s\nTrack your order: %s\n%s\n\nIf you have any questions, reply to this email.\n\n--\nKavten Spare Parts\n",
+		"Kavten Model Engines\n\nGood news - your order %s has shipped.\n\nCarrier: %s\nTracking number: %s\n%s%s\nTrack your order: %s\n%s\n\nIf you have any questions, reply to this email or contact sales@kavten.com.\n\n--\nKavten Model Engines\n",
 		orderNo,
 		fallbackStr(carrier, "(not specified)"),
 		fallbackStr(tracking, "(not specified)"),
 		itemsText,
+		manualsText,
 		fallbackStr(trackPage, ""),
 		optionalLine("Carrier tracking", carrierURL),
 	)
@@ -121,9 +124,9 @@ func BuildShipmentNotificationEmail(siteURL string, order models.Order) (subject
 	}
 
 	html = "<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;line-height:1.6;color:#111827\">" +
-		"<div style=\"padding:18px 20px;background:linear-gradient(135deg,#f59e0b,#fbbf24);border-radius:14px 14px 0 0;\">" +
-		"<div style=\"font-size:18px;font-weight:800\">Kavten Spare Parts</div>" +
-		"<div style=\"font-size:13px;opacity:0.9;margin-top:4px\">Shipping update</div>" +
+		"<div style=\"padding:18px 20px;background:#1f1b18;color:#ffffff;border-radius:14px 14px 0 0;\">" +
+		"<div style=\"font-size:18px;font-weight:800\">Kavten Model Engines</div>" +
+		"<div style=\"font-size:13px;color:#f5d57a;margin-top:4px;font-weight:600\">Shipping update</div>" +
 		"</div>" +
 		"<div style=\"border:1px solid #e5e7eb;border-top:none;border-radius:0 0 14px 14px;padding:18px 20px;background:#fff\">" +
 		fmt.Sprintf("<p style=\"margin:0 0 10px 0\">Good news - your order <b>%s</b> has shipped.</p>", escapeHTML(orderNo)) +
@@ -149,9 +152,10 @@ func BuildShipmentNotificationEmail(siteURL string, order models.Order) (subject
 		shippedRow +
 		"</table>" +
 		itemsHTML +
+		manualsHTML +
 		trackBtn +
 		carrierLink +
-		"<p style=\"margin:14px 0 0 0;font-size:12px;color:#6b7280\">If you have any questions, reply to this email.</p>" +
+		"<p style=\"margin:14px 0 0 0;font-size:12px;color:#6b7280\">If you have any questions, reply to this email or write to sales@kavten.com.</p>" +
 		"</div>" +
 		"</div>"
 

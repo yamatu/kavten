@@ -1061,6 +1061,8 @@ func MigratedModels() []interface{} {
 		&models.ProductReview{},
 		&models.ReviewInvite{},
 		&models.ProductFAQ{},
+		&models.ProductManual{},
+		&models.ProductManualLink{},
 		&models.EbayImportDraft{},
 		&models.EbayImportJSONTask{},
 		&models.EbayImportJSONTaskItem{},

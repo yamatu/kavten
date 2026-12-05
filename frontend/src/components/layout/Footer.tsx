@@ -48,6 +48,7 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
   const company = [
     { label: t('store.about'), path: '/about' },
     { label: t('store.footer.blog'), path: '/blog' },
+    { label: 'PDF Manuals', path: '/manuals' },
     { label: 'Community Forum', path: '/forum' },
     { label: t('store.footer.privacy'), path: '/privacy' },
     { label: t('store.footer.terms'), path: '/terms' },

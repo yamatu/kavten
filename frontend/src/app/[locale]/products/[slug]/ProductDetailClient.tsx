@@ -21,6 +21,7 @@ import Layout from '@/components/layout/Layout';
 import ProductImageViewer from '@/components/product/ProductImageViewer';
 import ProductReviews, { RatingStars, summarizeReviews } from '@/components/product/ProductReviews';
 import ProductDiscussions from '@/components/product/ProductDiscussions';
+import ProductManualsSection from '@/components/product/ProductManualsSection';
 import ProductSEO from '@/components/seo/ProductSEO';
 import ProductConfigurator, { defaultVariant } from '@/components/product/ProductConfigurator';
 import ProductPurchaseActions from '@/components/product/ProductPurchaseActions';
@@ -1023,6 +1024,9 @@ export default function ProductDetailClient({
                 </dl>
               </div>
             </section>
+
+            {/* Official PDF Manuals & Wiring Diagrams (only shown for matched products) */}
+            <ProductManualsSection manuals={product.manuals} productName={computedHeading} />
 
             {/* Only operator-written guidance; generated template text is hidden. */}
             {compatibilityText && (

@@ -34,9 +34,10 @@ type Order struct {
 	ShippingCarrier    string      `json:"shipping_carrier" gorm:"type:varchar(100)"`
 	ShippingCountry    string      `json:"shipping_country" gorm:"type:varchar(2)"` // ISO 3166-1 alpha-2
 	ShippingFee        float64     `json:"shipping_fee" gorm:"default:0"`
-	ShippedAt          *time.Time  `json:"shipped_at"`
-	ShippedEmailSentAt *time.Time  `json:"shipped_email_sent_at"`
-	ReviewInviteSentAt *time.Time  `json:"review_invite_sent_at"`
+	ShippedAt               *time.Time  `json:"shipped_at"`
+	ShippedEmailSentAt      *time.Time  `json:"shipped_email_sent_at"`
+	CustomerPaidEmailSentAt *time.Time  `json:"customer_paid_email_sent_at"`
+	ReviewInviteSentAt      *time.Time  `json:"review_invite_sent_at"`
 	SubtotalAmount     float64     `json:"subtotal_amount" gorm:"not null"`             // Amount before discounts
 	DiscountAmount     float64     `json:"discount_amount" gorm:"default:0"`            // Total discount applied
 	TotalAmount        float64     `json:"total_amount" gorm:"not null"`                // Final amount after discounts

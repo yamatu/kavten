@@ -94,8 +94,9 @@ type Product struct {
 	PurchaseLinks []PurchaseLink       `json:"purchase_links,omitempty" gorm:"foreignKey:ProductID"`
 	Reviews       []ProductReview      `json:"reviews,omitempty" gorm:"foreignKey:ProductID"`
 	Variants      []ProductVariant     `json:"variants,omitempty" gorm:"foreignKey:ProductID"`
-	FAQs          []ProductFAQ         `json:"faqs,omitempty" gorm:"foreignKey:ProductID"`
-	Tags          []ProductTag         `json:"tags,omitempty" gorm:"many2many:product_tag_relations"`
+	FAQs          []ProductFAQ           `json:"faqs,omitempty" gorm:"foreignKey:ProductID"`
+	Tags          []ProductTag           `json:"tags,omitempty" gorm:"many2many:product_tag_relations"`
+	Manuals       []ProductManualSummary `json:"manuals,omitempty" gorm:"-"`
 }
 
 // ProductImage represents product images (external URLs only)

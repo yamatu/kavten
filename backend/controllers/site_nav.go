@@ -45,6 +45,17 @@ func defaultSiteNavConfig() models.SiteNavConfig {
 				SortOrder:   20,
 			},
 			{
+				Key:         "manuals",
+				Label:       "Manuals",
+				Description: "Search & download official engine PDF manuals & wiring diagrams",
+				Href:        "/manuals",
+				Icon:        "manuals",
+				Placement:   "category_hub",
+				Badge:       "PDF",
+				Enabled:     true,
+				SortOrder:   25,
+			},
+			{
 				Key:         "track_order",
 				Label:       "Track Order",
 				Description: "Check real-time worldwide shipping & parcel status",
@@ -84,6 +95,7 @@ func defaultSiteNavConfig() models.SiteNavConfig {
 var allowedNavIcons = map[string]bool{
 	"community": true,
 	"guides":    true,
+	"manuals":   true,
 	"track":     true,
 	"contact":   true,
 	"about":     true,

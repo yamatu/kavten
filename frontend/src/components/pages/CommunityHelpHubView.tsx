@@ -8,6 +8,7 @@ import {
   ArrowRightIcon,
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
+  DocumentTextIcon,
   EnvelopeIcon,
   InformationCircleIcon,
   LinkIcon,
@@ -50,7 +51,14 @@ const PRESENTATION_BY_ICON: Record<string, CardPresentation> = {
     tint: 'linear-gradient(135deg, #fffbeb 0%, #ffffff 72%)',
     cta: 'Explore Build Guides',
     kicker: 'Workshop Knowledge',
-    highlights: ['Step-by-step assembly tutorials', 'First-run break-in & fuel checklists', 'Maintenance & spare-parts tips'],
+    highlights: ['Step-by-step assembly tutorials', 'First-run break-in & fuel checklists', 'Carburetor & troubleshooting guides'],
+  },
+  manuals: {
+    accent: '#1d4ed8',
+    tint: 'linear-gradient(135deg, #eff6ff 0%, #ffffff 72%)',
+    cta: 'Search PDF Manuals',
+    kicker: 'Official PDF Library',
+    highlights: ['Search by engine model code', 'Operating manuals & wiring diagrams', 'Exploded views & parts lists'],
   },
   track: {
     accent: '#0f766e',
@@ -88,6 +96,8 @@ function HubIcon({ icon, className = 'h-6 w-6' }: { icon?: string; className?: s
       return <ChatBubbleLeftRightIcon className={className} aria-hidden="true" />;
     case 'guides':
       return <BookOpenIcon className={className} aria-hidden="true" />;
+    case 'manuals':
+      return <DocumentTextIcon className={className} aria-hidden="true" />;
     case 'track':
       return <TruckIcon className={className} aria-hidden="true" />;
     case 'contact':
@@ -137,8 +147,8 @@ export default function CommunityHelpHubView({
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   }, [navData]);
 
-  const featuredItems = items.slice(0, 2);
-  const secondaryItems = items.slice(2);
+  const featuredItems = items.slice(0, items.length >= 6 ? 3 : 2);
+  const secondaryItems = items.slice(items.length >= 6 ? 3 : 2);
   const whatsAppLink = String(socialMedia?.whatsapp_url || initialWhatsAppUrl || 'https://wa.me/8619306210855').trim();
 
   const handleQuickTrack = (e: React.FormEvent) => {
@@ -195,7 +205,7 @@ export default function CommunityHelpHubView({
         <div className="kv-container space-y-6">
           {/* Top Row: 2 Prominent Featured Cards (Community + Guides) */}
           {featuredItems.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className={`grid grid-cols-1 gap-6 ${featuredItems.length >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
               {featuredItems.map((item) => {
                 const style = getPresentation(item);
                 const external = isExternalUrl(item.href);

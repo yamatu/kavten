@@ -1,6 +1,8 @@
 import { Metadata } from 'next';
 import { getProductBySkuCached, getProductSlugRedirectCached, searchFirstProduct } from '@/services/product.server';
 import { getCommercePolicyCached } from '@/services/commerce-policy.server';
+import { getPublicPaymentMethods } from '@/services/payment-method.server';
+import { getPublicSocialMediaSettings } from '@/services/social-media.server';
 import { getSiteUrl } from '@/lib/url';
 import { withSiteName, withoutSiteNameSuffix } from '@/lib/seo';
 import { productPathSegment, toProductPathId } from '@/lib/utils';
@@ -215,7 +217,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
           'product:price:amount': product.price.toString(),
           'product:price:currency': 'USD',
         } : {}),
-        'product:availability': product.stock_quantity > 0 ? 'in stock' : 'available',
+        'product:availability': product.stock_quantity > 0 ? 'in stock' : 'out of stock',
         'product:brand': product.brand || '',
         'product:category': semanticCategory,
         'product:retailer_item_id': product.sku || '',
@@ -277,7 +279,11 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     permanentRedirect(localizePublicPath(`/products/${canonicalId}`, hasRequestedTranslation ? locale : 'en'));
   }
 
-  const context = await loadProductPageContext(initialProduct, locale);
+  const [context, initialPaymentMethods, socialMedia] = await Promise.all([
+    loadProductPageContext(initialProduct, locale),
+    getPublicPaymentMethods(),
+    getPublicSocialMediaSettings(),
+  ]);
 
   return (
     <>
@@ -291,6 +297,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         initialCategoryBreadcrumb={context.breadcrumb}
         initialRelatedProducts={context.related}
         initialCategoryPath={context.categoryPath}
+        initialPaymentMethods={initialPaymentMethods}
+        initialWhatsAppUrl={socialMedia?.whatsapp_url || ''}
       />
     </>
   );

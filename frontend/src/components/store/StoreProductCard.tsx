@@ -62,7 +62,7 @@ export default function StoreProductCard({
           src={primary}
           alt={product.name}
           fill
-          sizes="(min-width: 1280px) 18vw, (min-width: 768px) 30vw, 50vw"
+          sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
           priority={priority}
           className={cn('object-contain p-3 transition-all duration-500', secondaryReady ? 'group-hover:opacity-0' : 'group-hover:scale-105')}
         />
@@ -73,7 +73,7 @@ export default function StoreProductCard({
             alt=""
             aria-hidden
             fill
-            sizes="(min-width: 1280px) 18vw, (min-width: 768px) 30vw, 50vw"
+            sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
             className="scale-105 object-contain p-3 opacity-0 transition-all duration-500 group-hover:scale-100 group-hover:opacity-100"
           />
         ) : null}

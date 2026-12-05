@@ -42,14 +42,27 @@ type ForumAuthor struct {
 	AvatarURL   string `json:"avatar_url"`
 }
 
+// ForumProductRef is the lightweight product summary attached to linked topics.
+type ForumProductRef struct {
+	ID       uint    `json:"id"`
+	SKU      string  `json:"sku"`
+	Slug     string  `json:"slug"`
+	Name     string  `json:"name"`
+	Price    float64 `json:"price"`
+	ImageURL string  `json:"image_url,omitempty"`
+}
+
 type forumPostView struct {
 	models.ForumPost
-	Author     ForumAuthor `json:"author"`
-	Excerpt    string      `json:"excerpt,omitempty"`
-	ImageList  []string    `json:"image_list"`
-	LikedByMe  bool        `json:"liked_by_me"`
-	IsMine     bool        `json:"is_mine"`
-	CoverImage string      `json:"cover_image,omitempty"`
+	Author     ForumAuthor         `json:"author"`
+	Excerpt    string              `json:"excerpt,omitempty"`
+	ImageList  []string            `json:"image_list"`
+	VideoList  []models.ForumVideo `json:"video_list"`
+	HasVideo   bool                `json:"has_video"`
+	LikedByMe  bool                `json:"liked_by_me"`
+	IsMine     bool                `json:"is_mine"`
+	CoverImage string              `json:"cover_image,omitempty"`
+	Product    *ForumProductRef    `json:"product,omitempty"`
 }
 
 type forumReplyView struct {
@@ -142,12 +155,58 @@ func forumParseImages(raw string) []string {
 	return out
 }
 
+const defaultForumGuidelinesTitle = "Kavten Community Guidelines"
+const defaultForumGuidelinesIntro = "Welcome to the Model Engine Forum — a workshop space for makers, collectors, and first-time builders to showcase engines, troubleshoot setups, and learn together."
+const defaultForumGuidelinesRules = `Be respectful and constructive — every master builder started with their first kit.
+Pick the right category and share photos, short video links, or fuel/carb settings so others can help faster.
+Keep posts focused on model engines, RC, steam/Stirling, 3D metal kits, and workshop craftsmanship.
+No spam, misleading affiliate drops, or off-topic advertising.
+Safety first — always follow fuel, pressure, and heat precautions when sharing run tips.
+New topics are reviewed by a Kavten moderator to keep the community clean and helpful.`
+
+func normalizeForumSettingDefaults(s *models.ForumSetting) {
+	if strings.TrimSpace(s.GuidelinesTitle) == "" {
+		s.GuidelinesTitle = defaultForumGuidelinesTitle
+	}
+	if strings.TrimSpace(s.GuidelinesIntro) == "" {
+		s.GuidelinesIntro = defaultForumGuidelinesIntro
+	}
+	if strings.TrimSpace(s.GuidelinesRules) == "" {
+		s.GuidelinesRules = defaultForumGuidelinesRules
+	}
+	if s.GuidelinesVersion < 1 {
+		s.GuidelinesVersion = 1
+	}
+}
+
+func splitGuidelineRules(raw string) []string {
+	lines := strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		clean := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "•-* "))
+		if clean != "" {
+			out = append(out, clean)
+		}
+	}
+	return out
+}
+
 func loadForumSetting(db *gorm.DB) models.ForumSetting {
 	var s models.ForumSetting
 	if err := db.Order("id ASC").First(&s).Error; err != nil {
-		s = models.ForumSetting{Enabled: true, PostsNeedApproval: true, RepliesNeedApproval: false}
+		s = models.ForumSetting{
+			Enabled:              true,
+			PostsNeedApproval:    true,
+			RepliesNeedApproval:  false,
+			GuidelinesTitle:      defaultForumGuidelinesTitle,
+			GuidelinesIntro:      defaultForumGuidelinesIntro,
+			GuidelinesRules:      defaultForumGuidelinesRules,
+			GuidelinesVersion:    1,
+			RequireGuidelinesAck: true,
+		}
 		db.Create(&s)
 	}
+	normalizeForumSettingDefaults(&s)
 	return s
 }
 
@@ -241,26 +300,110 @@ func likedSet(db *gorm.DB, customerID uint, targetType string, ids []uint) map[u
 	return out
 }
 
+func extractFirstProductImage(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	var urls []string
+	if err := json.Unmarshal([]byte(raw), &urls); err == nil {
+		for _, u := range urls {
+			if s := strings.TrimSpace(u); s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+func loadForumProductRefs(db *gorm.DB, productIDs []uint) map[uint]*ForumProductRef {
+	out := map[uint]*ForumProductRef{}
+	if len(productIDs) == 0 {
+		return out
+	}
+	seen := map[uint]bool{}
+	uniq := make([]uint, 0, len(productIDs))
+	for _, id := range productIDs {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			uniq = append(uniq, id)
+		}
+	}
+	if len(uniq) == 0 {
+		return out
+	}
+	var prods []models.Product
+	db.Select("id", "sku", "slug", "name", "price", "image_urls").Where("id IN ? AND is_active = ?", uniq, true).Find(&prods)
+	missingImg := make([]uint, 0)
+	for _, pr := range prods {
+		img := extractFirstProductImage(pr.ImageURLs)
+		ref := &ForumProductRef{
+			ID:       pr.ID,
+			SKU:      pr.SKU,
+			Slug:     pr.Slug,
+			Name:     pr.Name,
+			Price:    pr.Price,
+			ImageURL: img,
+		}
+		out[pr.ID] = ref
+		if img == "" {
+			missingImg = append(missingImg, pr.ID)
+		}
+	}
+	if len(missingImg) > 0 && hasImagesTable() {
+		var imgs []models.ProductImage
+		db.Select("product_id", "url").Where("product_id IN ?", missingImg).Order("is_primary DESC, sort_order ASC, id ASC").Find(&imgs)
+		for _, im := range imgs {
+			if ref, ok := out[im.ProductID]; ok && ref.ImageURL == "" && strings.TrimSpace(im.URL) != "" {
+				ref.ImageURL = strings.TrimSpace(im.URL)
+			}
+		}
+	}
+	return out
+}
+
 func buildPostViews(db *gorm.DB, posts []models.ForumPost, viewer uint, withExcerpt bool) []forumPostView {
 	ids := make([]uint, 0, len(posts))
 	cust := make([]uint, 0, len(posts))
+	pids := make([]uint, 0, len(posts))
 	for _, p := range posts {
 		ids = append(ids, p.ID)
 		if p.CustomerID != nil {
 			cust = append(cust, *p.CustomerID)
 		}
+		if p.ProductID != nil && *p.ProductID > 0 {
+			pids = append(pids, *p.ProductID)
+		}
 	}
 	authors := loadForumAuthors(db, cust)
 	liked := likedSet(db, viewer, "post", ids)
+	prodRefs := loadForumProductRefs(db, pids)
 	out := make([]forumPostView, 0, len(posts))
 	for _, p := range posts {
-		v := forumPostView{ForumPost: p, Author: authorFor(authors, p.CustomerID), ImageList: forumParseImages(p.Images), LikedByMe: liked[p.ID]}
+		imgs := forumParseImages(p.Images)
+		vids := forumParseVideos(p.Videos)
+		v := forumPostView{
+			ForumPost: p,
+			Author:    authorFor(authors, p.CustomerID),
+			ImageList: imgs,
+			VideoList: vids,
+			HasVideo:  len(vids) > 0,
+			LikedByMe: liked[p.ID],
+		}
+		if p.ProductID != nil {
+			v.Product = prodRefs[*p.ProductID]
+		}
+		if v.PostType == "" {
+			v.PostType = models.ForumPostTypeDiscussion
+		}
 		v.IsMine = viewer != 0 && p.CustomerID != nil && *p.CustomerID == viewer
-		if len(v.ImageList) > 0 {
-			v.CoverImage = v.ImageList[0]
+		if len(imgs) > 0 {
+			v.CoverImage = imgs[0]
+		} else if len(vids) > 0 && vids[0].ThumbnailURL != "" {
+			v.CoverImage = vids[0].ThumbnailURL
 		}
 		if withExcerpt {
-			v.Excerpt = forumExcerpt(p.Content, 220)
+			v.Excerpt = forumExcerpt(forumStripRichMarkup(p.Content), 220)
 			v.Content = ""
 		}
 		out = append(out, v)
@@ -306,6 +449,153 @@ func loadForumMember(c *gin.Context) (models.Customer, bool) {
 
 // ---------- public endpoints ----------
 
+// GET /api/v1/forum/config — public moderation mode and first-visit community guidelines.
+func (fc *ForumController) PublicConfig(c *gin.Context) {
+	s := loadForumSetting(config.GetDB())
+	c.JSON(http.StatusOK, models.APIResponse{
+		Success: true,
+		Data: gin.H{
+			"enabled":                s.Enabled,
+			"posts_need_approval":    s.PostsNeedApproval,
+			"replies_need_approval":  s.RepliesNeedApproval,
+			"guidelines_title":       s.GuidelinesTitle,
+			"guidelines_intro":       s.GuidelinesIntro,
+			"guidelines_rules":       splitGuidelineRules(s.GuidelinesRules),
+			"guidelines_version":     s.GuidelinesVersion,
+			"require_guidelines_ack": s.RequireGuidelinesAck,
+		},
+	})
+}
+
+// GET /api/v1/forum/suggest?q=...&category=... — fast live autocomplete for forum search.
+func (fc *ForumController) Suggest(c *gin.Context) {
+	db := config.GetDB()
+	kw := strings.TrimSpace(c.Query("q"))
+	catSlug := strings.TrimSpace(c.Query("category"))
+
+	type topicSuggestion struct {
+		ID           uint   `json:"id"`
+		Slug         string `json:"slug"`
+		Title        string `json:"title"`
+		PostType     string `json:"post_type"`
+		EngineSpec   string `json:"engine_spec,omitempty"`
+		CategoryName string `json:"category_name,omitempty"`
+		CategorySlug string `json:"category_slug,omitempty"`
+		ReplyCount   int    `json:"reply_count"`
+		LikeCount    int    `json:"like_count"`
+		CoverImage   string `json:"cover_image,omitempty"`
+		HasVideo     bool   `json:"has_video"`
+	}
+	type categorySuggestion struct {
+		ID        uint   `json:"id"`
+		Name      string `json:"name"`
+		Slug      string `json:"slug"`
+		PostCount int64  `json:"post_count"`
+	}
+
+	like := ""
+	if kw != "" {
+		like = "%" + strings.ReplaceAll(strings.ReplaceAll(kw, "%", ""), "_", "") + "%"
+	}
+
+	// Matching categories
+	var cats []models.ForumCategory
+	cq := db.Where("is_active = ?", true).Order("sort_order ASC, id ASC")
+	if like != "" {
+		cq = cq.Where("(name LIKE ? OR description LIKE ? OR slug LIKE ?)", like, like, like)
+	}
+	cq.Limit(4).Find(&cats)
+	catOut := make([]categorySuggestion, 0, len(cats))
+	for _, ct := range cats {
+		var cnt int64
+		db.Model(&models.ForumPost{}).Where("status = ? AND category_id = ?", models.ForumStatusApproved, ct.ID).Count(&cnt)
+		catOut = append(catOut, categorySuggestion{ID: ct.ID, Name: ct.Name, Slug: ct.Slug, PostCount: cnt})
+	}
+
+	// Matching approved topics
+	pq := db.Model(&models.ForumPost{}).Where("status = ?", models.ForumStatusApproved)
+	if catSlug != "" {
+		var cat models.ForumCategory
+		if db.Where("slug = ? AND is_active = ?", catSlug, true).First(&cat).Error == nil {
+			pq = pq.Where("category_id = ?", cat.ID)
+		}
+	}
+	if like != "" {
+		pq = pq.Where("(title LIKE ? OR engine_spec LIKE ? OR content LIKE ?)", like, like, like)
+	}
+	var posts []models.ForumPost
+	pq.Preload("Category").Order("is_pinned DESC, like_count DESC, COALESCE(last_reply_at, created_at) DESC").Limit(6).Find(&posts)
+	topicOut := make([]topicSuggestion, 0, len(posts))
+	for _, p := range posts {
+		imgs := forumParseImages(p.Images)
+		vids := forumParseVideos(p.Videos)
+		cover := ""
+		if len(imgs) > 0 {
+			cover = imgs[0]
+		} else if len(vids) > 0 {
+			cover = vids[0].ThumbnailURL
+		}
+		pt := p.PostType
+		if pt == "" {
+			pt = models.ForumPostTypeDiscussion
+		}
+		item := topicSuggestion{
+			ID:         p.ID,
+			Slug:       p.Slug,
+			Title:      p.Title,
+			PostType:   pt,
+			EngineSpec: p.EngineSpec,
+			ReplyCount: p.ReplyCount,
+			LikeCount:  p.LikeCount,
+			CoverImage: cover,
+			HasVideo:   len(vids) > 0,
+		}
+		if p.Category != nil {
+			item.CategoryName = p.Category.Name
+			item.CategorySlug = p.Category.Slug
+		}
+		topicOut = append(topicOut, item)
+	}
+
+	// Matching product discussion boards (search active catalog, prioritize models with discussions).
+	var prodOut []*ForumProductHub
+	if like != "" {
+		type pidRow struct {
+			ID uint
+		}
+		var pidRows []pidRow
+		statsSub := `(SELECT product_id, COUNT(*) AS topic_count, MAX(COALESCE(last_reply_at, created_at)) AS last_activity_at FROM forum_posts WHERE status = 'approved' AND product_id IS NOT NULL GROUP BY product_id) fp`
+		db.Table("products").
+			Select("products.id").
+			Joins("LEFT JOIN "+statsSub+" ON fp.product_id = products.id").
+			Where("products.is_active = ? AND (products.name LIKE ? OR products.sku LIKE ? OR products.brand LIKE ? OR products.model LIKE ?)", true, like, like, like, like).
+			Order("COALESCE(fp.topic_count, 0) DESC, fp.last_activity_at DESC, products.is_featured DESC, products.id DESC").
+			Limit(4).
+			Scan(&pidRows)
+		pids := make([]uint, 0, len(pidRows))
+		for _, r := range pidRows {
+			pids = append(pids, r.ID)
+		}
+		hubMap := buildForumProductHubs(db, pids, false)
+		prodOut = make([]*ForumProductHub, 0, len(pids))
+		for _, id := range pids {
+			if hub, ok := hubMap[id]; ok {
+				prodOut = append(prodOut, hub)
+			}
+		}
+	}
+
+	c.JSON(http.StatusOK, models.APIResponse{
+		Success: true,
+		Data: gin.H{
+			"query":      kw,
+			"topics":     topicOut,
+			"categories": catOut,
+			"products":   prodOut,
+		},
+	})
+}
+
 // GET /api/v1/forum/categories
 func (fc *ForumController) Categories(c *gin.Context) {
 	db := config.GetDB()
@@ -349,9 +639,13 @@ func (fc *ForumController) ListPosts(c *gin.Context) {
 	}
 	if kw := strings.TrimSpace(c.Query("q")); kw != "" {
 		like := "%" + strings.ReplaceAll(strings.ReplaceAll(kw, "%", ""), "_", "") + "%"
-		q = q.Where("(title LIKE ? OR content LIKE ?)", like, like)
+		q = q.Where("(title LIKE ? OR content LIKE ? OR engine_spec LIKE ?)", like, like, like)
 	}
-	if pid, _ := strconv.Atoi(c.Query("product_id")); pid > 0 {
+	if pt := strings.TrimSpace(c.Query("post_type")); pt != "" && models.ValidForumPostType(pt) {
+		q = q.Where("post_type = ?", pt)
+	}
+	pid, _ := strconv.Atoi(c.Query("product_id"))
+	if pid > 0 {
 		q = q.Where("product_id = ?", pid)
 	}
 	var total int64
@@ -365,12 +659,84 @@ func (fc *ForumController) ListPosts(c *gin.Context) {
 	}
 	var posts []models.ForumPost
 	q.Preload("Category").Order(order).Offset((page - 1) * size).Limit(size).Find(&posts)
-	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{
-		"posts":     buildPostViews(db, posts, optionalCustomerID(c), true),
+	viewer := optionalCustomerID(c)
+	resp := gin.H{
+		"posts":     buildPostViews(db, posts, viewer, true),
 		"total":     total,
 		"page":      page,
 		"page_size": size,
-	}})
+	}
+
+	if pid > 0 {
+		type typeRow struct {
+			PostType string
+			N        int64
+		}
+		var rows []typeRow
+		db.Model(&models.ForumPost{}).
+			Select("COALESCE(NULLIF(post_type,''), 'discussion') AS post_type, COUNT(*) AS n").
+			Where("status = ? AND product_id = ?", models.ForumStatusApproved, pid).
+			Group("post_type").
+			Scan(&rows)
+		stats := map[string]int64{"total": 0, "question": 0, "showcase": 0, "guide": 0, "discussion": 0}
+		for _, r := range rows {
+			stats[r.PostType] += r.N
+			stats["total"] += r.N
+		}
+		resp["product_stats"] = stats
+
+		if total == 0 && c.Query("include_related") == "true" {
+			var relPosts []models.ForumPost
+			var prod models.Product
+			if db.Select("id", "category_id").First(&prod, pid).Error == nil && prod.CategoryID > 0 {
+				db.Model(&models.ForumPost{}).
+					Preload("Category").
+					Joins("JOIN products pr ON pr.id = forum_posts.product_id").
+					Where("forum_posts.status = ? AND forum_posts.product_id <> ? AND pr.category_id = ?", models.ForumStatusApproved, pid, prod.CategoryID).
+					Order("forum_posts.like_count DESC, forum_posts.reply_count DESC, forum_posts.created_at DESC").
+					Limit(3).
+					Find(&relPosts)
+			}
+			if len(relPosts) == 0 {
+				db.Model(&models.ForumPost{}).
+					Preload("Category").
+					Where("status = ?", models.ForumStatusApproved).
+					Order("is_pinned DESC, like_count DESC, reply_count DESC, created_at DESC").
+					Limit(3).
+					Find(&relPosts)
+			}
+			if len(relPosts) > 0 {
+				resp["related_posts"] = buildPostViews(db, relPosts, viewer, true)
+			}
+		}
+	}
+
+	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: resp})
+}
+
+// GET /api/v1/forum/products/search?q=... — fast lightweight product picker for forum topics.
+func (fc *ForumController) SearchProducts(c *gin.Context) {
+	db := config.GetDB()
+	kw := strings.TrimSpace(c.Query("q"))
+	q := db.Model(&models.Product{}).Select("id", "sku", "slug", "name", "price", "image_urls").Where("is_active = ?", true)
+	if kw != "" {
+		like := "%" + strings.ReplaceAll(strings.ReplaceAll(kw, "%", ""), "_", "") + "%"
+		q = q.Where("(name LIKE ? OR sku LIKE ? OR brand LIKE ?)", like, like, like)
+	}
+	var prods []models.Product
+	q.Order("is_featured DESC, id DESC").Limit(8).Find(&prods)
+	ids := make([]uint, 0, len(prods))
+	for _, p := range prods {
+		ids = append(ids, p.ID)
+	}
+	refs := loadForumProductRefs(db, ids)
+	out := make([]*ForumProductRef, 0, len(prods))
+	for _, p := range prods {
+		if ref, ok := refs[p.ID]; ok {
+			out = append(out, ref)
+		}
+	}
+	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: out})
 }
 
 // GET /api/v1/forum/posts/:id
@@ -446,16 +812,25 @@ func (fc *ForumController) Sitemap(c *gin.Context) {
 // ---------- member endpoints ----------
 
 type forumPostInput struct {
-	CategoryID uint     `json:"category_id"`
-	Title      string   `json:"title"`
-	Content    string   `json:"content"`
-	Images     []string `json:"images"`
-	ProductID  *uint    `json:"product_id"`
+	CategoryID uint                `json:"category_id"`
+	PostType   string              `json:"post_type"`
+	EngineSpec string              `json:"engine_spec"`
+	Title      string              `json:"title"`
+	Content    string              `json:"content"`
+	Images     []string            `json:"images"`
+	Videos     []models.ForumVideo `json:"videos"`
+	ProductID  *uint               `json:"product_id"`
 }
 
 func validateForumPostInput(db *gorm.DB, in *forumPostInput) string {
 	in.Title = forumCleanText(strings.ReplaceAll(in.Title, "\n", " "))
 	in.Content = forumCleanText(in.Content)
+	in.EngineSpec = forumExcerpt(forumCleanText(strings.ReplaceAll(in.EngineSpec, "\n", " ")), 150)
+	pt := strings.ToLower(strings.TrimSpace(in.PostType))
+	if !models.ValidForumPostType(pt) {
+		pt = models.ForumPostTypeDiscussion
+	}
+	in.PostType = pt
 	if n := utf8.RuneCountInString(in.Title); n < forumMinTitle || n > forumMaxTitle {
 		return "Title must be between 6 and 200 characters"
 	}
@@ -501,6 +876,11 @@ func (fc *ForumController) CreatePost(c *gin.Context) {
 		forumBadRequest(c, msg)
 		return
 	}
+	vids, vmsg := forumValidVideos(in.Videos)
+	if vmsg != "" {
+		forumBadRequest(c, vmsg)
+		return
+	}
 	var recent int64
 	db.Model(&models.ForumPost{}).Where("customer_id = ? AND created_at > ?", cu.ID, time.Now().Add(-time.Hour)).Count(&recent)
 	if recent >= forumPostsPerHour {
@@ -509,13 +889,22 @@ func (fc *ForumController) CreatePost(c *gin.Context) {
 	}
 	setting := loadForumSetting(db)
 	status := models.ForumStatusApproved
-	if setting.PostsNeedApproval || forumHitsBlockedWord(setting, in.Title, in.Content) || forumLooksSpammy(in.Content) {
+	if setting.PostsNeedApproval || forumHitsBlockedWord(setting, in.Title, in.Content, in.EngineSpec) || forumLooksSpammy(in.Content) {
 		status = models.ForumStatusPending
 	}
 	cid := cu.ID
 	post := models.ForumPost{
-		CategoryID: in.CategoryID, CustomerID: &cid, Title: in.Title, Slug: forumSlugify(in.Title),
-		Content: in.Content, Images: forumImagesJSON(imgs), ProductID: in.ProductID, Status: status,
+		CategoryID: in.CategoryID,
+		CustomerID: &cid,
+		PostType:   in.PostType,
+		EngineSpec: in.EngineSpec,
+		Title:      in.Title,
+		Slug:       forumSlugify(in.Title),
+		Content:    in.Content,
+		Images:     forumImagesJSON(imgs),
+		Videos:     forumVideosJSON(vids),
+		ProductID:  in.ProductID,
+		Status:     status,
 	}
 	if err := db.Create(&post).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to create topic"})
@@ -558,15 +947,30 @@ func (fc *ForumController) UpdatePost(c *gin.Context) {
 		forumBadRequest(c, msg)
 		return
 	}
+	vids, vmsg := forumValidVideos(in.Videos)
+	if vmsg != "" {
+		forumBadRequest(c, vmsg)
+		return
+	}
 	setting := loadForumSetting(db)
 	status := post.Status
-	if status == models.ForumStatusRejected || setting.PostsNeedApproval || forumHitsBlockedWord(setting, in.Title, in.Content) || forumLooksSpammy(in.Content) {
+	if status == models.ForumStatusRejected || setting.PostsNeedApproval || forumHitsBlockedWord(setting, in.Title, in.Content, in.EngineSpec) || forumLooksSpammy(in.Content) {
 		status = models.ForumStatusPending
 	}
 	now := time.Now()
 	db.Model(&post).Updates(map[string]interface{}{
-		"category_id": in.CategoryID, "title": in.Title, "slug": forumSlugify(in.Title), "content": in.Content,
-		"images": forumImagesJSON(imgs), "product_id": in.ProductID, "status": status, "edited_at": &now, "reject_reason": "",
+		"category_id": in.CategoryID,
+		"post_type":   in.PostType,
+		"engine_spec": in.EngineSpec,
+		"title":       in.Title,
+		"slug":        forumSlugify(in.Title),
+		"content":     in.Content,
+		"images":      forumImagesJSON(imgs),
+		"videos":      forumVideosJSON(vids),
+		"product_id":  in.ProductID,
+		"status":      status,
+		"edited_at":   &now,
+		"reject_reason": "",
 	})
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Topic updated", Data: gin.H{"id": post.ID, "status": status}})
 }

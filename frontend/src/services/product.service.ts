@@ -14,6 +14,13 @@ export interface ProductFilters {
   include_descendants?: string;
   brand?: string;
   search?: string;
+  min_price?: string;
+  max_price?: string;
+  on_sale?: string;
+  in_stock?: string;
+  engine_type?: string;
+  power_source?: string;
+  cylinders?: string;
   is_active?: string;
   is_featured?: string;
   ai_seo_status?: 'optimized' | 'not_optimized' | 'running' | 'failed';
@@ -21,6 +28,31 @@ export interface ProductFilters {
   price_status?: 'priced' | 'inquiry';
   sort_by?: 'created_at' | 'updated_at' | 'price' | 'name';
   sort_dir?: 'asc' | 'desc';
+}
+
+export interface ProductFacetOption {
+  value: string;
+  count: number;
+}
+
+export interface ProductPriceBucket {
+  key: string;
+  label: string;
+  min: number;
+  max?: number | null;
+  count: number;
+}
+
+export interface ProductFacets {
+  total: number;
+  on_sale: number;
+  featured: number;
+  in_stock: number;
+  price_buckets: ProductPriceBucket[];
+  brands: ProductFacetOption[];
+  engine_types: ProductFacetOption[];
+  power_sources: ProductFacetOption[];
+  cylinders: ProductFacetOption[];
 }
 
 export interface ProductImportResult {

@@ -3,7 +3,14 @@ import { Suspense } from 'react';
 import { DEFAULT_OG_IMAGES, DEFAULT_OG_IMAGE_PATH, SITE_NAME, withSiteName } from '@/lib/seo';
 import { getSiteUrl } from '@/lib/url';
 import ForumHomeClient from '@/components/forum/ForumHomeClient';
-import { ForumService, forumTopicPath, type ForumCategory, type ForumPostPage } from '@/services/forum.service';
+import {
+  ForumService,
+  forumTopicPath,
+  type ForumCategory,
+  type ForumPostPage,
+  type ForumProductHubPage,
+  type ForumPublicConfig,
+} from '@/services/forum.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,14 +54,28 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
 export default async function ForumPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const category = pick(sp.category);
+  const postType = pick(sp.type);
   const q = pick(sp.q);
   const sort = pick(sp.sort);
   const page = Math.max(1, Number.parseInt(pick(sp.page) || '1', 10) || 1);
 
-  const categories = await loadCategories();
+  const [categories, initialConfig, initialProductHubs] = await Promise.all([
+    loadCategories(),
+    ForumService.config().catch((): ForumPublicConfig | undefined => undefined),
+    ForumService.productHubs({ only_active: true, sort: 'active', limit: 6 }).catch(
+      (): ForumProductHubPage | undefined => undefined
+    ),
+  ]);
   let initial: ForumPostPage = { posts: [], total: 0, page, page_size: 20 };
   try {
-    initial = await ForumService.posts({ category: category || undefined, q: q || undefined, sort: sort || undefined, page, page_size: 20 });
+    initial = await ForumService.posts({
+      category: category || undefined,
+      post_type: postType || undefined,
+      q: q || undefined,
+      sort: sort || undefined,
+      page,
+      page_size: 20,
+    });
   } catch {
     // render an empty forum rather than failing the page
   }
@@ -82,7 +103,16 @@ export default async function ForumPage({ searchParams }: { searchParams: Search
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <Suspense fallback={null}>
-        <ForumHomeClient categories={categories} initial={initial} activeCategory={category} query={q} sort={sort} />
+        <ForumHomeClient
+          categories={categories}
+          initial={initial}
+          initialConfig={initialConfig}
+          initialProductHubs={initialProductHubs}
+          activeCategory={category}
+          activePostType={postType}
+          query={q}
+          sort={sort}
+        />
       </Suspense>
     </>
   );

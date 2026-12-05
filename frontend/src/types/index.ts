@@ -184,6 +184,7 @@ export interface ProductReview {
   rating: number;
   review_title: string;
   review_content: string;
+  images?: string | string[];
   status?: ProductReviewStatus;
   source?: string;
   is_verified: boolean;
@@ -460,6 +461,17 @@ export interface EbayBulkConfirmTaskSnapshot {
   updated_at: string;
 }
 
+export interface CategoryPreviewProduct {
+  id: number;
+  sku: string;
+  name: string;
+  slug: string;
+  brand?: string;
+  price: number;
+  compare_price?: number | null;
+  image_url?: string;
+}
+
 // Category Types
 export interface Category {
   id: number;
@@ -478,6 +490,9 @@ export interface Category {
   // Active products in this category and all descendants. Present on the
   // public tree endpoint.
   product_count?: number;
+  // Compact flagship products for storefront mega-menu showcase (present when
+  // requested with ?with_previews=1).
+  preview_products?: CategoryPreviewProduct[];
   created_at: string;
   updated_at: string;
   products?: Product[];

@@ -75,11 +75,12 @@ export interface CategoryDeletionImpact {
 
 export class CategoryService {
   // Get categories (public) - hierarchical structure
-  static async getCategories(): Promise<Category[]> {
+  static async getCategories(options?: { withPreviews?: boolean }): Promise<Category[]> {
     try {
-      const response = await apiClient.get<APIResponse<Category[]>>(
-        '/public/categories'
-      );
+      const endpoint = options?.withPreviews
+        ? '/public/categories?with_previews=1'
+        : '/public/categories';
+      const response = await apiClient.get<APIResponse<Category[]>>(endpoint);
 
       if (response.data.success && response.data.data) {
         return response.data.data;

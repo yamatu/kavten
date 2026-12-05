@@ -64,6 +64,10 @@ export const useCartStore = create<CartState & CartActions>()(
           void import('react-hot-toast').then(({ toast }) => toast.error('Please contact us for a quote before ordering this product.'));
           return;
         }
+        if (Number(product.stock_quantity) <= 0) {
+          void import('react-hot-toast').then(({ toast }) => toast.error('This item is sold out and can\'t be ordered right now.'));
+          return;
+        }
         // Keep the cart payload small: variant lists are not needed after selection.
         const slimProduct: Product = { ...product, variants: undefined };
         const key = cartLineKey(product.id, variant?.id);
@@ -174,7 +178,7 @@ export const useCartStore = create<CartState & CartActions>()(
             const latest = fresh.get(item.product.id);
             if (!latest) return item;
             const latestVariant = item.variant ? (latest.variants || []).find((v) => v.id === item.variant?.id) : undefined;
-            const product = { ...item.product, price: latest.price, compare_price: latest.compare_price, promotion: latest.promotion ?? null };
+            const product = { ...item.product, price: latest.price, compare_price: latest.compare_price, promotion: latest.promotion ?? null, stock_quantity: latest.stock_quantity };
             const variant = item.variant && latestVariant ? { ...item.variant, price: Number(latestVariant.price) } : item.variant;
             if (product.price !== item.product.price || (variant?.price ?? 0) !== (item.variant?.price ?? 0)) changed = true;
             return { ...item, product, variant };

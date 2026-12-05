@@ -32,6 +32,7 @@ export default function AddReviewModal({ L, onClose, onSaved }: { L: Translate; 
     rating: 5,
     review_title: '',
     review_content: '',
+    images: [],
     source: 'email',
     order_number: '',
     status: 'approved',

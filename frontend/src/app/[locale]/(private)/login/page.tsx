@@ -1,7 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
-import { useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -10,10 +9,18 @@ import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { useCustomer } from '@/store/customer.store';
 import Layout from '@/components/layout/Layout';
-import { LockClosedIcon, EnvelopeIcon } from '@heroicons/react/24/outline';
+import AuthShowcaseShell, { sanitizeReturnUrl } from '@/components/auth/AuthShowcaseShell';
+import {
+  ChatBubbleLeftRightIcon,
+  EnvelopeIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  LockClosedIcon,
+  TruckIcon,
+} from '@heroicons/react/24/outline';
 
 const loginSchema = yup.object({
-  email: yup.string().email('Invalid email').required('Email is required'),
+  email: yup.string().trim().email('Please enter a valid email address').required('Email is required'),
   password: yup.string().required('Password is required'),
 });
 
@@ -22,7 +29,8 @@ type LoginFormData = yup.InferType<typeof loginSchema>;
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const returnUrl = searchParams.get('returnUrl') || '/account';
+  const returnUrl = sanitizeReturnUrl(searchParams.get('returnUrl'), '/account');
+  const [showPassword, setShowPassword] = useState(false);
 
   const { login, isLoading, isAuthenticated } = useCustomer();
 
@@ -42,144 +50,135 @@ function LoginForm() {
 
   const onSubmit = async (data: LoginFormData) => {
     try {
-      await login(data);
-      toast.success('Login successful!');
+      await login({
+        email: data.email.trim().toLowerCase(),
+        password: data.password,
+      });
+      toast.success('Welcome back!');
       router.push(returnUrl);
     } catch (error: any) {
-      toast.error(error.message || 'Login failed');
+      toast.error(error.message || 'Invalid email or password');
     }
   };
 
+  const registerHref = returnUrl !== '/account' ? `/register?returnUrl=${encodeURIComponent(returnUrl)}` : '/register';
+  const forgotHref = returnUrl !== '/account' ? `/forgot-password?returnUrl=${encodeURIComponent(returnUrl)}` : '/forgot-password';
+
   return (
-    <div className="site-auth-shell px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto grid min-h-[calc(100vh-12rem)] max-w-6xl items-center gap-10 lg:grid-cols-[1fr_28rem]">
-        <div className="text-white">
-          <span className="site-hero-kicker">Customer portal</span>
-          <h1 className="mt-5 max-w-2xl text-4xl font-bold leading-tight sm:text-5xl">
-            Access orders, quotes, and parts support in one place.
-          </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-blue-100">
-            Sign in to review order history, track purchasing activity, and keep your industrial spare-parts requests moving.
-          </p>
-          <div className="mt-8 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-3">
-            {['Order tracking', 'Saved details', 'Support history'].map((item) => (
-              <div key={item} className="site-stat-card">
-                <div className="text-sm font-semibold text-white">{item}</div>
-                <div className="mt-1 h-0.5 w-10 bg-orange-300" />
-              </div>
-            ))}
+    <AuthShowcaseShell
+      mode="login"
+      kicker="Kavten Community & Orders"
+      title="Welcome back to the Kavten workshop."
+      subtitle="Sign in to join engine discussions, share your builds, and track worldwide orders in one clean space."
+      returnUrl={returnUrl}
+    >
+      <div>
+        <h2 className="kv-display text-2xl font-extrabold text-[var(--site-ink)]">Sign in to your account</h2>
+        <p className="mt-1.5 text-sm text-[var(--site-muted)]">
+          New to Kavten?{' '}
+          <Link href={registerHref} className="font-bold text-[var(--site-primary)] hover:underline">
+            Create a free account
+          </Link>
+        </p>
+      </div>
+
+      <form className="mt-6 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+        {/* Email */}
+        <div>
+          <label htmlFor="login-email" className="mb-1.5 flex items-center justify-between text-xs font-extrabold uppercase tracking-wide text-[var(--site-ink)]">
+            <span>
+              Email address <span className="text-[var(--site-primary)]">*</span>
+            </span>
+          </label>
+          <div className="relative">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+              <EnvelopeIcon className="h-4.5 w-4.5 text-[var(--site-muted)]" aria-hidden="true" />
+            </div>
+            <input
+              {...register('email')}
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              className="kv-auth-input pl-10"
+              placeholder="builder@example.com"
+            />
           </div>
+          {errors.email && <p className="mt-1.5 text-xs font-semibold text-[var(--site-primary)]">{errors.email.message}</p>}
         </div>
 
-        <div className="w-full">
-          <div className="site-auth-card px-5 py-8 sm:px-8">
-            <div className="text-center">
-              <div className="site-auth-mark mx-auto">
-                <LockClosedIcon className="h-7 w-7" />
-              </div>
-              <h2 className="mt-5 text-2xl font-bold text-slate-950">
-                Sign in to your account
-              </h2>
-              <p className="mt-2 text-sm text-slate-600">
-                New customer?{' '}
-                <Link href="/register" className="site-link-accent">
-                  Create an account
-                </Link>
-              </p>
+        {/* Password */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="login-password" className="text-xs font-extrabold uppercase tracking-wide text-[var(--site-ink)]">
+              Password <span className="text-[var(--site-primary)]">*</span>
+            </label>
+            <Link href={forgotHref} className="text-xs font-bold text-[var(--site-primary)] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+              <LockClosedIcon className="h-4.5 w-4.5 text-[var(--site-muted)]" aria-hidden="true" />
             </div>
+            <input
+              {...register('password')}
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              className="kv-auth-input pl-10 pr-10"
+              placeholder="Enter your password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-[var(--site-muted)] hover:text-[var(--site-ink)]"
+            >
+              {showPassword ? <EyeSlashIcon className="h-4.5 w-4.5" /> : <EyeIcon className="h-4.5 w-4.5" />}
+            </button>
+          </div>
+          {errors.password && <p className="mt-1.5 text-xs font-semibold text-[var(--site-primary)]">{errors.password.message}</p>}
+        </div>
 
-            <div className="mt-8">
-          <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
-            {/* Email */}
-            <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-slate-700">
-                Email address
-              </label>
-              <div className="mt-1 relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <EnvelopeIcon className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  {...register('email')}
-                  type="email"
-                  className="site-input pl-10 block w-full appearance-none px-3 py-2.5 placeholder-gray-400 sm:text-sm"
-                  placeholder="you@example.com"
-                />
-              </div>
-              {errors.email && (
-                <p className="mt-2 text-sm text-red-600">{errors.email.message}</p>
-              )}
-            </div>
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="pdp-action-btn pdp-action-btn--cart w-full disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoading ? 'Signing in...' : 'Sign in'}
+        </button>
+      </form>
 
-            {/* Password */}
-            <div>
-              <label htmlFor="password" className="block text-sm font-semibold text-slate-700">
-                Password
-              </label>
-              <div className="mt-1 relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <LockClosedIcon className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  {...register('password')}
-                  type="password"
-                  className="site-input pl-10 block w-full appearance-none px-3 py-2.5 placeholder-gray-400 sm:text-sm"
-                  placeholder="********"
-                />
-              </div>
-              {errors.password && (
-                <p className="mt-2 text-sm text-red-600">{errors.password.message}</p>
-              )}
-            </div>
-
-            {/* Remember & Forgot */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-gray-300"
-                />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
-                  Remember me
-                </label>
-              </div>
-
-              <div className="text-sm">
-                <Link href="/forgot-password" className="site-link-accent">
-                  Forgot password?
-                </Link>
-              </div>
-            </div>
-
-            {/* Submit */}
-            <div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="site-primary-action w-full px-4 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isLoading ? 'Signing in...' : 'Sign in'}
-              </button>
-            </div>
-          </form>
-            </div>
+      {/* Balanced quick-access footer for visitors */}
+      <div className="mt-7 border-t border-dashed border-[#e5d9c7] pt-5">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[var(--site-muted)]">
+          Quick workshop shortcuts
+        </p>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <Link
+            href="/track-order"
+            className="kv-auth-shortcut flex items-center justify-center gap-1.5 rounded-xl border border-[#dfd2be] bg-[var(--site-cream)]/80 px-3 py-2.5 text-xs font-bold text-[var(--site-ink)]"
+          >
+            <TruckIcon className="h-4 w-4 text-[var(--site-primary)]" aria-hidden="true" />
+            <span>Track Order</span>
+          </Link>
+          <Link
+            href="/forum"
+            className="kv-auth-shortcut flex items-center justify-center gap-1.5 rounded-xl border border-[#dfd2be] bg-[var(--site-cream)]/80 px-3 py-2.5 text-xs font-bold text-[var(--site-ink)]"
+          >
+            <ChatBubbleLeftRightIcon className="h-4 w-4 text-[var(--site-primary)]" aria-hidden="true" />
+            <span>Community</span>
+          </Link>
         </div>
       </div>
-    </div>
-    </div>
+    </AuthShowcaseShell>
   );
 }
 
 function LoginFormFallback() {
   return (
-    <div className="site-auth-shell flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-800"></div>
-        </div>
-      </div>
+    <div className="kv-auth-shell flex min-h-[60vh] items-center justify-center px-4 py-12">
+      <div className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--site-ink)] border-t-[var(--site-primary)]" />
     </div>
   );
 }

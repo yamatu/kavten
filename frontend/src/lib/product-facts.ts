@@ -47,20 +47,41 @@ function inferPower(product: Product, specs: Record<string, string>, attrs: Reco
   return '';
 }
 
+// Lines that are never physical items: FAQ, "shop/click here" links, related-product lists, section labels.
+const BOX_NOISE_RE = /\?|\b(faq|click|blogs?|you might like|let us know|know more|find more|chatgpt)\b|\bhere\b|^is listed as\b/i;
+
 /** Packing list lines published under the "What's in the Box" heading. */
 export function productBoxContents(product: Product, limit = 8): string[] {
   const text = String(product.description || '').replace(/\r\n/g, '\n');
   const start = text.search(/What's in the Box\s*\n/i);
   if (start < 0) return [];
   const block = text.slice(start).split(/\n\s*\n/)[0] || '';
-  return block
-    .split('\n')
-    .slice(1)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('•'))
-    .map((line) => line.replace(/^•\s*/, '').replace(/\s*\*\s*/, ' × ').trim())
-    .filter(Boolean)
-    .slice(0, limit);
+  return cleanBoxLines(block.split('\n').slice(1)).slice(0, limit);
+}
+
+/** Bullet lines of a packing list -> clean item strings ("Name × 2"). Shared by Key facts and the description. */
+export function cleanBoxLines(lines: string[]): string[] {
+  const items: string[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!/^[•\-*]\s*/.test(line)) continue;
+    const item = line.replace(/^[•\-*]\s*/, '').replace(/\s*\*\s*/, ' × ').trim();
+    const name = item.replace(/\s*×\s*\d+[^×]*$/, '').trim();
+    if (!name) continue;
+    if (BOX_NOISE_RE.test(name) || /:\s*$/.test(name) || name.length > 90) {
+      // A leading "Package content:" label is skipped; anything after FAQ/links is not packing content.
+      if (items.length) break;
+      continue;
+    }
+    items.push(item);
+  }
+  return items;
+}
+
+/** "Spark Plugs × 8" -> { name: "Spark Plugs", qty: "8" }; "Kit × 1 set" -> qty "1 set". */
+export function splitBoxItem(item: string): { name: string; qty: string } {
+  const m = item.match(/^(.*?)\s*×\s*(\d+(?:\s*[A-Za-z]+)?)\s*$/);
+  return m && m[1].trim() ? { name: m[1].trim(), qty: m[2].trim() } : { name: item.trim(), qty: '' };
 }
 
 export function getProductFacts(product: Product, categorySlug = ''): ProductFact[] {

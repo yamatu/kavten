@@ -170,13 +170,20 @@ def clean_line(line):
     return COMPETITOR.sub('Kavten', line)
 
 
+PACKING_STOP = re.compile(
+    r"\?|\b(faq|click|blogs?|you might like|let us know|know more|find more|introduction|background|tips|warning)\b"
+    r"|\bhere\b|:\s*$|chatgpt",
+    re.I,
+)
+
+
 def parse_description(raw, title):
     raw = (raw or '').replace('\r', '')
     lines = [clean_line(l) for l in raw.split('\n')]
     lines = [l for l in lines if l]
     if lines and lines[0].strip().lower() == title.strip().lower():
         lines = lines[1:]
-    sections = {'intro': [], 'features': [], 'specs': [], 'packing': []}
+    sections = {'intro': [], 'features': [], 'specs': [], 'packing': [], 'ignore': []}
     current = 'intro'
     for l in lines:
         key = l.rstrip(':').strip().lower()
@@ -186,6 +193,10 @@ def parse_description(raw, title):
             current = 'specs'; continue
         if key in ('packing list', 'package list', 'package includes', 'package contents', 'in the box'):
             current = 'packing'; continue
+        # Source pages put FAQs, "shop here" links and related products right after the
+        # packing list. Stop collecting packing lines at the first one of those.
+        if current == 'packing' and PACKING_STOP.search(l):
+            current = 'ignore'; continue
         sections[current].append(l)
 
     # Features are usually "Heading:" lines followed by a paragraph; merge them.

@@ -480,6 +480,7 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 		return
 	}
 
+	prevStatus := order.Status
 	order.Status = req.Status
 	if req.Notes != "" {
 		order.Notes = req.Notes
@@ -491,6 +492,16 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 			"message": "Failed to update order",
 		})
 		return
+	}
+
+	// Auto-send a verified buyer review invite once when an order transitions to delivered.
+	if prevStatus != "delivered" && order.Status == "delivered" && order.ReviewInviteSentAt == nil && orderIsReviewEligible(&order) {
+		baseURL := resolveSiteURL(c)
+		go func(oid uint, url string) {
+			if _, inviteErr := CreateAndSendOrderReviewInvite(config.DB, url, oid); inviteErr != nil {
+				log.Printf("auto review invite for order %d: %v", oid, inviteErr)
+			}
+		}(order.ID, baseURL)
 	}
 
 	// Load updated order with relationships
@@ -677,6 +688,7 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	prevTracking := order.TrackingNumber
 	prevCarrier := order.ShippingCarrier
 	prevEmailSent := order.ShippedEmailSentAt
+	prevStatus := order.Status
 
 	// Update order fields if provided
 	if req.CustomerEmail != "" {
@@ -810,6 +822,16 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 				}
 			}
 		}
+	}
+
+	// Auto-send a verified buyer review invite once when an order transitions to delivered.
+	if prevStatus != "delivered" && order.Status == "delivered" && order.ReviewInviteSentAt == nil && orderIsReviewEligible(&order) {
+		baseURL := resolveSiteURL(c)
+		go func(oid uint, url string) {
+			if _, inviteErr := CreateAndSendOrderReviewInvite(config.DB, url, oid); inviteErr != nil {
+				log.Printf("auto review invite for order %d: %v", oid, inviteErr)
+			}
+		}(order.ID, baseURL)
 	}
 
 	// Load updated order with relationships

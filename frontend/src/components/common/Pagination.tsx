@@ -5,7 +5,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronDoubleLeftIcon,
-  ChevronDoubleRightIcon
+  ChevronDoubleRightIcon,
 } from '@heroicons/react/24/outline';
 
 interface PaginationProps {
@@ -27,7 +27,7 @@ export default function Pagination({
   showPageNumbers = true,
   maxVisiblePages = 5,
   showJump = false,
-  className = ''
+  className = '',
 }: PaginationProps) {
   const [jumpValue, setJumpValue] = useState(String(currentPage));
 
@@ -37,36 +37,30 @@ export default function Pagination({
 
   const getVisiblePages = () => {
     const pages: (number | string)[] = [];
-    
+
     if (totalPages <= maxVisiblePages) {
-      // Show all pages if total is less than max visible
       for (let i = 1; i <= totalPages; i++) {
         pages.push(i);
       }
     } else {
-      // Calculate start and end pages
       let start = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
       const end = Math.min(totalPages, start + maxVisiblePages - 1);
-      
-      // Adjust start if we're near the end
+
       if (end - start + 1 < maxVisiblePages) {
         start = Math.max(1, end - maxVisiblePages + 1);
       }
-      
-      // Add first page and ellipsis if needed
+
       if (start > 1) {
         pages.push(1);
         if (start > 2) {
           pages.push('...');
         }
       }
-      
-      // Add visible pages
+
       for (let i = start; i <= end; i++) {
         pages.push(i);
       }
-      
-      // Add ellipsis and last page if needed
+
       if (end < totalPages) {
         if (end < totalPages - 1) {
           pages.push('...');
@@ -74,7 +68,7 @@ export default function Pagination({
         pages.push(totalPages);
       }
     }
-    
+
     return pages;
   };
 
@@ -86,163 +80,158 @@ export default function Pagination({
     }
   };
 
+  const submitJump = () => {
+    const n = parseInt(jumpValue, 10);
+    if (Number.isFinite(n)) {
+      const clamped = Math.min(totalPages, Math.max(1, n));
+      if (clamped !== currentPage) onPageChange(clamped);
+    }
+  };
+
   const canGoPrevious = currentPage > 1;
   const canGoNext = currentPage < totalPages;
 
   if (totalPages <= 1) return null;
 
   return (
-    <nav className={`flex items-center justify-between ${className}`} aria-label="Pagination">
-      <div className="flex-1 flex justify-between sm:hidden">
-        {/* Mobile pagination */}
+    <nav className={`w-full ${className}`} aria-label="Pagination">
+      {/* Mobile pagination */}
+      <div className="flex items-center justify-between gap-2 sm:hidden">
         <button
+          type="button"
           onClick={() => handlePageClick(currentPage - 1)}
           disabled={!canGoPrevious}
-          className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="kv-page-btn gap-1 px-3 text-xs"
         >
-          Previous
+          <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+          <span>Prev</span>
         </button>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--site-ink)]/20 bg-[var(--site-cream)] px-3 py-1 text-xs font-bold text-[var(--site-ink)]">
+          <span>Page</span>
+          <span className="text-[var(--site-primary)]">{currentPage}</span>
+          <span className="opacity-50">/</span>
+          <span>{totalPages}</span>
+        </span>
+
+        <button
+          type="button"
+          onClick={() => handlePageClick(currentPage + 1)}
+          disabled={!canGoNext}
+          className="kv-page-btn gap-1 px-3 text-xs"
+        >
+          <span>Next</span>
+          <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Desktop pagination */}
+      <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+        <div className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--site-muted)]">
+          <span>Page</span>
+          <span className="inline-flex min-w-[1.6rem] items-center justify-center rounded-md bg-[var(--site-cream)] px-1.5 py-0.5 font-extrabold text-[var(--site-ink)]">
+            {currentPage}
+          </span>
+          <span>of</span>
+          <span className="font-bold text-[var(--site-ink)]">{totalPages}</span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {showFirstLast && (
+            <button
+              type="button"
+              onClick={() => handlePageClick(1)}
+              disabled={currentPage === 1}
+              className="kv-page-btn px-2"
+              aria-label="First page"
+              title="First page"
+            >
+              <ChevronDoubleLeftIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handlePageClick(currentPage - 1)}
+            disabled={!canGoPrevious}
+            className="kv-page-btn gap-1 px-2.5"
+            aria-label="Previous page"
+            title="Previous page"
+          >
+            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          {showPageNumbers &&
+            visiblePages.map((page, index) =>
+              page === '...' ? (
+                <span key={`ellipsis-${index}`} className="kv-page-ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  key={`page-${page}`}
+                  onClick={() => handlePageClick(page)}
+                  className={`kv-page-btn ${page === currentPage ? 'kv-page-btn-active' : ''}`}
+                  aria-label={`Go to page ${page}`}
+                  aria-current={page === currentPage ? 'page' : undefined}
+                >
+                  {page}
+                </button>
+              ),
+            )}
+
+          <button
+            type="button"
+            onClick={() => handlePageClick(currentPage + 1)}
+            disabled={!canGoNext}
+            className="kv-page-btn gap-1 px-2.5"
+            aria-label="Next page"
+            title="Next page"
+          >
+            <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          {showFirstLast && (
+            <button
+              type="button"
+              onClick={() => handlePageClick(totalPages)}
+              disabled={currentPage === totalPages}
+              className="kv-page-btn px-2"
+              aria-label="Last page"
+              title="Last page"
+            >
+              <ChevronDoubleRightIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
         {showJump ? (
-          <div className="relative inline-flex items-center gap-2 px-2 py-2 text-sm text-gray-700">
-            <span className="text-xs text-gray-600">Page</span>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitJump();
+            }}
+            className="flex items-center gap-2 text-sm text-[var(--site-muted)]"
+          >
+            <label htmlFor="kv-page-jump" className="whitespace-nowrap text-xs font-semibold sm:text-sm">
+              Go to
+            </label>
             <input
+              id="kv-page-jump"
               inputMode="numeric"
               type="number"
               min={1}
               max={totalPages}
               value={jumpValue}
               onChange={(e) => setJumpValue(e.target.value)}
-              className="w-16 rounded-md border border-gray-300 px-2 py-1 text-sm"
+              className="site-input h-[2.15rem] w-16 px-2 text-center text-sm font-bold"
             />
-            <span className="text-xs text-gray-600">/ {totalPages}</span>
-            <button
-              type="button"
-              onClick={() => {
-                const n = Number(jumpValue);
-                if (Number.isFinite(n)) onPageChange(Math.min(totalPages, Math.max(1, n)));
-              }}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm"
-            >
+            <button type="submit" className="kv-page-go-btn">
               Go
             </button>
-          </div>
-        ) : (
-          <span className="relative inline-flex items-center px-4 py-2 text-sm text-gray-700">
-            Page {currentPage} of {totalPages}
-          </span>
-        )}
-        <button
-          onClick={() => handlePageClick(currentPage + 1)}
-          disabled={!canGoNext}
-          className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          Next
-        </button>
-      </div>
-
-      <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-gray-700">
-            Page <span className="font-medium">{currentPage}</span> of{' '}
-            <span className="font-medium">{totalPages}</span>
-          </p>
-        </div>
-        <div>
-          <div className="flex items-center gap-3">
-            {showJump ? (
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <span>Go to</span>
-                <input
-                  inputMode="numeric"
-                  type="number"
-                  min={1}
-                  max={totalPages}
-                  value={jumpValue}
-                  onChange={(e) => setJumpValue(e.target.value)}
-                  className="w-20 rounded-md border border-gray-300 px-2 py-1 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const n = Number(jumpValue);
-                    if (Number.isFinite(n)) onPageChange(Math.min(totalPages, Math.max(1, n)));
-                  }}
-                  className="rounded-md border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
-                >
-                  Go
-                </button>
-              </div>
-            ) : null}
-
-            <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-            {/* First page button */}
-            {showFirstLast && (
-              <button
-                onClick={() => handlePageClick(1)}
-                disabled={currentPage === 1}
-                className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="First page"
-              >
-                <ChevronDoubleLeftIcon className="h-5 w-5" />
-              </button>
-            )}
-
-            {/* Previous page button */}
-            <button
-              onClick={() => handlePageClick(currentPage - 1)}
-              disabled={!canGoPrevious}
-              className={`relative inline-flex items-center px-2 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed ${
-                !showFirstLast ? 'rounded-l-md' : ''
-              }`}
-              aria-label="Previous page"
-            >
-              <ChevronLeftIcon className="h-5 w-5" />
-            </button>
-
-            {/* Page numbers */}
-            {showPageNumbers && visiblePages.map((page, index) => (
-              <button
-                key={index}
-                onClick={() => handlePageClick(page)}
-                disabled={page === '...'}
-                className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                  page === currentPage
-                    ? 'z-10 bg-blue-50 border-blue-700 text-[var(--site-primary)]'
-                    : page === '...'
-                    ? 'border-gray-300 bg-white text-gray-700 cursor-default'
-                    : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-50'
-                }`}
-                aria-label={page === '...' ? 'More pages' : `Go to page ${page}`}
-                aria-current={page === currentPage ? 'page' : undefined}
-              >
-                {page}
-              </button>
-            ))}
-
-            {/* Next page button */}
-            <button
-              onClick={() => handlePageClick(currentPage + 1)}
-              disabled={!canGoNext}
-              className="relative inline-flex items-center px-2 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Next page"
-            >
-              <ChevronRightIcon className="h-5 w-5" />
-            </button>
-
-            {/* Last page button */}
-            {showFirstLast && (
-              <button
-                onClick={() => handlePageClick(totalPages)}
-                disabled={currentPage === totalPages}
-                className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Last page"
-              >
-                <ChevronDoubleRightIcon className="h-5 w-5" />
-              </button>
-            )}
-          </nav>
-          </div>
-        </div>
+          </form>
+        ) : null}
       </div>
     </nav>
   );

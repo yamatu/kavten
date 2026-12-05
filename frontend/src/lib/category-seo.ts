@@ -553,6 +553,223 @@ export const CATEGORY_SEO: Record<string, CategorySeo> = {
       { q: 'Do you sell engine conversion kits for RC cars?', a: 'Yes, engine-powered RC sets for TOYAN engines are listed here and in RC Cars & Trucks.' },
     ],
   },
+  'hit-miss-stationary-engines': {
+    title: 'Hit and Miss & Stationary Model Engines',
+    description: 'Antique-style hit-and-miss and horizontal stationary gasoline engine models from RETROL, OKMO and ENJOMOR with water or air cooling.',
+    h1: 'Hit & Miss and Stationary Engines',
+    intro: [
+      'Inspired by early 20th-century farm and workshop engines, these miniature horizontal stationary and hit-and-miss gasoline engines feature open flywheels, exposed rocker arms and governed firing cycles.',
+      'Available in water-cooled hopper and air-cooled RTR editions from RETROL, OKMO and ENJOMOR.',
+    ],
+    guide: [
+      ['Cooling', 'Hopper water-cooled engines use evaporative cooling just like vintage farm engines; air-cooled models run cleanly with minimal setup.'],
+      ['Fuel', 'Most run on regular gasoline mixed with oil or Coleman fuel — check each product specification.'],
+    ],
+    faqs: [
+      { q: 'What makes a hit-and-miss engine special?', a: 'A centrifugal governor holds the exhaust valve open once speed rises, so the engine fires only when needed — creating its signature rhythmic chug.' },
+    ],
+  },
+  'rc-fuel-engines': {
+    title: 'RC Airplane & Car Gas & Nitro Engines',
+    description: 'Two-stroke and four-stroke gasoline and nitro RC engines from NGH, EPHIL, VRX and TOYAN for fixed-wing aircraft, RC cars and boats.',
+    h1: 'RC Airplane & Car Fuel Engines',
+    intro: [
+      'Purpose-built internal combustion powerplants for fixed-wing RC airplanes, nitro RC buggies, crawlers and scale boats from NGH, EPHIL, VRX and TOYAN.',
+      'Each listing states displacement, prop or chassis fitment, exhaust orientation and starter type.',
+    ],
+    guide: [
+      ['Aircraft vs car', 'Fixed-wing engines mount propellers and run higher continuous loads; RC car engines use pull-start or bump-start with high-RPM tuned pipes.'],
+    ],
+    faqs: [
+      { q: 'Do RC aircraft engines include ignition?', a: 'Most NGH and EPHIL gas airplane engines include an electronic CDI ignition unit; confirm the packing list on each product page.' },
+    ],
+  },
+  'stationary-steam-engines': {
+    title: 'Stationary & Mill Live Steam Engine Kits',
+    description: 'Live desktop stationary, beam, horizontal and oscillating steam engine model kits with boilers, generators and lamp scenes from RETROL, ENJOMOR and Microcosm.',
+    h1: 'Stationary & Mill Steam Engines',
+    intro: [
+      'Classic workshop and beam steam engines you can fire up on your bench. Many RETROL and ENJOMOR sets pair a full-metal stationary steam engine with a boiler, miniature dynamo and street lamp.',
+      'Choose between ready-to-run desktop models and rewarding full-metal DIY assembly kits.',
+    ],
+    guide: [
+      ['Complete sets', 'Look for kits that include the boiler and burner so you can run right after adding distilled water and fuel.'],
+    ],
+    faqs: [
+      { q: 'What water should I use in a model steam boiler?', a: 'Always use distilled or demineralised water to prevent mineral scale from building up inside the boiler and valves.' },
+    ],
+  },
+  'marine-steam-engines': {
+    title: 'Marine & Model Boat Live Steam Engines',
+    description: 'Reversible single, twin, 3-cylinder and V4 live marine steam engines from KACIO and RW built for scale model ships and RC steamboats.',
+    h1: 'Marine & Boat Steam Engines',
+    intro: [
+      'Reversible reciprocating steam engines engineered for scale RC steamships and model boats, spanning compact single-cylinder plants to smooth V-twin, 3-cylinder and V4 engines from KACIO and RW.',
+      'Product pages specify recommended hull length (40cm–150cm), displacement and compatible boilers.',
+    ],
+    guide: [
+      ['Reversing valve', 'Marine engines include a forward/reverse linkage that can be connected to a standard RC servo.'],
+    ],
+    faqs: [
+      { q: 'How do I match a steam engine to my boat hull?', a: 'Check the recommended hull length and boiler capacity listed on each product page; multi-cylinder V2/V4 engines suit larger 70cm–150cm hulls.' },
+    ],
+  },
+  'steam-turbines-vehicles': {
+    title: 'Steam Turbines, Hero Engines & Live Steam Locomotives',
+    description: 'Metal steam turbine models, Hero aeolipile engines, live steam locomotives and antique steam-powered car models.',
+    h1: 'Steam Turbines & Live Steam Vehicles',
+    intro: [
+      'Explore high-speed metal steam turbines, classical Hero aeolipile engines, HO/1:87 live steam locomotives and antique steam-powered vehicles.',
+      'Ideal for physics demonstrations, rail collectors and live-steam enthusiasts.',
+    ],
+    guide: [
+      ['Turbine vs piston', 'Steam turbines spin smoothly at high RPM with no reciprocating parts and make dramatic science demonstrations.'],
+    ],
+    faqs: [
+      { q: 'Do the live steam locomotives run on real steam?', a: 'Yes — live steam locomotives heat water in an onboard boiler to drive their cylinders along the track.' },
+    ],
+  },
+  'steam-boilers-fittings': {
+    title: 'Model Steam Boilers, Valves & Brass Fittings',
+    description: 'Copper and brass steam boilers (200ml–1000ml), KACIO valves, pipe fittings, pressure regulators, flyball governors, whistles and oilers.',
+    h1: 'Boilers & Steam Fittings',
+    intro: [
+      'Everything needed to power, plumb and upgrade a live steam plant: vertical and horizontal brass boilers from 200ml to 1000ml, KACIO stop valves, M4 pipe fittings, displacement oilers, brass whistles and flyball governors.',
+    ],
+    guide: [
+      ['Thread matching', 'Check pipe thread size (commonly M4×0.5 on KACIO fittings) before ordering valves or adapters.'],
+    ],
+    faqs: [
+      { q: 'Are boilers pressure-tested?', a: 'Model boilers feature safety relief valves; always follow the recommended operating pressure and never run a boiler dry.' },
+    ],
+  },
+  'metal-insects-arachnids': {
+    title: '3D Metal Steampunk Insect & Spider Model Kits',
+    description: 'Steampunk 3D metal insect and arachnid model kits: mechanical spiders, scorpions, butterflies, wasps, dragonflies, beetles and mantises.',
+    h1: '3D Metal Insects & Arachnids',
+    intro: [
+      'Intricate stainless-steel and brass steampunk insect kits — from articulated war scorpions and glowing crystal spiders to kinetic flapping butterflies, wasps, mantises and beetles.',
+      'Screwed metal assembly requires no glue and ranges from quick 80-piece desk builds to 1,000+ piece showpieces.',
+    ],
+    guide: [
+      ['Piece count', 'Under 250 pieces is ideal for a first build; 600–1,000+ piece kits offer a multi-evening engineering challenge.'],
+    ],
+    faqs: [
+      { q: 'Do 3D metal insect kits need glue?', a: 'No. Parts fasten together with miniature screws and nuts, and basic assembly tools are included.' },
+    ],
+  },
+  'metal-animals-marine': {
+    title: '3D Metal Mechanical Animal & Marine Creature Kits',
+    description: 'Detailed 3D metal animal and ocean creature kits: mechanical octopuses, seahorses, manta rays, tigers, eagles, horses, wolves and cobras.',
+    h1: '3D Metal Animals & Marine Life',
+    intro: [
+      'Steampunk wildlife and deep-sea creatures engineered in gleaming metal: lamp-lit mechanical octopuses, seahorses, manta rays, sharks, roaring tigers, bald eagles, galloping horses and articulated cobras.',
+    ],
+    guide: [
+      ['Lighting & audio', 'Several ocean creature kits include warm LED desk lamps or Bluetooth speakers built into the sculpture.'],
+    ],
+    faqs: [
+      { q: 'Are these kits suitable as desktop display pieces?', a: 'Yes — finished models feature weighted stances or display bases and look striking on a desk or bookshelf.' },
+    ],
+  },
+  'metal-dinosaurs-dragons': {
+    title: '3D Metal Mechanical Dinosaur & Dragon Model Kits',
+    description: 'Mechanical T-Rex, Triceratops, Pterosaur, Chinese and Western dragons, phoenixes, Qilin and mythical steampunk 3D metal puzzle kits.',
+    h1: '3D Metal Dinosaurs & Dragons',
+    intro: [
+      'Prehistoric giants and mythical beasts reimagined in precision laser-cut metal: articulated T-Rex, Triceratops, Pterosaur, Chinese Golden Dragons, Phoenixes and Qilin display sculptures.',
+    ],
+    guide: [
+      ['Scale', 'Flagship dragon and T-Rex kits exceed 1,000–2,500 pieces and stand up to 55cm tall once assembled.'],
+    ],
+    faqs: [
+      { q: 'Are joints movable after assembly?', a: 'Most dinosaur and dragon kits feature articulated necks, wings, jaws or tails so you can pose them.' },
+    ],
+  },
+  'metal-mecha-vehicles': {
+    title: '3D Metal Mecha, Vehicles & Aircraft Model Kits',
+    description: 'Articulated 3D metal mecha robots, warriors, AN-225 aircraft, ornithopters, motorcycles, race cars, ships and alloy construction models.',
+    h1: '3D Metal Mecha, Vehicles & Aircraft',
+    intro: [
+      'Full-metal mecha warriors, articulated robots, iconic AN-225 aircraft, flapping ornithopters, steampunk motorcycles, racing cars and heavy RC alloy excavators built bolt by bolt.',
+    ],
+    guide: [
+      ['Static vs kinetic', 'Ornithopters and RC excavator kits feature working gear trains and motion, while mecha figures offer poseable armour joints.'],
+    ],
+    faqs: [
+      { q: 'Are tools included with the metal kits?', a: 'Yes, kits include the required mini screwdrivers or wrenches plus step-by-step illustrated manuals.' },
+    ],
+  },
+  'wooden-kinetic-models': {
+    title: 'Wooden Kinetic Sculptures, Orreries & Mechanical Models',
+    description: 'Handcrafted wooden kinetic sculptures, flapping birds, mechanical orreries, tourbillon clocks, music boxes, steampunk lamps and display stands.',
+    h1: 'Wooden & Kinetic Models',
+    intro: [
+      'Warm handcrafted wooden automatons, flapping-wing eagles and dragonflies, geared solar-system orreries, working tourbillon timers, music boxes and illuminated miniature workshops.',
+    ],
+    guide: [
+      ['Ready vs DIY', 'Some wooden automatons arrive hand-assembled for instant desktop stress relief, while orreries and castles come as DIY kits.'],
+    ],
+    faqs: [
+      { q: 'How do the wooden kinetic sculptures move?', a: 'Depending on the model, they use hand cranks, balanced pendulums, wind-up springs or whisper-quiet electric drives.' },
+    ],
+  },
+  'electromagnetic-motors': {
+    title: 'Brushless Hall Motors & Mendocino Levitation Models',
+    description: 'Brushless Hall-effect motors, solar Mendocino magnetic levitation motors, electromagnetic engines and wireless induction coil demonstrations.',
+    h1: 'Electromagnetic & Motor Models',
+    intro: [
+      'Watch electromagnetism come alive on your desk: transparent Hall-sensor brushless motors, solar-powered Mendocino levitating rotors, multi-cylinder electromagnetic engines and wireless power demos.',
+    ],
+    guide: [
+      ['Power source', 'Mendocino motors spin purely from sunlight or bright lamps; brushless Hall motors run safely via USB Type-C or low-voltage DC.'],
+    ],
+    faqs: [
+      { q: 'Do Mendocino motors need batteries?', a: 'No — solar cells on the floating rotor generate current from direct sunlight or a bright halogen/LED desk lamp.' },
+    ],
+  },
+  'mechanical-lamps-decor': {
+    title: 'Automotive Mechanical Lamps, Nixie Clocks & Desk Decor',
+    description: 'Automotive brake caliper & spark plug lamps, Nixie tube clocks, steampunk LED sculptures and desktop engineering decor.',
+    h1: 'Mechanical Lamps & Desk Decor',
+    intro: [
+      'Engineering-inspired lighting and desk pieces for car lovers and makers: brake-caliper and spark-plug LED lamps, vintage IN-12 Nixie tube clocks, illuminated steampunk sculptures and aerospace desk art.',
+    ],
+    guide: [
+      ['Power & dimming', 'Most desk lamps use standard USB/Type-C power with touch dimming or remote colour control.'],
+    ],
+    faqs: [
+      { q: 'Are Nixie clocks plug-and-play?', a: 'Yes — Nixie tube clocks arrive assembled with power adapter and remote or Bluetooth settings.' },
+    ],
+  },
+  'starters-ignition-electronics': {
+    title: 'Model Engine Starters, CDI Ignition & Electronics',
+    description: 'Electric starter kits, CDI ignition modules, spark plugs, glow plugs, Hall sensors, MCU controllers and LiPo batteries for model engines.',
+    h1: 'Starters, Ignition & Electronics',
+    intro: [
+      'Reliable starting and ignition components for TOYAN, CISON, ENJOMOR, SEMTO and RETROL engines: electric starter kits, CDI ignition modules, spark and glow plugs, Hall sensors, Bluetooth MCU controllers and LiPo packs.',
+    ],
+    guide: [
+      ['Match engine type', 'Gasoline engines use spark plugs + CDI ignition; nitro engines use glow plugs and a glow igniter.'],
+    ],
+    faqs: [
+      { q: 'How do I choose the right starter kit?', a: 'Match the exact engine series named in the product title, such as TOYAN FS-L200, CISON V8 or ENJOMOR GS-V8.' },
+    ],
+  },
+  'tools-stands-fuel': {
+    title: 'Engine Stands, Precision Tools & Fuel Accessories',
+    description: 'Engine mounting stands, precision screwdriver sets, piston ring compressors, metal fuel tanks, oiler bottles and acrylic display cases.',
+    h1: 'Tools, Stands & Fuel Gear',
+    intro: [
+      'Build, mount and maintain your miniature engines properly with official wooden and metal engine stands, electric precision screwdrivers, piston ring compressors, portable metal fuel tanks, needle oilers and display cases.',
+    ],
+    guide: [
+      ['Bench safety', 'Always bolt a running gas or nitro engine onto a proper mounting stand or weighted base before starting.'],
+    ],
+    faqs: [
+      { q: 'Do I need a mounting stand to run my engine?', a: 'Yes — a solid base or test stand absorbs vibration and keeps the flywheel and exhaust safely clear of your bench.' },
+    ],
+  },
 };
 
 export function getCategorySeo(slug?: string | null): CategorySeo | undefined {

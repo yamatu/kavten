@@ -406,6 +406,7 @@ type ProductReview struct {
 	Rating        int      `json:"rating" gorm:"not null;check:rating >= 1 AND rating <= 5"`
 	ReviewTitle   string   `json:"review_title" gorm:"size:255"`
 	ReviewContent string   `json:"review_content" gorm:"type:text"`
+	Images        string   `json:"images,omitempty" gorm:"type:json"`
 	Status        string   `json:"status" gorm:"size:20;not null;default:'pending';index"`
 	// Source is empty for reviews submitted on the storefront; reviews an
 	// administrator transcribes from another channel record where they came from.

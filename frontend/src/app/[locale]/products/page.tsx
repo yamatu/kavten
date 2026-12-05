@@ -2,8 +2,9 @@ import { DEFAULT_OG_IMAGES } from '@/lib/seo';
 import { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { ProductService } from '@/services/product.service';
+import { ProductService, type ProductFacets } from '@/services/product.service';
 import { CategoryService } from '@/services/category.service';
+import { EMPTY_PRODUCT_FACETS, getStoreProductFacets } from '@/services/storefront.server';
 import type { Category, Product } from '@/types';
 import { getSiteUrl } from '@/lib/url';
 import { withSiteName } from '@/lib/seo';
@@ -25,6 +26,7 @@ type ProductsPageServerData = {
   totalPages: number;
   total: number;
   categories: Category[];
+  facets: ProductFacets;
   currentPage: number;
   pageSize: number;
   selectedCategory: string;
@@ -254,6 +256,14 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
   const categoryId = getFirstParamValue(searchParams.category_id) || getFirstParamValue(searchParams.category);
   const search = getFirstParamValue(searchParams.search);
   const brand = getFirstParamValue(searchParams.brand);
+  const minPrice = getFirstParamValue(searchParams.min_price);
+  const maxPrice = getFirstParamValue(searchParams.max_price);
+  const onSale = getFirstParamValue(searchParams.on_sale) === 'true' ? 'true' : undefined;
+  const inStock = getFirstParamValue(searchParams.in_stock) === 'true' ? 'true' : undefined;
+  const isFeatured = getFirstParamValue(searchParams.is_featured) === 'true' ? 'true' : undefined;
+  const engineType = getFirstParamValue(searchParams.engine_type);
+  const powerSource = getFirstParamValue(searchParams.power_source);
+  const cylinders = getFirstParamValue(searchParams.cylinders);
   const page = Math.max(1, Number.parseInt(getFirstParamValue(searchParams.page) || '1', 10) || 1);
   const pageSize = normalizeProductPageSize(searchParams.page_size);
   const sortByParam = getFirstParamValue(searchParams.sort_by);
@@ -261,11 +271,19 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
   const sortDir: 'asc' | 'desc' = getFirstParamValue(searchParams.sort_dir) === 'asc' ? 'asc' : 'desc';
 
   try {
-    // Fetch products and categories in parallel to reduce TTFB
-    const [productsData, categories] = await Promise.all([
+    // Fetch products, categories and dynamic filter facets in parallel
+    const [productsData, categories, facets] = await Promise.all([
       ProductService.getProducts({
         search,
         brand,
+        min_price: minPrice,
+        max_price: maxPrice,
+        on_sale: onSale,
+        in_stock: inStock,
+        is_featured: isFeatured,
+        engine_type: engineType,
+        power_source: powerSource,
+        cylinders,
         category_id: categoryId,
         include_descendants: categoryId ? 'true' : undefined,
         is_active: 'true',
@@ -274,6 +292,11 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
         ...(sortBy ? { sort_by: sortBy, sort_dir: sortDir } : {}),
       }),
       CategoryService.getCategories(),
+      getStoreProductFacets({
+        category_id: categoryId,
+        include_descendants: Boolean(categoryId),
+        search,
+      }),
     ]);
 
     return {
@@ -284,6 +307,7 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
       totalPages: Math.max(1, Math.ceil((productsData.total || 0) / pageSize)),
       total: productsData.total || 0,
       categories: (categories || []).map((category) => toFilterTreeNode(localizeCategoryContent(category, locale))),
+      facets,
       currentPage: page,
       pageSize,
       selectedCategory: categoryId || '',
@@ -298,6 +322,7 @@ async function getServerSideData(searchParams: PageSearchParams, locale: PublicL
       totalPages: 1,
       total: 0,
       categories: [],
+      facets: EMPTY_PRODUCT_FACETS,
       currentPage: 1,
       pageSize,
       selectedCategory: '',
@@ -337,7 +362,7 @@ export default async function ProductsPage({
   }
 
 
-  if (brandParam && !hasSearch) {
+  if (brandParam && !hasSearch && !brandParam.includes(',')) {
     const brandCategory = await resolveBrandCategory(brandParam);
     const redirectPath = buildCategoryRedirectPath(brandCategory, params);
     if (redirectPath) {

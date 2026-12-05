@@ -18,6 +18,8 @@ export interface Customer {
   forum_banned?: boolean;
   is_active: boolean;
   is_verified: boolean;
+  marketing_opt_in?: boolean;
+  marketing_opt_in_at?: string | null;
   last_login_at?: string;
   created_at: string;
   updated_at: string;
@@ -27,10 +29,11 @@ export interface RegisterRequest {
   email: string;
   email_code?: string;
   password: string;
-  full_name: string;
+  full_name?: string;
   display_name?: string;
   phone?: string;
   company?: string;
+  marketing_opt_in?: boolean;
 }
 
 export interface CommunityProfileRequest {
@@ -60,6 +63,7 @@ export interface ProfileUpdateRequest {
   state?: string;
   country?: string;
   postal_code?: string;
+  marketing_opt_in?: boolean;
 }
 
 export interface ChangePasswordRequest {

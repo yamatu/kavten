@@ -2,7 +2,7 @@
 
 import AdminLayout from '@/components/admin/AdminLayout';
 import { useAdminI18n } from '@/lib/admin-i18n';
-import { PayPalService } from '@/services';
+import { PayPalService, PaymentMethodService, type PaymentMethodAdminConfig } from '@/services';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -25,6 +25,47 @@ export default function AdminPayPalPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['paypal', 'settings'],
     queryFn: () => PayPalService.getSettings(),
+  });
+
+  const {
+    data: paymentMethodsData,
+    isLoading: pmLoading,
+    refetch: refetchPaymentMethods,
+  } = useQuery({
+    queryKey: ['admin', 'payment-methods'],
+    queryFn: () => PaymentMethodService.getAdmin(),
+  });
+
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodAdminConfig[]>([]);
+
+  useEffect(() => {
+    if (!paymentMethodsData) return;
+    setPaymentMethods(paymentMethodsData);
+  }, [paymentMethodsData]);
+
+  const savePaymentMethodsMutation = useMutation({
+    mutationFn: async () => {
+      return PaymentMethodService.updateAdmin(
+        paymentMethods.map((item, idx) => ({
+          code: item.code,
+          display_label: item.display_label,
+          subtitle: item.subtitle,
+          style_variant: item.style_variant,
+          enabled: item.is_implemented ? item.enabled : false,
+          show_on_pdp: item.show_on_pdp,
+          show_on_checkout: item.show_on_checkout,
+          sort_order: Number.isFinite(Number(item.sort_order)) ? Number(item.sort_order) : (idx + 1) * 10,
+        }))
+      );
+    },
+    onSuccess: async (saved) => {
+      setPaymentMethods(saved);
+      toast.success(locale === 'zh' ? '支付方式展示配置已保存' : 'Payment methods saved');
+      await qc.invalidateQueries({ queryKey: ['admin', 'payment-methods'] });
+      await qc.invalidateQueries({ queryKey: ['public', 'payment-methods'] });
+      refetchPaymentMethods();
+    },
+    onError: (e: any) => toast.error(e?.message || (locale === 'zh' ? '保存支付方式失败' : 'Failed to save payment methods')),
   });
 
   const [form, setForm] = useState<FormState>({
@@ -82,19 +123,156 @@ export default function AdminPayPalPage() {
 
   return (
     <AdminLayout>
-      <div className="max-w-4xl">
-        <div className="mb-6">
+      <div className="max-w-4xl space-y-6">
+        <div className="mb-2">
           <h1 className="text-2xl font-bold text-gray-900">
-            {t('paypal.title', locale === 'zh' ? 'PayPal 设置' : 'PayPal Settings')}
+            {t('paypal.title', locale === 'zh' ? '支付方式与 PayPal 设置' : 'Payment Methods & PayPal Settings')}
           </h1>
           <p className="mt-1 text-sm text-gray-600">
             {t(
               'paypal.subtitle',
               locale === 'zh'
-                ? '配置 PayPal Client ID（Sandbox/Live）。无需修改 .env。'
-                : 'Configure PayPal Client ID (Sandbox/Live). No .env is required.'
+                ? '统一管理前台商品页与结账页的支付方式展示、排序和文案，并配置 PayPal API 参数（已预留连连支付信用卡扩展位）。'
+                : 'Manage storefront payment methods, ordering, and button labels across product and checkout pages, plus PayPal API settings.'
             )}
           </p>
+        </div>
+
+        {/* Storefront Payment Methods Registry */}
+        <div className="bg-white rounded-lg shadow p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">
+                {locale === 'zh' ? '前台支付方式展示与排序' : 'Storefront Payment Methods'}
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {locale === 'zh'
+                  ? '控制商品详情页和结账页显示的快捷支付按钮。未接入网关的渠道会自动锁定为预留状态。'
+                  : 'Control which express payment buttons appear on product detail and checkout pages. Unintegrated gateways remain reserved.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savePaymentMethodsMutation.isPending || pmLoading || paymentMethods.length === 0}
+              onClick={() => savePaymentMethodsMutation.mutate()}
+              className="inline-flex items-center rounded-md bg-gray-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+            >
+              {savePaymentMethodsMutation.isPending
+                ? locale === 'zh' ? '保存中...' : 'Saving...'
+                : locale === 'zh' ? '保存支付展示配置' : 'Save Payment Display'}
+            </button>
+          </div>
+
+          {pmLoading ? (
+            <div className="text-sm text-gray-500">{locale === 'zh' ? '加载支付方式...' : 'Loading payment methods...'}</div>
+          ) : (
+            <div className="space-y-3">
+              {paymentMethods.map((pm, index) => (
+                <div
+                  key={pm.code}
+                  className="rounded-lg border border-gray-200 p-4 space-y-3 bg-gray-50/40"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-gray-900">{pm.name}</span>
+                      <span className="rounded bg-gray-100 px-2 py-0.5 font-mono text-[11px] text-gray-600">{pm.code}</span>
+                      {pm.is_implemented ? (
+                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800">
+                          {locale === 'zh' ? '可用' : 'Ready'}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          {locale === 'zh' ? '预留待接入' : 'Reserved (Coming Soon)'}
+                        </span>
+                      )}
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-gray-700">
+                      <input
+                        type="checkbox"
+                        disabled={!pm.is_implemented}
+                        checked={pm.is_implemented ? pm.enabled : false}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setPaymentMethods((prev) =>
+                            prev.map((row, idx) => (idx === index ? { ...row, enabled: checked } : row))
+                          );
+                        }}
+                        className="h-4 w-4 rounded border-gray-300 text-yellow-600 focus:ring-yellow-500 disabled:opacity-40"
+                      />
+                      <span>{locale === 'zh' ? '启用渠道' : 'Enabled'}</span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        {locale === 'zh' ? '按钮显示文案' : 'Button Label'}
+                      </label>
+                      <input
+                        value={pm.display_label}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setPaymentMethods((prev) =>
+                            prev.map((row, idx) => (idx === index ? { ...row, display_label: value } : row))
+                          );
+                        }}
+                        className="block w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-yellow-500 focus:ring-yellow-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        {locale === 'zh' ? '排序（小靠前）' : 'Sort Order'}
+                      </label>
+                      <input
+                        type="number"
+                        value={pm.sort_order}
+                        onChange={(e) => {
+                          const value = parseInt(e.target.value, 10);
+                          setPaymentMethods((prev) =>
+                            prev.map((row, idx) => (idx === index ? { ...row, sort_order: Number.isNaN(value) ? 0 : value } : row))
+                          );
+                        }}
+                        className="block w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-yellow-500 focus:ring-yellow-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-gray-700">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        disabled={!pm.is_implemented}
+                        checked={pm.show_on_pdp}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setPaymentMethods((prev) =>
+                            prev.map((row, idx) => (idx === index ? { ...row, show_on_pdp: checked } : row))
+                          );
+                        }}
+                        className="h-4 w-4 rounded border-gray-300 text-yellow-600 focus:ring-yellow-500 disabled:opacity-40"
+                      />
+                      <span>{locale === 'zh' ? '在商品详情页显示' : 'Show on Product Page'}</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        disabled={!pm.is_implemented}
+                        checked={pm.show_on_checkout}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setPaymentMethods((prev) =>
+                            prev.map((row, idx) => (idx === index ? { ...row, show_on_checkout: checked } : row))
+                          );
+                        }}
+                        className="h-4 w-4 rounded border-gray-300 text-yellow-600 focus:ring-yellow-500 disabled:opacity-40"
+                      />
+                      <span>{locale === 'zh' ? '在结账页显示' : 'Show on Checkout'}</span>
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {isLoading ? (

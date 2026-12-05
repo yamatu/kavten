@@ -34,7 +34,7 @@ const WHY = [
 
 export function WhyKavten({ t }: { t: T }) {
   return (
-    <section className="bg-[var(--site-cream)] py-16 lg:py-20">
+    <section className="bg-transparent py-16 lg:py-20">
       <div className="kv-container">
         <h2 className="kv-display max-w-2xl text-4xl font-extrabold text-[var(--site-ink)] sm:text-5xl">{t('store.why.title')}</h2>
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -55,7 +55,7 @@ export function WhyKavten({ t }: { t: T }) {
 
 export function GiftBanner({ t, href }: { t: T; href: (p: string) => string }) {
   return (
-    <section className="bg-white py-16">
+    <section className="bg-white/62 py-16">
       <div className="kv-container">
         <div className="relative overflow-hidden rounded-[2rem] border-2 border-[var(--site-ink)]/85 bg-[linear-gradient(135deg,#fff9f0_0%,#fdebe7_58%,#fff4dc_100%)] px-6 py-12 text-[var(--site-ink)] shadow-[6px_6px_0_rgba(31,27,24,0.12)] sm:px-12">
           <div className="kv-dots absolute inset-0 opacity-60" aria-hidden />
@@ -74,7 +74,7 @@ export function GiftBanner({ t, href }: { t: T; href: (p: string) => string }) {
 export function StoreFaq({ t }: { t: T }) {
   const items = [1, 2, 3, 4];
   return (
-    <section id="kavten-faq" className="bg-[var(--site-cream)] py-16 lg:py-20">
+    <section id="kavten-faq" className="bg-transparent py-16 lg:py-20">
       <div className="kv-container grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <h2 className="kv-display text-4xl font-extrabold text-[var(--site-ink)] sm:text-5xl">{t('store.faq.title')}</h2>
         <div className="space-y-3">

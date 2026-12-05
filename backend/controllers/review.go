@@ -2,8 +2,10 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -25,13 +27,131 @@ const (
 	reviewTitleMaxLen   = 200
 	reviewContentMinLen = 10
 	reviewContentMaxLen = 3000
+	reviewMaxImages     = 5
+	reviewImageMaxBytes = 8 << 20
 )
+
+func reviewValidImages(in []string) ([]string, string) {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, raw := range in {
+		u := strings.TrimSpace(raw)
+		if u == "" || seen[u] {
+			continue
+		}
+		if !strings.HasPrefix(u, "/uploads/reviews/") || strings.Contains(u, "..") {
+			return nil, "Only photos uploaded through the review uploader can be attached"
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	if len(out) > reviewMaxImages {
+		return nil, "You can attach at most 5 photos per review"
+	}
+	return out, ""
+}
+
+func reviewImagesJSON(list []string) string {
+	if len(list) == 0 {
+		return "[]"
+	}
+	b, _ := json.Marshal(list)
+	return string(b)
+}
+
+func saveUploadedReviewPhoto(c *gin.Context) (string, int, int, error) {
+	src, err := decodeUploadedImage(c, "file", reviewImageMaxBytes)
+	if err != nil {
+		return "", 0, 0, err
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	const maxSide = 1600
+	if w > maxSide || h > maxSide {
+		if w >= h {
+			h = h * maxSide / w
+			w = maxSide
+		} else {
+			w = w * maxSide / h
+			h = maxSide
+		}
+	}
+	out := flattenAndScale(src, b, w, h)
+	month := time.Now().Format("200601")
+	name := randomToken(12) + ".jpg"
+	if err := saveJPEG(out, filepath.Join(getUploadRoot(), "reviews", month), name, 84); err != nil {
+		return "", 0, 0, errors.New("Failed to save photo")
+	}
+	return "/uploads/reviews/" + month + "/" + name, w, h, nil
+}
+
+// Customer: POST /api/v1/customer/reviews/images (multipart "file")
+func (rc *ReviewController) UploadReviewImage(c *gin.Context) {
+	if _, ok := loadCurrentCustomer(c); !ok {
+		return
+	}
+	url, w, h, err := saveUploadedReviewPhoto(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: err.Error(), Error: "upload_failed"})
+		return
+	}
+	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{"url": url, "width": w, "height": h}})
+}
+
+// Public (verified invite or guest order only): POST /api/v1/public/reviews/images
+func (rc *ReviewController) PublicUploadReviewImage(c *gin.Context) {
+	db := config.GetDB()
+	authorized := false
+
+	if rawToken := strings.TrimSpace(c.PostForm("invite_token")); len(rawToken) >= 16 {
+		var invite models.ReviewInvite
+		if err := db.Where("token_hash = ?", hashReviewInviteToken(rawToken)).First(&invite).Error; err == nil && time.Now().Before(invite.ExpiresAt) {
+			authorized = true
+		}
+	} else {
+		pid, _ := strconv.ParseUint(strings.TrimSpace(c.PostForm("product_id")), 10, 32)
+		orderNum := strings.TrimSpace(c.PostForm("order_number"))
+		email := strings.TrimSpace(c.PostForm("email"))
+		if pid > 0 && orderNum != "" && email != "" {
+			if _, err := findEligibleGuestOrder(db, orderNum, email, uint(pid)); err == nil {
+				authorized = true
+			}
+		}
+	}
+
+	if !authorized {
+		c.JSON(http.StatusForbidden, models.APIResponse{Success: false, Message: "Please verify your order before uploading review photos.", Error: "verification_required"})
+		return
+	}
+
+	url, w, h, err := saveUploadedReviewPhoto(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: err.Error(), Error: "upload_failed"})
+		return
+	}
+	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{"url": url, "width": w, "height": h}})
+}
+
+// Admin: POST /api/v1/admin/reviews/images (multipart "file")
+func (rc *ReviewController) AdminUploadReviewImage(c *gin.Context) {
+	url, w, h, err := saveUploadedReviewPhoto(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: err.Error(), Error: "upload_failed"})
+		return
+	}
+	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{"url": url, "width": w, "height": h}})
+}
 
 // An order qualifies for a review once it is paid or has shipped, and stops
 // qualifying when it is cancelled or fully refunded.
 func eligibleReviewOrdersQuery(db *gorm.DB, customer models.Customer, productID uint) *gorm.DB {
-	return db.Model(&models.Order{}).
-		Where("(orders.customer_id = ? OR orders.customer_email = ?)", customer.ID, customer.Email).
+	q := db.Model(&models.Order{})
+	if customer.IsVerified && strings.TrimSpace(customer.Email) != "" {
+		q = q.Where("(orders.customer_id = ? OR LOWER(orders.customer_email) = LOWER(?))", customer.ID, strings.TrimSpace(customer.Email))
+	} else {
+		q = q.Where("orders.customer_id = ?", customer.ID)
+	}
+	return q.
 		Where("orders.status <> ?", "cancelled").
 		Where("orders.payment_status <> ?", "refunded").
 		Where("(orders.payment_status IN ? OR orders.status IN ?)",
@@ -160,10 +280,10 @@ func (rc *ReviewController) GetEligibility(c *gin.Context) {
 	case resp.Review != nil && resp.Review.Status != models.ReviewStatusRejected:
 		resp.Reason = "already_reviewed"
 	case len(resp.Orders) == 0:
-		// Any signed-in customer may write a review; a purchase only upgrades it to
-		// "verified buyer". Without a purchase the review is still first-party, but
-		// it is published unverified and only after a moderator approves it.
-		resp.Eligible = true
+		// Strict verified-buyer policy: only customers with a verified order
+		// containing this product may post a review. Non-buyers are guided to
+		// Product Discussions instead.
+		resp.Eligible = false
 		resp.Reason = "no_purchase"
 	default:
 		resp.Eligible = true
@@ -190,12 +310,13 @@ func (rc *ReviewController) GetMyReviews(c *gin.Context) {
 }
 
 type createReviewRequest struct {
-	ProductID      uint   `json:"product_id" binding:"required"`
-	Rating         int    `json:"rating" binding:"required"`
-	CustomerName   string `json:"customer_name"`
-	ReviewTitle    string `json:"review_title"`
-	ReviewContent  string `json:"review_content"`
-	TurnstileToken string `json:"turnstile_token"`
+	ProductID      uint     `json:"product_id" binding:"required"`
+	Rating         int      `json:"rating" binding:"required"`
+	CustomerName   string   `json:"customer_name"`
+	ReviewTitle    string   `json:"review_title"`
+	ReviewContent  string   `json:"review_content"`
+	Images         []string `json:"images"`
+	TurnstileToken string   `json:"turnstile_token"`
 }
 
 // Customer: POST /api/v1/customer/reviews
@@ -234,16 +355,26 @@ func (rc *ReviewController) CreateReview(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: msg, Error: "invalid_review"})
 		return
 	}
+	validImgs, imgErr := reviewValidImages(req.Images)
+	if imgErr != "" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: imgErr, Error: "invalid_images"})
+		return
+	}
 
 	var order models.Order
 	var orderID *uint
-	purchased := false
 	if err := eligibleReviewOrdersQuery(db, customer, req.ProductID).
 		Order("orders.created_at DESC").
 		First(&order).Error; err == nil {
-		purchased = true
 		orderID = &order.ID
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+	} else if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusForbidden, models.APIResponse{
+			Success: false,
+			Message: "Only verified buyers who purchased this product can write a review. Have a question? Ask in Product Discussions!",
+			Error:   "purchase_required",
+		})
+		return
+	} else {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to verify purchase", Error: utils.PublicError(err, "internal_error")})
 		return
 	}
@@ -269,7 +400,8 @@ func (rc *ReviewController) CreateReview(c *gin.Context) {
 	review.Rating = req.Rating
 	review.ReviewTitle = title
 	review.ReviewContent = content
-	review.IsVerified = purchased
+	review.Images = reviewImagesJSON(validImgs)
+	review.IsVerified = true
 	review.IPAddress = c.ClientIP()
 	applyReviewStatus(&review, models.ReviewStatusPending)
 
@@ -353,12 +485,13 @@ func (rc *ReviewController) AdminListReviews(c *gin.Context) {
 }
 
 type adminUpdateReviewRequest struct {
-	CustomerName  *string `json:"customer_name"`
-	Rating        *int    `json:"rating"`
-	ReviewTitle   *string `json:"review_title"`
-	ReviewContent *string `json:"review_content"`
-	Status        *string `json:"status"`
-	IsVerified    *bool   `json:"is_verified"`
+	CustomerName  *string   `json:"customer_name"`
+	Rating        *int      `json:"rating"`
+	ReviewTitle   *string   `json:"review_title"`
+	ReviewContent *string   `json:"review_content"`
+	Images        *[]string `json:"images"`
+	Status        *string   `json:"status"`
+	IsVerified    *bool     `json:"is_verified"`
 }
 
 // Admin: PUT /api/v1/admin/reviews/:id
@@ -385,6 +518,14 @@ func (rc *ReviewController) AdminUpdateReview(c *gin.Context) {
 	}
 	if req.ReviewContent != nil {
 		review.ReviewContent = strings.TrimSpace(*req.ReviewContent)
+	}
+	if req.Images != nil {
+		validImgs, imgErr := reviewValidImages(*req.Images)
+		if imgErr != "" {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: imgErr, Error: "invalid_images"})
+			return
+		}
+		review.Images = reviewImagesJSON(validImgs)
 	}
 	if req.IsVerified != nil {
 		// "Verified buyer" is a factual claim; it requires a linked order.
@@ -467,16 +608,17 @@ func (rc *ReviewController) AdminDeleteReview(c *gin.Context) {
 }
 
 type adminCreateReviewRequest struct {
-	ProductID     uint   `json:"product_id"`
-	SKU           string `json:"sku"`
-	CustomerName  string `json:"customer_name"`
-	Rating        int    `json:"rating"`
-	ReviewTitle   string `json:"review_title"`
-	ReviewContent string `json:"review_content"`
-	Source        string `json:"source"`
-	OrderNumber   string `json:"order_number"`
-	Status        string `json:"status"`
-	ReviewDate    string `json:"review_date"`
+	ProductID     uint     `json:"product_id"`
+	SKU           string   `json:"sku"`
+	CustomerName  string   `json:"customer_name"`
+	Rating        int      `json:"rating"`
+	ReviewTitle   string   `json:"review_title"`
+	ReviewContent string   `json:"review_content"`
+	Images        []string `json:"images"`
+	Source        string   `json:"source"`
+	OrderNumber   string   `json:"order_number"`
+	Status        string   `json:"status"`
+	ReviewDate    string   `json:"review_date"`
 }
 
 // Admin: POST /api/v1/admin/reviews
@@ -514,6 +656,11 @@ func (rc *ReviewController) AdminCreateReview(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: msg, Error: "invalid_review"})
 		return
 	}
+	validImgs, imgErr := reviewValidImages(req.Images)
+	if imgErr != "" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: imgErr, Error: "invalid_images"})
+		return
+	}
 
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
@@ -530,6 +677,7 @@ func (rc *ReviewController) AdminCreateReview(c *gin.Context) {
 		Rating:        req.Rating,
 		ReviewTitle:   title,
 		ReviewContent: content,
+		Images:        reviewImagesJSON(validImgs),
 	}
 	if id, ok := c.Get("user_id"); ok {
 		if uid, ok := id.(uint); ok && uid > 0 {

@@ -124,30 +124,74 @@ func (cc *CustomerController) Register(c *gin.Context) {
 	}
 
 	db := config.GetDB()
-
-	// Email verification (optional, controlled by admin settings)
-	if setting, err := services.GetOrCreateEmailSetting(db); err == nil {
-		if setting.Enabled && setting.VerificationEnabled {
-			if strings.TrimSpace(req.EmailCode) == "" {
-				c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Email verification code is required", Error: "email_code_required"})
-				return
-			}
-			if err := services.VerifyEmailCode(db, req.Email, services.PurposeRegister, strings.TrimSpace(req.EmailCode)); err != nil {
-				c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid or expired verification code", Error: "invalid_email_code"})
-				return
-			}
-		}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if email == "" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Email is required",
+			Error:   "email_required",
+		})
+		return
 	}
 
-	// Check if email already exists
+	// Check if email already exists BEFORE consuming any email verification code.
 	var existingCustomer models.Customer
-	if err := db.Where("email = ?", req.Email).First(&existingCustomer).Error; err == nil {
+	if err := db.Where("LOWER(email) = ?", email).First(&existingCustomer).Error; err == nil {
 		c.JSON(http.StatusConflict, models.APIResponse{
 			Success: false,
 			Message: "Email already registered",
 			Error:   "email_exists",
 		})
 		return
+	}
+
+	fullName := strings.TrimSpace(req.FullName)
+	displayNameReq := strings.TrimSpace(req.DisplayName)
+	if fullName == "" {
+		if displayNameReq != "" {
+			fullName = displayNameReq
+		} else if at := strings.IndexByte(email, '@'); at > 0 {
+			fullName = email[:at]
+		} else {
+			fullName = "Member"
+		}
+	}
+
+	// Validate display name & build candidate identity before consuming verification code.
+	now := time.Now()
+	var marketingOptInAt *time.Time
+	if req.MarketingOptIn {
+		marketingOptInAt = &now
+	}
+
+	customer := models.Customer{
+		Email:            email,
+		FullName:         fullName,
+		Phone:            strings.TrimSpace(req.Phone),
+		Company:          strings.TrimSpace(req.Company),
+		IsActive:         true,
+		IsVerified:       true,
+		MarketingOptIn:   req.MarketingOptIn,
+		MarketingOptInAt: marketingOptInAt,
+	}
+	if msg := assignRegistrationIdentity(db, &customer, displayNameReq); msg != "" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: msg, Error: "invalid_display_name"})
+		return
+	}
+
+	// Email verification (controlled by admin email settings).
+	// Verified after basic checks so a duplicate email or taken handle never burns the user's code.
+	emailSetting, settingErr := services.GetOrCreateEmailSetting(db)
+	if settingErr == nil && emailSetting.Enabled && emailSetting.VerificationEnabled {
+		if strings.TrimSpace(req.EmailCode) == "" {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Email verification code is required", Error: "email_code_required"})
+			return
+		}
+		if err := services.VerifyEmailCode(db, email, services.PurposeRegister, strings.TrimSpace(req.EmailCode)); err != nil {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid or expired verification code", Error: "invalid_email_code"})
+			return
+		}
+		customer.IsVerified = true
 	}
 
 	// Hash password
@@ -160,22 +204,7 @@ func (cc *CustomerController) Register(c *gin.Context) {
 		})
 		return
 	}
-
-	// Create customer
-	customer := models.Customer{
-		Email:    req.Email,
-		Password: string(hashedPassword),
-		FullName: req.FullName,
-		Phone:    req.Phone,
-		Company:  req.Company,
-		IsActive: true,
-		// If verification is enabled, code above was validated.
-		IsVerified: true,
-	}
-	if msg := assignRegistrationIdentity(db, &customer, req.DisplayName); msg != "" {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: msg, Error: "invalid_display_name"})
-		return
-	}
+	customer.Password = string(hashedPassword)
 
 	if err := db.Create(&customer).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
@@ -184,6 +213,17 @@ func (cc *CustomerController) Register(c *gin.Context) {
 			Error:   utils.PublicError(err, "internal_error"),
 		})
 		return
+	}
+
+	// Non-blocking welcome email if email delivery is enabled in admin settings.
+	if settingErr == nil && emailSetting.Enabled {
+		welcomeName := customer.FullName
+		if customer.DisplayName != nil && strings.TrimSpace(*customer.DisplayName) != "" {
+			welcomeName = strings.TrimSpace(*customer.DisplayName)
+		}
+		go func(to, name string) {
+			_ = services.SendWelcomeEmail(db, to, name)
+		}(customer.Email, welcomeName)
 	}
 
 	// Generate JWT token
@@ -222,10 +262,11 @@ func (cc *CustomerController) Login(c *gin.Context) {
 	}
 
 	db := config.GetDB()
+	email := strings.ToLower(strings.TrimSpace(req.Email))
 
-	// Find customer by email
+	// Find customer by email (case-insensitive)
 	var customer models.Customer
-	if err := db.Where("email = ?", req.Email).First(&customer).Error; err != nil {
+	if err := db.Where("LOWER(email) = ?", email).First(&customer).Error; err != nil {
 		c.JSON(http.StatusUnauthorized, models.APIResponse{
 			Success: false,
 			Message: "Invalid email or password",
@@ -351,14 +392,25 @@ func (cc *CustomerController) UpdateProfile(c *gin.Context) {
 	}
 
 	// Update fields
-	customer.FullName = req.FullName
-	customer.Phone = req.Phone
-	customer.Company = req.Company
-	customer.Address = req.Address
-	customer.City = req.City
-	customer.State = req.State
-	customer.Country = req.Country
-	customer.PostalCode = req.PostalCode
+	if strings.TrimSpace(req.FullName) != "" {
+		customer.FullName = strings.TrimSpace(req.FullName)
+	}
+	customer.Phone = strings.TrimSpace(req.Phone)
+	customer.Company = strings.TrimSpace(req.Company)
+	customer.Address = strings.TrimSpace(req.Address)
+	customer.City = strings.TrimSpace(req.City)
+	customer.State = strings.TrimSpace(req.State)
+	customer.Country = strings.TrimSpace(req.Country)
+	customer.PostalCode = strings.TrimSpace(req.PostalCode)
+	if req.MarketingOptIn != nil {
+		customer.MarketingOptIn = *req.MarketingOptIn
+		if *req.MarketingOptIn {
+			now := time.Now()
+			customer.MarketingOptInAt = &now
+		} else {
+			customer.MarketingOptInAt = nil
+		}
+	}
 
 	if err := db.Save(&customer).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
@@ -452,6 +504,7 @@ func (cc *CustomerController) GetAllCustomers(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 	search := c.Query("search")
 	status := c.Query("status")
+	marketing := c.Query("marketing")
 
 	offset := (page - 1) * pageSize
 
@@ -459,8 +512,9 @@ func (cc *CustomerController) GetAllCustomers(c *gin.Context) {
 
 	// Search filter
 	if search != "" {
-		query = query.Where("email LIKE ? OR full_name LIKE ? OR phone LIKE ?",
-			"%"+search+"%", "%"+search+"%", "%"+search+"%")
+		like := "%" + search + "%"
+		query = query.Where("email LIKE ? OR full_name LIKE ? OR display_name LIKE ? OR phone LIKE ?",
+			like, like, like, like)
 	}
 
 	// Status filter
@@ -468,6 +522,13 @@ func (cc *CustomerController) GetAllCustomers(c *gin.Context) {
 		query = query.Where("is_active = ?", true)
 	} else if status == "inactive" {
 		query = query.Where("is_active = ?", false)
+	}
+
+	// Marketing consent filter
+	if marketing == "opted_in" {
+		query = query.Where("marketing_opt_in = ?", true)
+	} else if marketing == "not_opted_in" {
+		query = query.Where("marketing_opt_in = ?", false)
 	}
 
 	var total int64

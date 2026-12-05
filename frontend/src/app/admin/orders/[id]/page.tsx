@@ -18,10 +18,14 @@ import {
   MapPinIcon,
   PhoneIcon,
   EnvelopeIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  StarIcon,
+  ClipboardDocumentIcon,
+  PaperAirplaneIcon,
 } from '@heroicons/react/24/outline';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { OrderService } from '@/services';
+import { ReviewService, type AdminReviewInviteDispatchResult } from '@/services/review.service';
 import { queryKeys } from '@/lib/react-query';
 import { formatCurrency } from '@/lib/utils';
 import { useAdminI18n } from '@/lib/admin-i18n';
@@ -34,6 +38,7 @@ export default function OrderDetailPage() {
   const [refundConfirm, setRefundConfirm] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  const [inviteResult, setInviteResult] = useState<AdminReviewInviteDispatchResult | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch order details
@@ -100,6 +105,22 @@ export default function OrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
     },
     onError: (error: any) => toast.error(error.message || (locale === 'zh' ? '同步退款状态失败' : 'Failed to sync refund status')),
+  });
+
+  const sendReviewInviteMutation = useMutation({
+    mutationFn: () => ReviewService.adminSendOrderInvite(orderId),
+    onSuccess: (res) => {
+      setInviteResult(res);
+      if (res.email_sent) {
+        toast.success(locale === 'zh' ? '已发送买家评价邀请邮件，并生成专属链接！' : 'Review invite email sent & link generated!');
+      } else {
+        toast.success(locale === 'zh' ? '已生成免登录专属评价链接（可复制发送给买家）' : 'Verified review link generated (ready to copy & share)');
+      }
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+    },
+    onError: (error: any) => {
+      toast.error(error?.response?.data?.message || error?.message || (locale === 'zh' ? '生成评价邀请失败' : 'Failed to send review invite'));
+    },
   });
 
   const handleStatusUpdate = (newStatus: string) => {
@@ -441,6 +462,71 @@ export default function OrderDetailPage() {
                 </div>
               </div>
             </div>
+
+            {/* Verified Buyer Review Invite */}
+            {order.status !== 'cancelled' &&
+              order.payment_status !== 'refunded' &&
+              (['paid', 'partially_refunded', 'refund_pending'].includes(order.payment_status || '') ||
+                ['shipped', 'delivered'].includes(order.status)) && (
+                <div className="bg-white shadow rounded-lg p-6">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h3 className="flex items-center text-lg font-medium text-gray-900">
+                      <StarIcon className="h-5 w-5 text-amber-500 mr-2" />
+                      {locale === 'zh' ? '买家评价邀请' : 'Verified Review Invite'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-gray-500 mb-3">
+                    {locale === 'zh'
+                      ? '订单标记为「已送达」时会自动发送一次评价邀请邮件。你也可以随时手动重发或复制免登录专属链接（60天有效，自带 Verified Buyer 认证）。'
+                      : 'Automatically emailed once when marked Delivered. You can also send or generate a 60-day no-login verified review link anytime.'}
+                  </p>
+                  {(order as any).review_invite_sent_at && (
+                    <p className="text-xs font-medium text-green-700 bg-green-50 border border-green-200 rounded px-2.5 py-1.5 mb-3">
+                      {locale === 'zh' ? '上次邮件发送：' : 'Last emailed: '}
+                      {new Date((order as any).review_invite_sent_at).toLocaleString()}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => sendReviewInviteMutation.mutate()}
+                    disabled={sendReviewInviteMutation.isPending}
+                    className="w-full inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    <PaperAirplaneIcon className="h-4 w-4 mr-2" />
+                    {sendReviewInviteMutation.isPending
+                      ? (locale === 'zh' ? '正在生成/发送...' : 'Sending...')
+                      : (locale === 'zh' ? '发送评价邀请 / 生成链接' : 'Send Invite & Generate Link')}
+                  </button>
+
+                  {inviteResult?.invite_url && (
+                    <div className="mt-3 space-y-2 rounded-md border border-gray-200 bg-gray-50 p-3">
+                      <div className="text-xs font-medium text-gray-700">
+                        {inviteResult.email_sent
+                          ? (locale === 'zh' ? '✓ 邮件已发出，也可直接复制链接：' : '✓ Email sent. Shareable link:')
+                          : (locale === 'zh' ? `链接已生成（${inviteResult.email_error || '未发邮件'}）：` : `Link ready (${inviteResult.email_error || 'email skipped'}):`)}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          readOnly
+                          value={inviteResult.invite_url}
+                          className="flex-1 text-xs font-mono bg-white border border-gray-300 rounded px-2 py-1.5 text-gray-800"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(inviteResult.invite_url);
+                            toast.success(locale === 'zh' ? '已复制专属评价链接！' : 'Review link copied!');
+                          }}
+                          className="inline-flex items-center px-2.5 py-1.5 border border-gray-300 rounded text-xs font-medium bg-white text-gray-700 hover:bg-gray-100"
+                        >
+                          <ClipboardDocumentIcon className="h-4 w-4 mr-1" />
+                          {locale === 'zh' ? '复制' : 'Copy'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
             {/* Order Timeline */}
             <div className="bg-white shadow rounded-lg p-6">

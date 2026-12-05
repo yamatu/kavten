@@ -53,7 +53,11 @@ body {
     radial-gradient(circle at top left, rgba(200, 16, 46, 0.05), transparent 34rem),
     linear-gradient(180deg, #f6f6f7 0%, #ffffff 42%, #f6f6f7 100%);
   max-width: 100vw;
+  /* clip (not hidden): hidden turns this wrapper into a scroll container,
+     which breaks position: sticky on the header. hidden stays as a fallback
+     for browsers without clip support. */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .site-public ::selection {
@@ -851,6 +855,7 @@ body {
 .site-public {
   background: var(--site-cream);
   color: var(--site-ink);
+  isolation: isolate;
 }
 .site-public ::selection { background: var(--site-yellow); color: var(--site-ink); }
 .font-display, .kv-display {
@@ -859,7 +864,7 @@ body {
 }
 
 /* Legacy component classes restyled for the toy-store look */
-.site-page-shell { background: var(--site-cream); }
+.site-page-shell { background: transparent; }
 .site-page-hero {
   background: var(--site-ink);
   color: #fff;
@@ -902,7 +907,17 @@ body {
   box-shadow: 3px 3px 0 var(--site-ink);
 }
 .site-primary-action:hover { background: var(--site-primary-strong); border-color: var(--site-ink); }
-.site-primary-action.site-buy-action { border-color: var(--site-ink); background: var(--site-primary); }
+.site-primary-action.site-buy-action {
+  border-color: var(--site-ink);
+  background: var(--site-primary);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--site-ink);
+}
+.site-primary-action.site-buy-action:hover {
+  border-color: var(--site-ink);
+  background: var(--site-primary-strong);
+  color: #fff;
+}
 .site-secondary-action { border: 2px solid var(--site-ink) !important; border-radius: 999px; background: #fff; color: var(--site-ink); }
 .site-link-accent { color: var(--site-primary) !important; }
 .site-chip { border-radius: 999px; }
@@ -960,6 +975,15 @@ body {
 .kv-float { animation: kv-float 6s ease-in-out infinite; }
 @keyframes kv-float { 0%, 100% { transform: translateY(0) rotate(var(--kv-rot, 0deg)); } 50% { transform: translateY(-10px) rotate(var(--kv-rot, 0deg)); } }
 @media (prefers-reduced-motion: reduce) { .kv-float { animation: none; } }
+/* Homepage hero showcase: the progress bar's animationend advances the slide. */
+.kv-hero-progress { width: 0; animation: kv-hero-progress 6s linear forwards; }
+@keyframes kv-hero-progress { from { width: 0; } to { width: 100%; } }
+.kv-hero-caption { animation: kv-hero-caption 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes kv-hero-caption { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .kv-hero-progress { animation: none; width: 0; }
+  .kv-hero-caption { animation: none; }
+}
 .kv-scrollbar-none { scrollbar-width: none; }
 .kv-scrollbar-none::-webkit-scrollbar { display: none; }
 
@@ -968,4 +992,1224 @@ body {
 @media (max-width: 639px) {
   .kv-rail { grid-auto-columns: 46%; gap: 0.75rem; }
   .kv-btn { white-space: normal; text-align: center; line-height: 1.2; }
+}
+
+/* ===================== Product page hover system (kv-pdp) =====================
+   One language for every block on the product page, taken from the Related
+   Products cards: thick ink outline + hard offset shadow, and on hover the
+   block lifts toward the cursor while the shadow turns brand red. Each block
+   family gets its own variation of that idea so the page doesn't feel uniform:
+
+     panels       lift + ink shadow -> red shadow            (signature)
+     description  signature + red "reading" stripe growing down the left edge
+     key facts    cream card pops a yellow offset shadow
+     data rows    row scan: cream fill + red tick + red label (specs, key facts)
+     tiles        flat tile pops an ink outline + small red shadow, icon wiggles
+     buttons      lift + darker shadow, press-in on click
+     chips/links  fill yellow + lift
+     gallery      frame turns red, thumbnails lift, arrows pop
+     FAQ rows     question slides right, chevron turns red
+     community    dashed outline snaps solid with a red shadow
+
+   Hover-only motion is limited to real pointers so touch screens never keep a
+   block "stuck" lifted; press feedback (:active) still works everywhere. */
+
+.kv-pdp {
+  --pdp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pdp-dur: 180ms;
+  --pdp-red: var(--site-primary);
+  --pdp-ink: var(--site-ink);
+}
+
+/* Transitions (all devices) */
+.kv-pdp .site-detail-panel,
+.kv-pdp .product-key-facts,
+.kv-pdp .pdp-tile,
+.kv-pdp .site-subtle-card,
+.kv-pdp .pdp-btn,
+.kv-pdp .site-primary-action,
+.kv-pdp .site-secondary-action,
+.kv-pdp .pdp-chip,
+.kv-pdp .pdp-thumb,
+.kv-pdp .pdp-arrow,
+.kv-pdp .pdp-pill,
+.kv-pdp .pdp-cta,
+.kv-pdp .pdp-video-frame {
+  transition:
+    transform var(--pdp-dur) var(--pdp-ease),
+    scale var(--pdp-dur) var(--pdp-ease),
+    box-shadow var(--pdp-dur) var(--pdp-ease),
+    border-color var(--pdp-dur) ease,
+    background-color var(--pdp-dur) ease,
+    color var(--pdp-dur) ease;
+}
+.kv-pdp .site-subtle-card svg { transition: transform 260ms var(--pdp-ease), color var(--pdp-dur) ease; }
+.kv-pdp .pdp-faq-q,
+.kv-pdp .pdp-faq-q > span { transition: background-color var(--pdp-dur) ease, color var(--pdp-dur) ease, transform var(--pdp-dur) var(--pdp-ease); }
+.kv-pdp .pdp-faq-q svg { transition: transform 200ms ease, color var(--pdp-dur) ease; }
+.kv-pdp .site-product-card img { transition: transform 320ms var(--pdp-ease); }
+
+/* Data rows (key facts + specifications) */
+.kv-pdp .product-key-facts dl > div,
+.kv-pdp .product-specs dl > div {
+  position: relative;
+  border-radius: 0.6rem;
+  margin: -0.3rem -0.5rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.75rem;
+  transition: background-color 160ms ease, transform 160ms var(--pdp-ease);
+}
+.kv-pdp .product-key-facts dl > div::before,
+.kv-pdp .product-specs dl > div::before {
+  content: "";
+  position: absolute;
+  left: 0.2rem; top: 22%; bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--pdp-red);
+  transform: scaleY(0);
+  transition: transform 180ms var(--pdp-ease);
+}
+.kv-pdp .product-key-facts dt,
+.kv-pdp .product-specs dt { transition: color 160ms ease; }
+
+/* Specification table: label left, value right, dashed rules between rows */
+.kv-pdp .product-specs dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.7rem 0.6rem 0.7rem 0.8rem;
+  border-bottom: 1px dashed var(--site-line);
+  border-radius: 0.45rem;
+}
+@media (max-width: 639px) {
+  .kv-pdp .product-specs dl > div:last-child { border-bottom: 0; }
+}
+@media (min-width: 640px) {
+  .kv-pdp .product-specs dl > div:nth-last-child(-n + 2):nth-child(odd),
+  .kv-pdp .product-specs dl > div:last-child { border-bottom: 0; }
+}
+
+/* Description panel uses the same clean signature shadow lift as other panels (no left gradient stripe) */
+.kv-pdp .pdp-panel-read { position: relative; }
+
+/* Press feedback (works on touch too) */
+.kv-pdp .pdp-btn:active,
+.kv-pdp .pdp-action-btn:active,
+.kv-pdp .site-primary-action:active,
+.kv-pdp .site-secondary-action:active,
+.kv-pdp .pdp-chip:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 var(--pdp-ink) !important;
+}
+
+/* Unified product page purchase & payment action button system */
+.pdp-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.65rem 1.15rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--site-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--site-ink);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.pdp-action-btn:focus-visible {
+  outline: 2px solid var(--site-ink);
+  outline-offset: 2px;
+}
+
+.pdp-action-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pdp-action-btn--cart {
+  background: var(--site-primary);
+  color: #ffffff;
+}
+
+.pdp-action-btn--paypal {
+  background: #ffc439;
+  color: #003087;
+}
+
+.pdp-action-btn--card {
+  background: #ffffff;
+  color: var(--site-ink);
+}
+
+.pdp-action-btn--whatsapp {
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.pdp-action-btn--neutral {
+  background: #ffffff;
+  color: var(--site-ink);
+}
+
+.pdp-payment-group {
+  border-top: 1px dashed var(--site-line);
+  padding-top: 0.85rem;
+}
+
+/* Buttons that previously had no shadow get the ink offset at rest */
+.kv-pdp .pdp-btn { box-shadow: 3px 3px 0 var(--pdp-ink); border: 2px solid var(--pdp-ink) !important; }
+.kv-pdp .pdp-chip { box-shadow: 2px 2px 0 rgba(31, 27, 24, 0.14); }
+.kv-pdp .pdp-chip[aria-pressed="true"] { box-shadow: 3px 3px 0 var(--pdp-red); }
+
+@media (hover: hover) and (pointer: fine) {
+  /* Panels: signature lift, ink shadow -> red */
+  .kv-pdp .site-detail-panel:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 var(--pdp-red) !important;
+  }
+  /* The buy box holds its own interactive children; lift it more gently. */
+  .kv-pdp .pdp-buybox:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 6px 6px 0 var(--pdp-red) !important;
+  }
+
+  /* Key facts: yellow pop */
+  .kv-pdp .product-key-facts:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--site-yellow), 5px 5px 0 2px var(--pdp-ink);
+  }
+
+  /* Row scan */
+  .kv-pdp .product-key-facts dl > div:hover {
+    background: #fff;
+    transform: translateX(2px);
+  }
+  .kv-pdp .product-specs dl > div:hover {
+    background: #fff6f4;
+    transform: translateX(2px);
+  }
+  .kv-pdp .product-key-facts dl > div:hover::before,
+  .kv-pdp .product-specs dl > div:hover::before { transform: scaleY(1); }
+  .kv-pdp .product-key-facts dl > div:hover dt,
+  .kv-pdp .product-specs dl > div:hover dt { color: var(--pdp-red); }
+  .kv-pdp .product-key-facts ul > li {
+    transition: transform 150ms var(--pdp-ease), border-color 150ms ease, background-color 150ms ease, box-shadow 150ms var(--pdp-ease);
+  }
+  .kv-pdp .product-key-facts ul > li:hover {
+    transform: translate(-1px, -1px);
+    border-color: var(--pdp-ink);
+    background: var(--site-accent-soft);
+    box-shadow: 2px 2px 0 var(--pdp-ink);
+  }
+
+  /* Tiles: flat -> outlined pop */
+  .kv-pdp .pdp-tile:hover,
+  .kv-pdp .site-subtle-card:hover {
+    transform: translate(-2px, -2px);
+    border-color: var(--pdp-ink);
+    box-shadow: 4px 4px 0 var(--pdp-red);
+  }
+  .kv-pdp .site-subtle-card:hover { background: #fff; }
+  .kv-pdp .site-subtle-card:hover svg { transform: rotate(-10deg) scale(1.15); }
+  .kv-pdp .pdp-tile:hover svg { color: var(--pdp-red); }
+
+  /* Buttons */
+  .kv-pdp .pdp-btn:hover,
+  .kv-pdp .pdp-action-btn:hover,
+  .kv-pdp .site-primary-action:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--pdp-ink);
+  }
+  .pdp-action-btn:hover .pdp-action-icon {
+    transform: scale(1.08);
+  }
+  .pdp-action-btn--cart:hover {
+    background: var(--site-primary-strong);
+    color: #ffffff;
+  }
+  .pdp-action-btn--paypal:hover {
+    background: #f3b724;
+    color: #00276e;
+  }
+  .pdp-action-btn--card:hover {
+    background: var(--site-accent-soft);
+    color: var(--site-ink);
+  }
+  .pdp-action-btn--whatsapp:hover {
+    background: #dcfce7;
+    color: #14532d;
+  }
+  .pdp-action-btn--neutral:hover {
+    background: var(--site-cream);
+    color: var(--site-ink);
+  }
+
+  /* Chips & secondary links: fill yellow */
+  .kv-pdp .site-secondary-action:hover {
+    transform: translate(-2px, -2px);
+    background: var(--site-yellow);
+    color: var(--pdp-ink);
+    box-shadow: 4px 4px 0 var(--pdp-ink);
+  }
+  .kv-pdp .pdp-chip:hover {
+    transform: translate(-2px, -2px);
+    border-color: var(--pdp-ink);
+    box-shadow: 4px 4px 0 var(--pdp-red);
+  }
+  .kv-pdp .pdp-pill:hover {
+    background: var(--pdp-red);
+    border-color: var(--pdp-red);
+    color: #fff;
+  }
+
+  /* Gallery */
+  .kv-pdp .pdp-thumb:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 0 0 0 2px var(--pdp-ink), 4px 4px 0 2px var(--pdp-red);
+  }
+  .kv-pdp .pdp-arrow:hover {
+    border-color: var(--pdp-ink);
+    box-shadow: 3px 3px 0 var(--pdp-red);
+    /* Tailwind v4 centres the arrow with the `translate` property, so only
+       touch `scale` here or the arrow would jump. */
+    scale: 1.08;
+  }
+  .kv-pdp .pdp-arrow:hover svg { color: var(--pdp-red); }
+  .kv-pdp .pdp-video-frame:hover { box-shadow: 6px 6px 0 var(--pdp-red); transform: translate(-2px, -2px); }
+
+  /* FAQ rows */
+  .kv-pdp .pdp-faq-q:hover { background: var(--site-cream); }
+  .kv-pdp .pdp-faq-q:hover > span { transform: translateX(6px); color: var(--pdp-red); }
+  .kv-pdp .pdp-faq-q:hover svg { color: var(--pdp-red); }
+
+  /* Reviews */
+  .kv-pdp #reviews ul > li {
+    transition: background-color 160ms ease, transform 160ms var(--pdp-ease);
+    border-radius: 0.65rem;
+    margin-left: -0.5rem;
+    margin-right: -0.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  .kv-pdp #reviews ul > li:hover { background: var(--site-cream); }
+
+  /* Community CTA */
+  .kv-pdp .pdp-cta:hover {
+    transform: translate(-2px, -2px);
+    border-style: solid;
+    border-color: var(--pdp-ink);
+    box-shadow: 6px 6px 0 var(--pdp-red);
+  }
+
+  /* Related products: image nudges in under the existing red-shadow lift */
+  .kv-pdp .site-product-card:hover img { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-pdp *,
+  .kv-pdp *::before { transition-duration: 1ms !important; }
+  .kv-pdp .site-detail-panel:hover,
+  .kv-pdp .pdp-buybox:hover,
+  .kv-pdp .product-key-facts:hover,
+  .kv-pdp .pdp-tile:hover,
+  .kv-pdp .site-subtle-card:hover,
+  .kv-pdp .pdp-btn:hover,
+  .kv-pdp .site-primary-action:hover,
+  .kv-pdp .site-secondary-action:hover,
+  .kv-pdp .pdp-chip:hover,
+  .kv-pdp .pdp-thumb:hover,
+  .kv-pdp .pdp-cta:hover,
+  .kv-pdp .pdp-video-frame:hover,
+  .kv-pdp .site-product-card:hover img,
+  .kv-pdp .site-subtle-card:hover svg { transform: none !important; }
+  .kv-pdp .pdp-arrow:hover { scale: none !important; }
+  .kv-pdp .product-key-facts dl > div:hover,
+  .kv-pdp .product-specs dl > div:hover,
+  .kv-pdp .pdp-faq-q:hover > span { transform: none !important; }
+}
+
+/* ===================== Slow-parallax engine backdrop =====================
+   Mounted inside `.site-public` (which has `isolation: isolate` + cream bg).
+   At `z-index: -1` this layer paints directly above `.site-public`'s cream
+   canvas and strictly beneath every header, section, card, text node, and
+   modal — so it can never occlude content or intercept pointer events. */
+
+.kv-engine-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.kv-engine-bg-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background-repeat: repeat;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.kv-engine-bg-far {
+  height: calc(100vh + 560px);
+  height: calc(100lvh + 560px);
+  background-image: url('/images/bg-engines-far-v2.svg');
+  background-size: 560px 560px;
+  opacity: 0.115;
+}
+
+.kv-engine-bg-near {
+  height: calc(100vh + 680px);
+  height: calc(100lvh + 680px);
+  background-image: url('/images/bg-engines-near-v2.svg');
+  background-size: 680px 680px;
+  opacity: 0.17;
+}
+
+@media (max-width: 767px) {
+  .kv-engine-bg-far { opacity: 0.07; }
+  .kv-engine-bg-near { opacity: 0.105; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-engine-bg-layer { will-change: auto; }
+}
+
+/* ===================== Catalog & Category header card =====================
+   Replaces the full-bleed dotted banner + harsh full-width black line with a
+   rounded editorial header card aligned to the product grid below.
+   - Mobile (< 640px): ultra-compact tinted card so products show above the fold.
+   - Desktop (>= 640px): balanced showcase card in Kavten's ink-border language,
+     with a soft red-to-yellow top accent bar and gentle hover lift. */
+
+.kv-catalog-header {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  border: 1.5px solid rgba(31, 27, 24, 0.22);
+  background-color: var(--kv-cat-tone, #fdf8f0);
+  box-shadow: 0 10px 24px -20px rgba(31, 27, 24, 0.35);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms ease;
+}
+
+.kv-catalog-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--site-primary) 0%, var(--site-yellow) 65%, transparent 100%);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .kv-catalog-header {
+    border-radius: 1.35rem;
+    border: 2px solid rgba(31, 27, 24, 0.82);
+    box-shadow: 4px 4px 0 rgba(31, 27, 24, 0.14);
+  }
+  .kv-catalog-header::before {
+    height: 4px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 640px) {
+  .kv-catalog-header:hover {
+    transform: translate(-1px, -1px);
+    border-color: var(--site-ink);
+    box-shadow: 6px 6px 0 rgba(209, 27, 43, 0.22);
+  }
+  .kv-catalog-header .kv-chip {
+    transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+  .kv-catalog-header .kv-chip:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0 var(--site-ink);
+  }
+  .kv-catalog-header .kv-chip-active:hover {
+    box-shadow: 2px 2px 0 var(--site-primary);
+  }
+}
+
+@media (max-width: 639px) {
+  .kv-catalog-header .kv-chip {
+    padding: 0.24rem 0.65rem;
+    font-size: 0.74rem;
+    border-width: 1.25px;
+  }
+}
+
+/* ===================== Catalog toolbar & View switch ===================== */
+.site-toolbar {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .site-toolbar:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--site-primary) !important;
+  }
+  .site-toolbar .site-select:hover {
+    border-color: var(--site-ink);
+    background-color: var(--site-cream);
+  }
+}
+
+.kv-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  border: 2px solid var(--site-ink);
+  background: var(--site-cream);
+  box-shadow: 2px 2px 0 var(--site-ink);
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kv-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--site-ink);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 140ms ease, box-shadow 150ms ease;
+}
+
+.kv-view-btn-active {
+  background: var(--site-primary);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--site-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kv-view-switch:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--site-primary);
+  }
+  .kv-view-btn:not(.kv-view-btn-active):hover {
+    background: var(--site-yellow);
+    color: var(--site-ink);
+  }
+}
+
+.kv-view-btn:active {
+  transform: scale(0.96);
+}
+
+/* ===================== Storefront pagination controls ===================== */
+.kv-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.65rem;
+  border-radius: 0.65rem;
+  border: 1.5px solid rgba(31, 27, 24, 0.28);
+  background: #ffffff;
+  color: var(--site-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.kv-page-btn-active {
+  border: 2px solid var(--site-ink);
+  background: var(--site-primary);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--site-ink);
+  cursor: default;
+}
+
+.kv-page-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.kv-page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 2.25rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--site-muted);
+  user-select: none;
+}
+
+.kv-page-go-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  padding: 0 0.85rem;
+  border-radius: 0.65rem;
+  border: 2px solid var(--site-ink);
+  background: var(--site-ink);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 rgba(31, 27, 24, 0.18);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kv-page-btn:not(:disabled):not(.kv-page-btn-active):hover {
+    transform: translate(-1px, -1px);
+    border-color: var(--site-ink);
+    background: var(--site-yellow);
+    color: var(--site-ink);
+    box-shadow: 2px 2px 0 var(--site-ink);
+  }
+  .kv-page-go-btn:hover {
+    transform: translate(-1px, -1px);
+    background: var(--site-primary);
+    box-shadow: 3px 3px 0 var(--site-ink);
+  }
+}
+
+.kv-page-btn:not(:disabled):not(.kv-page-btn-active):active,
+.kv-page-go-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* ===================== Content Filters Sidebar =====================
+   Minimalist, airy enginediy-inspired filter controls inside Kavten's warm
+   ink-outlined card with tactile hover lift & red offset shadow. */
+
+.kv-filters-panel {
+  border: 2px solid var(--site-ink);
+  background: #ffffff;
+  border-radius: var(--site-radius);
+  box-shadow: 4px 4px 0 var(--site-ink);
+  padding: 1rem 1.05rem;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms ease;
+}
+
+.kv-filters-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(31, 27, 24, 0.22) transparent;
+}
+
+.kv-filter-section {
+  padding: 0.7rem 0;
+}
+
+.kv-filter-section-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--site-ink);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.kv-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.34rem 0.45rem;
+  margin: 0 -0.45rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms ease, transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kv-filter-row-active {
+  background: #fff6f4;
+}
+
+.kv-filter-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  border-radius: 0.3rem;
+  border: 1.5px solid rgba(31, 27, 24, 0.34);
+  background: #ffffff;
+  color: #ffffff;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.kv-filter-check-on {
+  border-color: var(--site-ink);
+  background: var(--site-primary);
+  box-shadow: 1.5px 1.5px 0 var(--site-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kv-filters-panel:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--site-primary);
+  }
+  .kv-filter-section-btn:hover {
+    color: var(--site-primary);
+  }
+  .kv-filter-row:hover {
+    background: var(--site-cream);
+    transform: translateX(2px);
+  }
+  .kv-filter-row:hover .kv-filter-check:not(.kv-filter-check-on) {
+    border-color: var(--site-ink);
+  }
+  .kv-filter-row:hover span:nth-of-type(2) {
+    color: var(--site-ink);
+  }
+}
+
+/* ===================== Storefront Mega-Menu Dropdown =====================
+   Matches Kavten's warm paper / ink-outline / red-offset-shadow language so
+   hovering any top-level category feels bold, scannable, and unmistakably Kavten. */
+
+@keyframes kv-mega-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===================== Storefront Auth Shell (Kavten Workshop Aesthetic) ===================== */
+.kv-auth-shell {
+  min-height: calc(100vh - 9.5rem);
+  overflow-x: hidden;
+  background-color: var(--site-cream);
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(209, 27, 43, 0.08), transparent 28rem),
+    radial-gradient(circle at 88% 85%, rgba(255, 196, 57, 0.16), transparent 26rem),
+    radial-gradient(rgba(31, 27, 24, 0.085) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
+}
+
+.kv-auth-card {
+  border-radius: 1rem;
+  border: 2px solid var(--site-ink);
+  background: #ffffff;
+  box-shadow: 6px 6px 0 var(--site-ink);
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kv-auth-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border: 1.5px solid transparent;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--site-muted);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.kv-auth-tab[data-active='true'] {
+  border-color: var(--site-ink);
+  background: #ffffff;
+  color: var(--site-ink);
+  box-shadow: 2px 2px 0 var(--site-ink);
+}
+
+.kv-auth-tab:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--site-ink);
+}
+
+.kv-auth-highlight {
+  border-radius: 1rem;
+  border: 2px solid var(--site-ink);
+  background: rgba(255, 255, 255, 0.96);
+  padding: 1rem;
+  box-shadow: 3px 3px 0 var(--site-ink);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease;
+}
+
+.kv-auth-highlight-icon {
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease;
+}
+
+.kv-auth-shortcut {
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kv-auth-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 var(--site-primary);
+  }
+  .kv-auth-tab[data-active='false']:hover {
+    transform: translate(-1px, -1px);
+    border-color: rgba(31, 27, 24, 0.35);
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--site-ink);
+    box-shadow: 2px 2px 0 rgba(31, 27, 24, 0.22);
+  }
+  .kv-auth-tab[data-active='true']:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--site-primary);
+  }
+  .kv-auth-highlight:hover {
+    transform: translate(-2px, -2px);
+    background: #ffffff;
+    box-shadow: 5px 5px 0 var(--site-primary);
+  }
+  .kv-auth-highlight:hover .kv-auth-highlight-icon {
+    transform: rotate(-6deg) scale(1.08);
+    background: var(--site-yellow);
+  }
+  .kv-auth-highlight:hover .kv-auth-highlight-arrow {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+  .kv-auth-shortcut:hover {
+    transform: translate(-1px, -1px);
+    border-color: var(--site-ink);
+    background: #ffffff;
+    box-shadow: 3px 3px 0 var(--site-ink);
+  }
+}
+
+/* ===================== Community & Help Hub Page ===================== */
+.kv-hub-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 2px solid var(--site-ink);
+  background: #ffffff;
+  box-shadow: 4px 4px 0 var(--site-ink);
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms ease;
+}
+
+.kv-hub-card-icon {
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.kv-hub-card-arrow {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kv-hub-card:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 var(--site-ink) !important;
+}
+
+.kv-hub-pill {
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.kv-hub-fastlane {
+  border: 2px solid var(--site-ink);
+  box-shadow: 5px 5px 0 var(--site-ink);
+}
+
+.kv-hub-fastlane .pdp-action-btn:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 var(--site-ink) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kv-hub-card:hover {
+    transform: translate(-4px, -4px);
+    box-shadow: 8px 8px 0 var(--hub-accent, var(--site-primary));
+  }
+  .kv-hub-card:hover .kv-hub-card-icon {
+    transform: rotate(-8deg) scale(1.1);
+    background: var(--hub-accent, var(--site-primary));
+    color: #ffffff;
+    box-shadow: 3px 3px 0 var(--site-ink);
+  }
+  .kv-hub-card:hover .kv-hub-card-arrow {
+    transform: translateX(5px);
+  }
+  .kv-hub-pill:hover {
+    transform: translate(-2px, -2px);
+    background: var(--site-yellow);
+    color: var(--site-ink);
+    box-shadow: 4px 4px 0 var(--site-ink);
+  }
+  .kv-hub-fastlane .pdp-action-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--site-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-auth-card,
+  .kv-auth-tab,
+  .kv-auth-highlight,
+  .kv-auth-highlight-icon,
+  .kv-auth-shortcut,
+  .kv-hub-card,
+  .kv-hub-card::before,
+  .kv-hub-card-icon,
+  .kv-hub-card-arrow,
+  .kv-hub-pill {
+    transition: none !important;
+  }
+}
+
+@layer components {
+  .kv-auth-input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    border-radius: 0.75rem;
+    border: 1.5px solid #d8ccba;
+    background-color: #ffffff;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--site-ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .kv-auth-input::placeholder {
+    color: #9b9084;
+  }
+
+  .kv-auth-input:hover {
+    border-color: #b5a48e;
+  }
+
+  .kv-auth-input:focus {
+    outline: none;
+    border-color: var(--site-ink);
+    box-shadow: 0 0 0 3px rgba(209, 27, 43, 0.14);
+  }
+}
+
+.kv-mega-panel {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-mega-panel {
+    animation: none;
+  }
+}
+
+.kv-mega-tile {
+  border: 1px solid #eadfce;
+  background: #fdfaf5;
+  border-radius: 0.85rem;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.kv-mega-tile:hover,
+.kv-mega-tile:focus-visible,
+.kv-mega-tile[data-active='true'] {
+  transform: translateY(-1px);
+  border-color: var(--site-primary);
+  background: #fff7f5;
+  box-shadow: 0 8px 18px -14px rgba(209, 27, 43, 0.35);
+}
+
+.kv-mega-tile:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.kv-mega-pick {
+  border: 1px solid #e4d9c8;
+  background: #ffffff;
+  border-radius: 0.85rem;
+  box-shadow: none;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 150ms ease;
+}
+
+.kv-mega-pick:hover,
+.kv-mega-pick:focus-visible {
+  transform: translateY(-1px);
+  border-color: var(--site-primary);
+  box-shadow: 0 8px 18px -14px rgba(209, 27, 43, 0.3);
+}
+
+
+/* kv-mega-motion: desktop mega menu opens/closes as one persistent drawer,
+   switches content in place and the white tab highlight glides. */
+.kv-mega-shell {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  clip-path: inset(0 -16px 100% -16px);
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 200ms cubic-bezier(0.4, 0, 1, 1),
+    clip-path 200ms cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 200ms;
+}
+.kv-mega-shell.is-open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0 -16px -16px -16px);
+  pointer-events: auto;
+  transition: opacity 200ms ease-out, transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+.kv-mega-size {
+  overflow: hidden;
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kv-mega-swap { animation: kv-mega-swap 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes kv-mega-swap {
+  from { opacity: 0.2; transform: translateX(calc(var(--kv-dir, 0) * 18px)); }
+  to { opacity: 1; transform: none; }
+}
+.kv-mega-fade { animation: kv-mega-fade 200ms ease-out both; }
+@keyframes kv-mega-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.kv-nav-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: -1px;
+  left: 0;
+  width: 0;
+  background: #ffffff;
+  border-top-left-radius: 0.55rem;
+  border-top-right-radius: 0.55rem;
+  opacity: 0;
+  pointer-events: none;
+  list-style: none;
+  z-index: 1;
+  transition: opacity 160ms ease;
+}
+.kv-nav-indicator[data-show='true'] { opacity: 1; }
+.kv-nav-indicator[data-glide='true'] {
+  transition: opacity 160ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kv-mega-shell,
+  .kv-mega-shell.is-open,
+  .kv-mega-size,
+  .kv-nav-indicator,
+  .kv-nav-indicator[data-glide='true'] { transition: none !important; }
+  .kv-mega-swap,
+  .kv-mega-fade { animation: none; }
+}
+
+@layer components {
+  .kv-forum-wysiwyg > * + * { margin-top: 0.65rem; }
+  /* First line starts exactly where the placeholder sits */
+  .kv-forum-wysiwyg > :first-child { margin-top: 0; }
+  .kv-forum-wysiwyg[data-empty='true']::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    right: 1rem;
+    color: #94a3b8;
+    pointer-events: none;
+    user-select: none;
+  }
+  @media (max-width: 639.98px) {
+    .kv-forum-wysiwyg[data-empty='true']::before { content: attr(data-placeholder-short); }
+  }
+  .kv-forum-wysiwyg h2 {
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--site-ink);
+    margin-top: 1rem;
+  }
+  .kv-forum-wysiwyg h3 {
+    font-size: 1.075rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--site-ink);
+    margin-top: 0.85rem;
+  }
+  .kv-forum-wysiwyg p { margin: 0.35rem 0; }
+  .kv-forum-wysiwyg ul { list-style: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+  .kv-forum-wysiwyg li { margin: 0.2rem 0; }
+  .kv-forum-wysiwyg blockquote {
+    border-left: 3.5px solid var(--site-primary);
+    background: var(--site-cream);
+    border-radius: 0 0.75rem 0.75rem 0;
+    padding: 0.6rem 0.9rem;
+    color: #4b3d30;
+    font-style: italic;
+  }
+  .kv-forum-wysiwyg hr {
+    border: 0;
+    border-top: 1.5px dashed #dfd3c0;
+    margin: 1rem 0;
+  }
+  .kv-ed-media {
+    margin: 0.9rem 0;
+    border: 1.5px solid #dfd3c0;
+    border-radius: 0.95rem;
+    overflow: hidden;
+    background: #fffcf7;
+    box-shadow: 0 4px 14px rgba(31, 27, 24, 0.06);
+    cursor: grab;
+    user-select: none;
+  }
+  .kv-ed-media:hover { border-color: var(--site-primary); }
+  .kv-ed-media-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.35rem 0.65rem;
+    background: var(--site-cream);
+    border-bottom: 1px solid #ece2d3;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--site-muted);
+  }
+  .kv-ed-media-actions { display: flex; gap: 0.3rem; }
+  .kv-ed-media-actions button {
+    border: 1px solid #d7c9b3;
+    background: #ffffff;
+    color: var(--site-ink);
+    border-radius: 0.45rem;
+    padding: 0.1rem 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .kv-ed-media-actions button:hover {
+    border-color: var(--site-primary);
+    color: var(--site-primary);
+  }
+  .kv-ed-media > img {
+    display: block;
+    max-height: 400px;
+    width: 100%;
+    object-fit: contain;
+    background: #ffffff;
+  }
+  .kv-ed-media input[data-ed-caption] {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid #ece2d3;
+    background: #ffffff;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.78rem;
+    text-align: center;
+    color: var(--site-muted);
+    outline: none;
+  }
+  .kv-ed-media input[data-ed-caption]:focus { color: var(--site-ink); background: #fffdf9; }
+  .kv-ed-video-thumb { position: relative; aspect-ratio: 16 / 9; background: #0f172a; }
+  .kv-ed-video-thumb img { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
+  .kv-ed-video-play {
+    position: absolute; inset: 0; margin: auto;
+    width: 3.25rem; height: 3.25rem; border-radius: 9999px;
+    background: var(--site-primary); color: #ffffff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.25rem; border: 2px solid #ffffff;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
+  .kv-ed-video-title {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 0.5rem 0.75rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent);
+    color: #ffffff; font-size: 0.8rem; font-weight: 700;
+  }
+  /* Forum editor: numbered lists, bold weight, upload placeholders, touch-size media buttons */
+  .kv-forum-wysiwyg ol { list-style: decimal; padding-left: 1.6rem; margin: 0.5rem 0; }
+  .kv-forum-wysiwyg ol > li::marker { font-weight: 800; color: var(--site-primary); }
+  .kv-forum-wysiwyg b, .kv-forum-wysiwyg strong { font-weight: 800; }
+  .kv-ed-uploading { border-style: dashed; cursor: progress; }
+  .kv-ed-upload-box {
+    display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+    min-height: 7rem; padding: 1rem;
+    background: repeating-linear-gradient(-45deg, #fbf7f0 0 10px, #f6efe2 10px 20px);
+    color: var(--site-muted); font-size: 0.8rem; font-weight: 700;
+  }
+  .kv-ed-spinner {
+    width: 1.1rem; height: 1.1rem; flex-shrink: 0; border-radius: 9999px;
+    border: 2px solid #e3d7c3; border-top-color: var(--site-primary);
+    animation: kv-ed-spin 0.8s linear infinite;
+  }
+  @keyframes kv-ed-spin { to { transform: rotate(360deg); } }
+  @media (hover: none) {
+    .kv-ed-media-actions button { min-width: 2.1rem; min-height: 2.1rem; font-size: 0.85rem; }
+  }
 }

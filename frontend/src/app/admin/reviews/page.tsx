@@ -16,7 +16,7 @@ import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AddReviewModal, { reviewSourceLabel } from '@/components/admin/AddReviewModal';
 import { useAdminI18n } from '@/lib/admin-i18n';
-import { ReviewService, type AdminReviewUpdate } from '@/services/review.service';
+import { parseReviewImages, ReviewService, type AdminReviewUpdate } from '@/services/review.service';
 import type { ProductReview, ProductReviewStatus } from '@/types';
 import { toProductPathId } from '@/lib/utils';
 
@@ -236,6 +236,15 @@ export default function AdminReviewsPage() {
                         <Stars rating={r.rating} />
                         {r.review_title && <div className="mt-1 font-semibold text-gray-900">{r.review_title}</div>}
                         <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-gray-700">{r.review_content}</p>
+                        {parseReviewImages(r.images).length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {parseReviewImages(r.images).map((url) => (
+                              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block h-12 w-12 overflow-hidden rounded-md border border-gray-200 bg-gray-100">
+                                <img src={url} alt="" className="h-full w-full object-cover" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status || 'pending']}`}>
@@ -324,9 +333,11 @@ function EditReviewModal({
     rating: review.rating,
     review_title: review.review_title || '',
     review_content: review.review_content || '',
+    images: parseReviewImages(review.images),
     status: review.status || 'pending',
     is_verified: review.is_verified,
   });
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const save = useMutation({
     mutationFn: () => ReviewService.adminUpdate(review.id, form),
     onSuccess: () => {
@@ -377,6 +388,55 @@ function EditReviewModal({
             <span className="mb-1 block font-medium text-gray-700">{L('评价内容', 'Review text')}</span>
             <textarea value={form.review_content} onChange={(e) => setForm((f) => ({ ...f, review_content: e.target.value }))} rows={6} maxLength={3000} className="block w-full rounded-md border border-gray-300 px-3 py-2" />
           </label>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between text-sm">
+              <span className="font-medium text-gray-700">{L('评价图片（最多 5 张）', 'Review photos (up to 5)')}</span>
+              <span className="text-xs text-gray-400">{form.images.length} / 5</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {form.images.map((url) => (
+                <div key={url} className="relative h-16 w-16 overflow-hidden rounded-md border border-gray-200 bg-gray-50">
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="block h-full w-full">
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, images: f.images.filter((u) => u !== url) }))}
+                    className="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white hover:bg-red-600"
+                    title={L('移除图片', 'Remove photo')}
+                  >
+                    <XMarkIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              {form.images.length < 5 && (
+                <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-gray-300 text-xs text-gray-500 hover:border-gray-500">
+                  <PlusIcon className="h-4 w-4" />
+                  <span>{uploadingPhoto ? '...' : L('上传', 'Add')}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    disabled={uploadingPhoto}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setUploadingPhoto(true);
+                      try {
+                        const url = await ReviewService.adminUploadImage(file);
+                        setForm((f) => ({ ...f, images: [...f.images, url].slice(0, 5) }));
+                      } catch {
+                        toast.error(L('上传失败', 'Upload failed'));
+                      } finally {
+                        setUploadingPhoto(false);
+                      }
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          </div>
           <label className={`inline-flex flex-wrap items-center gap-2 text-sm ${review.order_id ? 'text-gray-700' : 'text-gray-400'}`}>
             <input type="checkbox" disabled={!review.order_id} checked={form.is_verified} onChange={(e) => setForm((f) => ({ ...f, is_verified: e.target.checked }))} className="rounded border-gray-300" />
             {L('显示“已购买”标记', 'Show "Verified buyer" badge')}

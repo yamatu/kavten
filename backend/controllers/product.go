@@ -72,7 +72,7 @@ func withPublicProductPreloads(db *gorm.DB) *gorm.DB {
 		}).
 		Preload("Reviews", func(db *gorm.DB) *gorm.DB {
 			// Public payload: never expose reviewer email, IP or account links.
-			return db.Select("id", "product_id", "customer_name", "rating", "review_title", "review_content",
+			return db.Select("id", "product_id", "customer_name", "rating", "review_title", "review_content", "images",
 				"status", "source", "is_verified", "is_approved", "helpful_count", "approved_at", "created_at", "updated_at").
 				Where("is_approved = ?", true).
 				Order("created_at DESC")
@@ -298,10 +298,49 @@ func (pc *ProductController) GetProducts(c *gin.Context) {
 	}
 
 	if brand != "" {
-		// Compare directly instead of wrapping the column in LOWER(): the column
-		// keeps its (case-insensitive) collation, so `brand` index is still used.
-		// LOWER(brand) forced a full scan on every brand-filtered page.
-		query = query.Where("brand = ?", strings.TrimSpace(brand))
+		brands := parseCSVFilterParam(brand)
+		if len(brands) == 1 {
+			// Compare directly instead of wrapping the column in LOWER(): the column
+			// keeps its (case-insensitive) collation, so `brand` index is still used.
+			query = query.Where("brand = ?", brands[0])
+		} else if len(brands) > 1 {
+			query = query.Where("brand IN ?", brands)
+		}
+	}
+
+	if minPriceStr := strings.TrimSpace(c.Query("min_price")); minPriceStr != "" {
+		if minP, err := strconv.ParseFloat(minPriceStr, 64); err == nil && minP >= 0 {
+			query = query.Where("price >= ?", minP)
+		}
+	}
+	if maxPriceStr := strings.TrimSpace(c.Query("max_price")); maxPriceStr != "" {
+		if maxP, err := strconv.ParseFloat(maxPriceStr, 64); err == nil && maxP >= 0 {
+			query = query.Where("price <= ?", maxP)
+		}
+	}
+	if c.Query("on_sale") == "true" {
+		query = query.Where("compare_price IS NOT NULL AND compare_price > price")
+	}
+	if c.Query("in_stock") == "true" {
+		query = query.Where("stock_quantity > 0")
+	}
+	if engineTypes := parseCSVFilterParam(c.Query("engine_type")); len(engineTypes) > 0 {
+		query = query.Where(
+			"EXISTS (SELECT 1 FROM product_attributes pa WHERE pa.product_id = products.id AND pa.attribute_name = ? AND pa.attribute_value IN ?)",
+			"Engine Type", engineTypes,
+		)
+	}
+	if powerSources := parseCSVFilterParam(c.Query("power_source")); len(powerSources) > 0 {
+		query = query.Where(
+			"EXISTS (SELECT 1 FROM product_attributes pa WHERE pa.product_id = products.id AND pa.attribute_name = ? AND pa.attribute_value IN ?)",
+			"Power Source", powerSources,
+		)
+	}
+	if cylinders := parseCSVFilterParam(c.Query("cylinders")); len(cylinders) > 0 {
+		query = query.Where(
+			"EXISTS (SELECT 1 FROM product_attributes pa WHERE pa.product_id = products.id AND pa.attribute_name = ? AND pa.attribute_value IN ?)",
+			"Cylinders", cylinders,
+		)
 	}
 
 	if search != "" {
@@ -1829,4 +1868,178 @@ func (pc *ProductController) BulkAutoImportSEO(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Bulk import completed", Data: results})
+}
+
+func parseCSVFilterParam(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	seen := make(map[string]struct{}, len(parts))
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		v := strings.TrimSpace(p)
+		if v == "" {
+			continue
+		}
+		if _, ok := seen[v]; ok {
+			continue
+		}
+		seen[v] = struct{}{}
+		out = append(out, v)
+	}
+	return out
+}
+
+type ProductFacetOption struct {
+	Value string `json:"value"`
+	Count int64  `json:"count"`
+}
+
+type ProductPriceBucket struct {
+	Key   string   `json:"key"`
+	Label string   `json:"label"`
+	Min   float64  `json:"min"`
+	Max   *float64 `json:"max,omitempty"`
+	Count int64    `json:"count"`
+}
+
+type ProductFacetsResponse struct {
+	Total        int64                `json:"total"`
+	OnSale       int64                `json:"on_sale"`
+	Featured     int64                `json:"featured"`
+	InStock      int64                `json:"in_stock"`
+	PriceBuckets []ProductPriceBucket `json:"price_buckets"`
+	Brands       []ProductFacetOption `json:"brands"`
+	EngineTypes  []ProductFacetOption `json:"engine_types"`
+	PowerSources []ProductFacetOption `json:"power_sources"`
+	Cylinders    []ProductFacetOption `json:"cylinders"`
+}
+
+// GetProductFacets returns dynamic filter counts for the storefront catalog
+// (scoped by optional category_id + include_descendants + search).
+func (pc *ProductController) GetProductFacets(c *gin.Context) {
+	db := config.GetDB()
+	categoryID := strings.TrimSpace(c.Query("category_id"))
+	includeDesc := c.Query("include_descendants") == "true"
+	search := strings.TrimSpace(c.Query("search"))
+
+	applyScope := func(tx *gorm.DB) *gorm.DB {
+		tx = tx.Where("products.is_active = ?", true)
+		if categoryID != "" {
+			if includeDesc {
+				if rootID, err := strconv.ParseUint(categoryID, 10, 32); err == nil && rootID > 0 {
+					if ids, derr := getDescendantCategoryIDs(db, uint(rootID)); derr == nil && len(ids) > 0 {
+						tx = tx.Where("products.category_id IN ?", ids)
+					} else {
+						tx = tx.Where("products.category_id = ?", categoryID)
+					}
+				} else {
+					tx = tx.Where("products.category_id = ?", categoryID)
+				}
+			} else {
+				tx = tx.Where("products.category_id = ?", categoryID)
+			}
+		}
+		if search != "" {
+			tx = applyProductSearchFilter(tx, search)
+		}
+		return tx
+	}
+
+	// 1. Summary & price bucket aggregates in one query.
+	var agg struct {
+		Total    int64
+		OnSale   int64
+		Featured int64
+		InStock  int64
+		B0       int64
+		B1       int64
+		B2       int64
+		B3       int64
+		B4       int64
+	}
+	applyScope(db.Table("products")).Select(`
+		COUNT(*) AS total,
+		COALESCE(SUM(CASE WHEN compare_price IS NOT NULL AND compare_price > price THEN 1 ELSE 0 END), 0) AS on_sale,
+		COALESCE(SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END), 0) AS featured,
+		COALESCE(SUM(CASE WHEN stock_quantity > 0 THEN 1 ELSE 0 END), 0) AS in_stock,
+		COALESCE(SUM(CASE WHEN price > 0 AND price < 50 THEN 1 ELSE 0 END), 0) AS b0,
+		COALESCE(SUM(CASE WHEN price >= 50 AND price < 150 THEN 1 ELSE 0 END), 0) AS b1,
+		COALESCE(SUM(CASE WHEN price >= 150 AND price < 400 THEN 1 ELSE 0 END), 0) AS b2,
+		COALESCE(SUM(CASE WHEN price >= 400 AND price < 1000 THEN 1 ELSE 0 END), 0) AS b3,
+		COALESCE(SUM(CASE WHEN price >= 1000 THEN 1 ELSE 0 END), 0) AS b4
+	`).Scan(&agg)
+
+	p50, p150, p400, p1000 := 50.0, 150.0, 400.0, 1000.0
+	rawBuckets := []ProductPriceBucket{
+		{Key: "0-50", Label: "Under $50", Min: 0, Max: &p50, Count: agg.B0},
+		{Key: "50-150", Label: "$50 – $150", Min: 50, Max: &p150, Count: agg.B1},
+		{Key: "150-400", Label: "$150 – $400", Min: 150, Max: &p400, Count: agg.B2},
+		{Key: "400-1000", Label: "$400 – $1,000", Min: 400, Max: &p1000, Count: agg.B3},
+		{Key: "1000-", Label: "$1,000+", Min: 1000, Max: nil, Count: agg.B4},
+	}
+	priceBuckets := make([]ProductPriceBucket, 0, len(rawBuckets))
+	for _, b := range rawBuckets {
+		if b.Count > 0 {
+			priceBuckets = append(priceBuckets, b)
+		}
+	}
+
+	// 2. Brands
+	brands := make([]ProductFacetOption, 0)
+	applyScope(db.Table("products")).
+		Select("brand AS value, COUNT(*) AS count").
+		Where("brand IS NOT NULL AND TRIM(brand) <> ''").
+		Group("brand").
+		Order("count DESC, brand ASC").
+		Limit(24).
+		Scan(&brands)
+
+	// 3. Engine Type / Power Source / Cylinders from product_attributes
+	var attrRows []struct {
+		Name  string `gorm:"column:attribute_name"`
+		Value string `gorm:"column:attribute_value"`
+		Count int64  `gorm:"column:count"`
+	}
+	applyScope(db.Table("products").Joins("JOIN product_attributes pa ON pa.product_id = products.id")).
+		Select("pa.attribute_name, pa.attribute_value, COUNT(DISTINCT products.id) AS count").
+		Where("pa.attribute_name IN ? AND TRIM(pa.attribute_value) <> ''", []string{"Engine Type", "Power Source", "Cylinders"}).
+		Group("pa.attribute_name, pa.attribute_value").
+		Order("count DESC, pa.attribute_value ASC").
+		Scan(&attrRows)
+
+	engineTypes := make([]ProductFacetOption, 0)
+	powerSources := make([]ProductFacetOption, 0)
+	cylinders := make([]ProductFacetOption, 0)
+	for _, row := range attrRows {
+		if row.Count <= 0 {
+			continue
+		}
+		opt := ProductFacetOption{Value: strings.TrimSpace(row.Value), Count: row.Count}
+		switch row.Name {
+		case "Engine Type":
+			engineTypes = append(engineTypes, opt)
+		case "Power Source":
+			powerSources = append(powerSources, opt)
+		case "Cylinders":
+			cylinders = append(cylinders, opt)
+		}
+	}
+
+	c.JSON(http.StatusOK, models.APIResponse{
+		Success: true,
+		Message: "Product facets retrieved successfully",
+		Data: ProductFacetsResponse{
+			Total:        agg.Total,
+			OnSale:       agg.OnSale,
+			Featured:     agg.Featured,
+			InStock:      agg.InStock,
+			PriceBuckets: priceBuckets,
+			Brands:       brands,
+			EngineTypes:  engineTypes,
+			PowerSources: powerSources,
+			Cylinders:    cylinders,
+		},
+	})
 }

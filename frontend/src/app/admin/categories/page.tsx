@@ -43,6 +43,7 @@ export default function AdminCategoriesPage() {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    image_url: '',
     parent_id: '',
     sort_order: 0,
     is_active: true
@@ -68,7 +69,7 @@ export default function AdminCategoriesPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.categories.lists() });
       queryClient.invalidateQueries({ queryKey: queryKeys.categories.tree() });
       closeDrawer();
-      setFormData({ name: '', description: '', parent_id: '', sort_order: 0, is_active: true });
+      setFormData({ name: '', description: '', image_url: '', parent_id: '', sort_order: 0, is_active: true });
     },
     onError: (error: unknown) => {
       toast.error(getErrorMessage(error, t('categories.toast.createFailed', 'Failed to create category')));
@@ -83,7 +84,7 @@ export default function AdminCategoriesPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.categories.lists() });
       queryClient.invalidateQueries({ queryKey: queryKeys.categories.tree() });
       closeDrawer();
-      setFormData({ name: '', description: '', parent_id: '', sort_order: 0, is_active: true });
+      setFormData({ name: '', description: '', image_url: '', parent_id: '', sort_order: 0, is_active: true });
     },
     onError: (error: unknown) => {
       toast.error(getErrorMessage(error, t('categories.toast.updateFailed', 'Failed to update category')));
@@ -119,6 +120,7 @@ export default function AdminCategoriesPage() {
       setFormData({
         name: editingCategory.name || '',
         description: editingCategory.description || '',
+        image_url: editingCategory.image_url || '',
         parent_id: editingCategory.parent_id ? String(editingCategory.parent_id) : '',
         sort_order: editingCategory.sort_order ?? 0,
         is_active: Boolean(editingCategory.is_active),
@@ -128,7 +130,7 @@ export default function AdminCategoriesPage() {
 
   const openCreate = () => {
     setEditingCategory(null);
-    setFormData({ name: '', description: '', parent_id: '', sort_order: 0, is_active: true });
+    setFormData({ name: '', description: '', image_url: '', parent_id: '', sort_order: 0, is_active: true });
     setDrawerOpen(true);
   };
 
@@ -278,6 +280,7 @@ export default function AdminCategoriesPage() {
         data: {
           name: formData.name,
           description: formData.description,
+          image_url: formData.image_url.trim(),
           parent_id: formData.parent_id ? Number(formData.parent_id) : null,
           sort_order: Number(formData.sort_order) || 0,
           is_active: formData.is_active,
@@ -291,7 +294,7 @@ export default function AdminCategoriesPage() {
         parent_id: formData.parent_id ? Number(formData.parent_id) : null,
         sort_order: Number(formData.sort_order) || 0,
         is_active: formData.is_active,
-        image_url: '',
+        image_url: formData.image_url.trim(),
       });
     }
   };
@@ -672,6 +675,34 @@ export default function AdminCategoriesPage() {
                     className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                     placeholder={locale === 'zh' ? '分类描述…' : 'Category description...'}
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    {locale === 'zh' ? '分类缩略图 URL（用于前台下拉菜单）' : 'Thumbnail Image URL (Mega Menu & Cards)'}
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {formData.image_url.trim() ? (
+                      <img
+                        src={formData.image_url.trim()}
+                        alt=""
+                        className="h-12 w-12 shrink-0 rounded-md border border-gray-200 bg-gray-50 object-contain p-1"
+                      />
+                    ) : null}
+                    <input
+                      type="text"
+                      name="image_url"
+                      value={formData.image_url}
+                      onChange={handleInputChange}
+                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="/uploads/media/..."
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {locale === 'zh'
+                      ? '留空时，前台会自动使用该分类下热门商品的主图作为缩略图。'
+                      : 'Leave empty to automatically use the top active product image in this category.'}
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

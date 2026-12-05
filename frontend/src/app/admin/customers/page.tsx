@@ -15,10 +15,13 @@ interface Customer {
   id: number;
   email: string;
   full_name: string;
+  display_name?: string | null;
   phone?: string;
   company?: string;
   is_active: boolean;
   is_verified: boolean;
+  marketing_opt_in?: boolean;
+  marketing_opt_in_at?: string | null;
   created_at: string;
   last_login_at?: string;
 }
@@ -29,6 +32,7 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [marketingFilter, setMarketingFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -38,6 +42,7 @@ export default function CustomersPage() {
       const params: Record<string, string | number> = { page, page_size: 20 };
       if (searchTerm) params.search = searchTerm;
       if (statusFilter !== 'all') params.status = statusFilter;
+      if (marketingFilter !== 'all') params.marketing = marketingFilter;
 
       const response = await apiClient.get<APIResponse<PaginationResponse<Customer>>>('/admin/customers', { params });
       if (response.data.success) {
@@ -51,7 +56,7 @@ export default function CustomersPage() {
     } finally {
       setLoading(false);
     }
-  }, [locale, page, searchTerm, statusFilter, t]);
+  }, [locale, marketingFilter, page, searchTerm, statusFilter, t]);
 
   useEffect(() => {
     void loadCustomers();
@@ -126,7 +131,7 @@ export default function CustomersPage() {
           </div>
 
           {/* Status Filter */}
-          <div className="w-full sm:w-48">
+          <div className="w-full sm:w-44">
             <select
               value={statusFilter}
               onChange={(e) => {
@@ -135,9 +140,25 @@ export default function CustomersPage() {
               }}
               className="block w-full rounded-md border-gray-300 focus:border-amber-500 focus:ring-amber-500 sm:text-sm"
             >
-              <option value="all">{t('common.all', locale === 'zh' ? '全部' : 'All')}</option>
+              <option value="all">{t('common.all', locale === 'zh' ? '全部状态' : 'All Status')}</option>
               <option value="active">{t('common.active', locale === 'zh' ? '启用' : 'Active')}</option>
               <option value="inactive">{t('common.inactive', locale === 'zh' ? '停用' : 'Inactive')}</option>
+            </select>
+          </div>
+
+          {/* Marketing Consent Filter */}
+          <div className="w-full sm:w-48">
+            <select
+              value={marketingFilter}
+              onChange={(e) => {
+                setMarketingFilter(e.target.value);
+                setPage(1);
+              }}
+              className="block w-full rounded-md border-gray-300 focus:border-amber-500 focus:ring-amber-500 sm:text-sm"
+            >
+              <option value="all">{locale === 'zh' ? '全部推销订阅' : 'All Marketing'}</option>
+              <option value="opted_in">{locale === 'zh' ? '同意推销订阅' : 'Marketing Opt-In'}</option>
+              <option value="not_opted_in">{locale === 'zh' ? '未订阅推销' : 'Not Subscribed'}</option>
             </select>
           </div>
         </div>
@@ -166,6 +187,9 @@ export default function CustomersPage() {
                           {t('common.status', locale === 'zh' ? '状态' : 'Status')}
                         </th>
                         <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">
+                          {locale === 'zh' ? '推销订阅' : 'Marketing'}
+                        </th>
+                        <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">
                           {t('customers.table.registered', locale === 'zh' ? '注册时间' : 'Registered')}
                         </th>
                         <th className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">
@@ -187,7 +211,12 @@ export default function CustomersPage() {
                                 </div>
                               </div>
                               <div className="ml-4">
-                                <div className="font-medium text-gray-900">{customer.full_name}</div>
+                                <div className="font-medium text-gray-900">
+                                  {customer.display_name || customer.full_name}
+                                  {customer.display_name && customer.full_name && customer.display_name !== customer.full_name ? (
+                                    <span className="ml-1.5 text-xs font-normal text-gray-400">({customer.full_name})</span>
+                                  ) : null}
+                                </div>
                                 <div className="text-gray-500">{customer.email}</div>
                               </div>
                             </div>
@@ -207,6 +236,19 @@ export default function CustomersPage() {
                               {customer.is_active
                                 ? t('common.active', locale === 'zh' ? '启用' : 'Active')
                                 : t('common.inactive', locale === 'zh' ? '停用' : 'Inactive')}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-4 text-sm">
+                            <span
+                              className={`inline-flex rounded-full px-2 text-xs font-semibold leading-5 ${
+                                customer.marketing_opt_in
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-gray-100 text-gray-500'
+                              }`}
+                            >
+                              {customer.marketing_opt_in
+                                ? locale === 'zh' ? '已同意' : 'Opted in'
+                                : locale === 'zh' ? '未勾选' : 'No'}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">

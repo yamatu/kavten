@@ -1,4 +1,5 @@
 import type { Category, Product } from '@/types';
+import type { ProductFacets } from '@/services/product.service';
 
 const apiBase = () => `${(process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '')}/api/v1/public`;
 
@@ -140,5 +141,41 @@ export async function getDeals(page = 1, pageSize = 24): Promise<StoreProductPag
     page: data?.page || page,
     page_size: data?.page_size || pageSize,
     total_pages: data?.total_pages || 0,
+  };
+}
+
+export const EMPTY_PRODUCT_FACETS: ProductFacets = {
+  total: 0,
+  on_sale: 0,
+  featured: 0,
+  in_stock: 0,
+  price_buckets: [],
+  brands: [],
+  engine_types: [],
+  power_sources: [],
+  cylinders: [],
+};
+
+export async function getStoreProductFacets(params: {
+  category_id?: string | number;
+  include_descendants?: boolean;
+  search?: string;
+} = {}): Promise<ProductFacets> {
+  const qs = new URLSearchParams();
+  if (params.category_id) qs.set('category_id', String(params.category_id));
+  if (params.include_descendants) qs.set('include_descendants', 'true');
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const data = await getJSON<Partial<ProductFacets>>(`/products/facets${suffix}`, ['all-products']);
+  return {
+    total: data?.total ?? 0,
+    on_sale: data?.on_sale ?? 0,
+    featured: data?.featured ?? 0,
+    in_stock: data?.in_stock ?? 0,
+    price_buckets: data?.price_buckets ?? [],
+    brands: data?.brands ?? [],
+    engine_types: data?.engine_types ?? [],
+    power_sources: data?.power_sources ?? [],
+    cylinders: data?.cylinders ?? [],
   };
 }

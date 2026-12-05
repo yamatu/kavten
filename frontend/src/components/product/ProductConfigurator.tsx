@@ -74,10 +74,13 @@ export default function ProductConfigurator({ variants, selected, onSelect }: Pr
   };
 
   // For single-axis products, show each chip's own price when prices differ.
-  const singleAxisPrice = (value: string) => {
-    if (axes.length !== 1 || !showDelta) return null;
+  // Also shown when a configuration is discounted, with its was-price struck out.
+  const singleAxisVariant = (value: string) => {
+    if (axes.length !== 1) return null;
     const v = parsed.find(({ opts }) => opts[0]?.value === value)?.v;
-    return v ? formatCurrency(v.price) : null;
+    if (!v) return null;
+    const onSale = v.compare_price != null && Number(v.compare_price) > Number(v.price);
+    return showDelta || onSale ? { v, onSale } : null;
   };
 
   const isAvailable = (axis: string, value: string) => {
@@ -99,14 +102,14 @@ export default function ProductConfigurator({ variants, selected, onSelect }: Pr
             {axis.values.map((value) => {
               const isSel = valueOf(axis.name) === value;
               const direct = isAvailable(axis.name, value);
-              const price = singleAxisPrice(value);
+              const pv = singleAxisVariant(value);
               return (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={isSel}
                   onClick={() => choose(axis.name, value)}
-                  className={`rounded-lg border-2 px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                  className={`pdp-chip rounded-lg border-2 px-3 py-2 text-left text-sm font-semibold ${
                     isSel
                       ? 'border-[var(--site-ink)] bg-[var(--site-ink)] text-white'
                       : direct
@@ -115,7 +118,12 @@ export default function ProductConfigurator({ variants, selected, onSelect }: Pr
                   }`}
                 >
                   <span className="block">{value}</span>
-                  {price ? <span className={`block text-xs font-medium ${isSel ? 'text-white/80' : 'text-slate-500'}`}>{price}</span> : null}
+                  {pv ? (
+                    <span className={`block text-xs font-medium ${isSel ? 'text-white/80' : 'text-slate-500'}`}>
+                      {formatCurrency(pv.v.price)}
+                      {pv.onSale ? <s className={`ml-1 ${isSel ? 'text-white/60' : 'text-slate-400'}`}>{formatCurrency(Number(pv.v.compare_price))}</s> : null}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}

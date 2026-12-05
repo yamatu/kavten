@@ -78,6 +78,16 @@ export default async function HomePage({
     const pinnedIds = new Set(pinned.map((p) => p.id));
     return [...pinned, ...localize(shelves[index].data).filter((p) => !pinnedIds.has(p.id))].slice(0, 10);
   };
+  // Hero showcase: curated picks first, topped up to 4 so the thumbnail row is
+  // always complete; only products with a photo, no duplicates.
+  const heroPicks = (() => {
+    const seen = new Set<number>();
+    return [...heroProducts, ...featuredItems, ...gridProducts].filter((p) => {
+      if (!p.image_urls?.length || seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    }).slice(0, 4);
+  })();
   const childCounts = (slug: string) => {
     const node = tree.find((item) => item.slug === slug);
     return Object.fromEntries((node?.children || []).map((child) => [child.slug, child.product_count || 0]));
@@ -113,7 +123,7 @@ export default async function HomePage({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <PublicLayout socialMediaSettings={socialMediaSettings}>
-        <HomeHero t={t} href={href} products={heroProducts} total={all.total} />
+        <HomeHero t={t} href={href} products={heroPicks} total={all.total} />
         <BrandMarquee t={t} href={href} />
         <HomeCategoryTiles t={t} href={href} tree={tree} />
         <FeaturedGrid

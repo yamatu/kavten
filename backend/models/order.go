@@ -36,6 +36,7 @@ type Order struct {
 	ShippingFee        float64     `json:"shipping_fee" gorm:"default:0"`
 	ShippedAt          *time.Time  `json:"shipped_at"`
 	ShippedEmailSentAt *time.Time  `json:"shipped_email_sent_at"`
+	ReviewInviteSentAt *time.Time  `json:"review_invite_sent_at"`
 	SubtotalAmount     float64     `json:"subtotal_amount" gorm:"not null"`             // Amount before discounts
 	DiscountAmount     float64     `json:"discount_amount" gorm:"default:0"`            // Total discount applied
 	TotalAmount        float64     `json:"total_amount" gorm:"not null"`                // Final amount after discounts

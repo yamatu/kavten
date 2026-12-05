@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640" fill="none">
+  <!-- Seamless 640x640 minimalist cartoon engine tile (near parallax plane) -->
+  <g stroke="#1f1b18" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- 1. Cartoon V-Engine Block (top-left) -->
+    <g transform="translate(108 104) rotate(-11)">
+      <!-- Left & right angled cylinder banks -->
+      <path d="M-36 -6 L-24 -30 L-6 -20 L-16 4 Z" fill="#fdebe8"/>
+      <path d="M36 -6 L24 -30 L6 -20 L16 4 Z" fill="#fdebe8"/>
+      <!-- Valve cover caps in brand red tint -->
+      <rect x="-32" y="-33" width="22" height="7" rx="3.5" transform="rotate(28 -21 -29)" fill="#d11b2b" fill-opacity="0.65"/>
+      <rect x="10" y="-33" width="22" height="7" rx="3.5" transform="rotate(-28 21 -29)" fill="#d11b2b" fill-opacity="0.65"/>
+      <!-- Central intake scoop -->
+      <path d="M-11 -22 L-14 -36 L14 -36 L11 -22 Z" fill="#f5c344" fill-opacity="0.7"/>
+      <line x1="-8" y1="-31" x2="8" y2="-31"/>
+      <!-- Crankcase block -->
+      <path d="M-24 2 L24 2 L28 24 C28 28 24 31 20 31 L-20 31 C-24 31 -28 28 -28 24 Z" fill="#ffffff"/>
+      <!-- Pulley wheels & belt -->
+      <circle cx="0" cy="14" r="10" fill="#f5c344" fill-opacity="0.6"/>
+      <circle cx="0" cy="14" r="3.5" fill="#1f1b18"/>
+      <circle cx="-17" cy="12" r="5" fill="#ffffff"/>
+      <circle cx="17" cy="12" r="5" fill="#ffffff"/>
+      <!-- Base mounts -->
+      <path d="M-24 31 L-30 38 M24 31 L30 38"/>
+    </g>
+
+    <!-- 2. Cartoon Piston & Connecting Rod (top-right) -->
+    <g transform="translate(432 118) rotate(15)">
+      <!-- Piston head -->
+      <rect x="-24" y="-36" width="48" height="32" rx="7" fill="#ffffff"/>
+      <!-- Compression rings -->
+      <line x1="-22" y1="-26" x2="22" y2="-26" stroke="#d11b2b"/>
+      <line x1="-22" y1="-19" x2="22" y2="-19"/>
+      <!-- Wrist pin -->
+      <circle cx="0" cy="-11" r="4.5" fill="#f5c344" fill-opacity="0.8"/>
+      <!-- Connecting rod -->
+      <path d="M-5 -6 L-8 24 L8 24 L5 -6 Z" fill="#fdebe8"/>
+      <!-- Big end crank journal -->
+      <circle cx="0" cy="30" r="11" fill="#ffffff"/>
+      <circle cx="0" cy="30" r="5" fill="#d11b2b" fill-opacity="0.65"/>
+      <!-- Cute motion lines -->
+      <path d="M-32 -26 L-32 -14 M32 -26 L32 -14" stroke-dasharray="3 4"/>
+    </g>
+
+    <!-- 3. Stirling Engine with Spoked Flywheel (center) -->
+    <g transform="translate(274 304) rotate(-7)">
+      <!-- Base plate -->
+      <rect x="-42" y="20" width="84" height="10" rx="4" fill="#ffffff"/>
+      <!-- Horizontal heated cylinder -->
+      <rect x="-36" y="-8" width="38" height="20" rx="5" fill="#fdebe8"/>
+      <line x1="-28" y1="-8" x2="-28" y2="12"/>
+      <line x1="-20" y1="-8" x2="-20" y2="12"/>
+      <line x1="-12" y1="-8" x2="-12" y2="12"/>
+      <!-- Tiny spirit lamp & flame -->
+      <rect x="-34" y="13" width="14" height="7" rx="2" fill="#ffffff"/>
+      <path d="M-27 12 C-31 7 -29 2 -27 -1 C-25 2 -23 7 -27 12 Z" fill="#f5c344" fill-opacity="0.85" stroke="#d11b2b"/>
+      <!-- Connecting rod to flywheel -->
+      <line x1="2" y1="2" x2="22" y2="-4" stroke-width="2.6"/>
+      <!-- Spoked flywheel -->
+      <circle cx="24" cy="2" r="18" fill="#ffffff"/>
+      <circle cx="24" cy="2" r="13" fill="none"/>
+      <line x1="24" y1="-11" x2="24" y2="15"/>
+      <line x1="11" y1="2" x2="37" y2="2"/>
+      <circle cx="24" cy="2" r="4.5" fill="#d11b2b" fill-opacity="0.7"/>
+      <!-- Flywheel stand -->
+      <path d="M18 19 L24 6 L30 19"/>
+    </g>
+
+    <!-- 4. Cartoon Turbocharger / Turbine (mid-right) -->
+    <g transform="translate(548 348) rotate(13)">
+      <!-- Snail volute housing -->
+      <path d="M-28 4 C-28 -16 -12 -30 8 -28 C25 -26 34 -12 34 4 C34 22 20 34 2 34 L-26 34 C-30 34 -32 31 -32 27 L-32 16 C-32 12 -28 10 -28 4 Z" fill="#ffffff"/>
+      <!-- Exhaust/intake mouth -->
+      <rect x="-35" y="15" width="12" height="19" rx="3" fill="#f5c344" fill-opacity="0.65"/>
+      <!-- Inner compressor ring -->
+      <circle cx="4" cy="4" r="17" fill="#fdebe8"/>
+      <!-- Curved fan blades -->
+      <path d="M4 4 C10 -4 14 -6 18 -2 M4 4 C12 10 14 14 10 18 M4 4 C-2 12 -6 14 -10 10 M4 4 C-4 -2 -6 -6 -2 -10"/>
+      <circle cx="4" cy="4" r="5" fill="#d11b2b" fill-opacity="0.75"/>
+    </g>
+
+    <!-- 5. Single-Cylinder Finned Engine (bottom-left) -->
+    <g transform="translate(116 492) rotate(9)">
+      <!-- Spark plug on top -->
+      <rect x="-5" y="-42" width="10" height="12" rx="2" fill="#f5c344" fill-opacity="0.75"/>
+      <line x1="0" y1="-46" x2="0" y2="-42"/>
+      <!-- Finned cylinder head -->
+      <rect x="-18" y="-30" width="36" height="28" rx="4" fill="#ffffff"/>
+      <line x1="-22" y1="-23" x2="22" y2="-23"/>
+      <line x1="-22" y1="-16" x2="22" y2="-16"/>
+      <line x1="-22" y1="-9" x2="22" y2="-9"/>
+      <!-- Little exhaust pipe -->
+      <path d="M18 -18 L30 -18 C34 -18 36 -15 36 -11 L36 -4" fill="none"/>
+      <circle cx="36" cy="2" r="2" fill="#1f1b18"/>
+      <!-- Crankcase & flywheel -->
+      <rect x="-22" y="-2" width="44" height="30" rx="9" fill="#fdebe8"/>
+      <circle cx="-2" cy="13" r="11" fill="#ffffff"/>
+      <circle cx="-2" cy="13" r="4" fill="#d11b2b" fill-opacity="0.7"/>
+      <!-- Base -->
+      <line x1="-28" y1="28" x2="28" y2="28"/>
+    </g>
+
+    <!-- 6. Cartoon Steam Boiler Engine (bottom-right) -->
+    <g transform="translate(418 534) rotate(-13)">
+      <!-- Chimney with cute steam curls -->
+      <path d="M-24 -14 L-26 -36 L-12 -36 L-14 -14 Z" fill="#ffffff"/>
+      <rect x="-29" y="-40" width="20" height="5" rx="2.5" fill="#d11b2b" fill-opacity="0.7"/>
+      <path d="M-22 -46 C-26 -50 -20 -55 -16 -52 M-13 -45 C-10 -49 -14 -54 -10 -56" stroke-width="2"/>
+      <!-- Horizontal boiler tank -->
+      <rect x="-32" y="-14" width="56" height="30" rx="14" fill="#f5c344" fill-opacity="0.55"/>
+      <!-- Pressure gauge -->
+      <circle cx="4" cy="-22" r="7" fill="#ffffff"/>
+      <path d="M4 -22 L8 -25" stroke="#d11b2b"/>
+      <line x1="4" y1="-15" x2="4" y2="-14"/>
+      <!-- Side flywheel -->
+      <circle cx="28" cy="4" r="13" fill="#ffffff"/>
+      <circle cx="28" cy="4" r="4" fill="#d11b2b" fill-opacity="0.7"/>
+      <!-- Support legs -->
+      <path d="M-20 16 L-24 27 M14 16 L18 27 M-30 27 L34 27"/>
+    </g>
+
+  </g>
+</svg>

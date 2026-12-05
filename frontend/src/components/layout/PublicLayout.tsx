@@ -2,8 +2,8 @@ import { ReactNode } from 'react';
 import Header from './Header';
 import Footer from './Footer';
 import DeferredPublicWidgets from './DeferredPublicWidgets';
+import EngineParallaxBackdrop from './EngineParallaxBackdrop';
 import type { SocialMediaSettings } from '@/types';
-import FloatingCartButton from '../cart/FloatingCartButton';
 import { CartSidebar } from '../cart/CartSidebar';
 
 interface PublicLayoutProps {
@@ -14,6 +14,7 @@ interface PublicLayoutProps {
 export function PublicLayout({ children, socialMediaSettings }: PublicLayoutProps) {
   return (
     <div className="site-public min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <EngineParallaxBackdrop />
       <a
         href="#main-content"
         className="fixed left-4 top-3 z-[100] -translate-y-20 rounded-md bg-white px-4 py-2 font-semibold text-slate-950 shadow-lg ring-2 ring-[var(--site-primary)] transition-transform focus:translate-y-0"
@@ -25,7 +26,6 @@ export function PublicLayout({ children, socialMediaSettings }: PublicLayoutProp
         {children}
       </main>
       <Footer initialSocialSettings={socialMediaSettings} />
-      <FloatingCartButton />
       <CartSidebar />
       <DeferredPublicWidgets />
     </div>

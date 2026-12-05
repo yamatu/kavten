@@ -141,7 +141,7 @@ export default function ProductVideos({ videos, productName }: { videos: Product
       </h2>
       <div className={videos.length > 1 ? 'grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}>
         <figure className="min-w-0">
-          <div ref={anchorRef} className="relative aspect-video w-full overflow-hidden rounded-xl border-2 border-[var(--site-ink)] bg-black">
+          <div ref={anchorRef} className="pdp-video-frame relative aspect-video w-full overflow-hidden rounded-xl border-2 border-[var(--site-ink)] bg-black">
             {isMini && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-white/80">
                 <span>Playing in the mini player</span>

@@ -2,6 +2,48 @@ import { apiClient } from '@/lib/api';
 import type { APIResponse } from '@/types';
 
 export type ForumStatus = 'pending' | 'approved' | 'rejected' | 'hidden';
+export type ForumPostType = 'discussion' | 'showcase' | 'question' | 'guide';
+
+export interface ForumVideo {
+  url: string;
+  provider: 'youtube' | 'vimeo' | 'bilibili' | string;
+  video_id: string;
+  title: string;
+  thumbnail_url: string;
+  embed_url: string;
+}
+
+export interface ForumPublicConfig {
+  enabled: boolean;
+  posts_need_approval: boolean;
+  replies_need_approval: boolean;
+  guidelines_title: string;
+  guidelines_intro: string;
+  guidelines_rules: string[];
+  guidelines_version: number;
+  require_guidelines_ack: boolean;
+}
+
+export interface ForumSuggestTopic {
+  id: number;
+  slug: string;
+  title: string;
+  post_type: ForumPostType;
+  engine_spec?: string;
+  category_name?: string;
+  category_slug?: string;
+  reply_count: number;
+  like_count: number;
+  cover_image?: string;
+  has_video?: boolean;
+}
+
+export interface ForumSuggestResult {
+  query: string;
+  topics: ForumSuggestTopic[];
+  categories: Array<{ id: number; name: string; slug: string; post_count: number }>;
+  products?: ForumProductHub[];
+}
 
 export interface ForumAuthor {
   id: number;
@@ -22,6 +64,52 @@ export interface ForumCategory {
   post_count: number;
 }
 
+export interface ForumProductRef {
+  id: number;
+  sku: string;
+  slug: string;
+  name: string;
+  price: number;
+  image_url?: string;
+  category?: string;
+}
+
+export interface ForumProductLatestPost {
+  id: number;
+  slug: string;
+  title: string;
+  post_type: ForumPostType;
+  created_at: string;
+}
+
+export interface ForumProductHub extends ForumProductRef {
+  brand?: string;
+  category_name?: string;
+  topic_count: number;
+  reply_count: number;
+  last_activity_at?: string | null;
+  latest_post?: ForumProductLatestPost | null;
+  average_rating?: number;
+  review_count?: number;
+}
+
+export interface ForumProductHubPage {
+  products: ForumProductHub[];
+  total: number;
+  page: number;
+  page_size: number;
+  active_hub_count: number;
+  total_product_topics: number;
+}
+
+export interface ProductDiscussionStats {
+  total: number;
+  question: number;
+  showcase: number;
+  guide: number;
+  discussion: number;
+}
+
 export interface ForumPost {
   id: number;
   category_id: number;
@@ -29,14 +117,23 @@ export interface ForumPost {
   customer_id?: number;
   title: string;
   slug: string;
+  post_type?: ForumPostType;
+  engine_spec?: string;
   content: string;
   excerpt?: string;
   images: string;
   image_list: string[];
+  videos?: string;
+  video_list?: ForumVideo[];
+  has_video?: boolean;
   cover_image?: string;
   product_id?: number | null;
+  product?: ForumProductRef;
   status: ForumStatus;
   reject_reason?: string;
+  review_note?: string;
+  reviewed_by?: number | null;
+  reviewed_at?: string | null;
   is_pinned: boolean;
   is_locked: boolean;
   like_count: number;
@@ -82,18 +179,28 @@ export interface ForumPostPage {
   total: number;
   page: number;
   page_size: number;
+  product_stats?: ProductDiscussionStats;
+  related_posts?: ForumPost[];
 }
 
 export interface ForumPostInput {
   category_id: number;
+  post_type?: ForumPostType;
+  engine_spec?: string;
   title: string;
   content: string;
   images: string[];
+  videos?: ForumVideo[];
   product_id?: number | null;
 }
 
 export function forumTopicPath(post: Pick<ForumPost, 'id' | 'slug'>): string {
   return `/forum/${post.id}-${post.slug || 'topic'}`;
+}
+
+export function forumProductHubPath(product: Pick<ForumProductRef, 'slug' | 'sku' | 'id'>): string {
+  const seg = (product.slug || product.sku || String(product.id)).trim();
+  return `/forum/products/${encodeURIComponent(seg)}`;
 }
 
 /** Parses "/forum/123-some-title" style segments. */
@@ -108,11 +215,74 @@ function unwrap<T>(res: { data: APIResponse<T> }, fallback: string): T {
 }
 
 export const ForumService = {
+  async config(): Promise<ForumPublicConfig> {
+    return unwrap(await apiClient.get<APIResponse<ForumPublicConfig>>('/forum/config'), 'Failed to load forum config');
+  },
+  async suggest(params: { q?: string; category?: string }): Promise<ForumSuggestResult> {
+    return unwrap(await apiClient.get<APIResponse<ForumSuggestResult>>('/forum/suggest', { params }), 'Failed to load suggestions');
+  },
+  async videoPreview(url: string): Promise<ForumVideo> {
+    return unwrap(await apiClient.post<APIResponse<ForumVideo>>('/customer/forum/video-preview', { url }), 'Invalid video link');
+  },
   async categories(): Promise<ForumCategory[]> {
     return (unwrap(await apiClient.get<APIResponse<ForumCategory[]>>('/forum/categories'), 'Failed to load categories')) || [];
   },
-  async posts(params: { category?: string; q?: string; sort?: string; page?: number; page_size?: number; product_id?: number }): Promise<ForumPostPage> {
-    return unwrap(await apiClient.get<APIResponse<ForumPostPage>>('/forum/posts', { params }), 'Failed to load topics');
+  async posts(params: {
+    category?: string;
+    post_type?: string;
+    q?: string;
+    sort?: string;
+    page?: number;
+    page_size?: number;
+    product_id?: number;
+    include_related?: boolean;
+  }): Promise<ForumPostPage> {
+    const query: Record<string, string | number | undefined> = {
+      ...params,
+      include_related: params.include_related ? 'true' : undefined,
+    };
+    return unwrap(await apiClient.get<APIResponse<ForumPostPage>>('/forum/posts', { params: query }), 'Failed to load topics');
+  },
+  async productHubs(params?: {
+    q?: string;
+    only_active?: boolean;
+    sort?: 'active' | 'topics' | 'name' | string;
+    page?: number;
+    page_size?: number;
+    limit?: number;
+  }): Promise<ForumProductHubPage> {
+    const query: Record<string, string | number | undefined> = {
+      q: params?.q || undefined,
+      only_active: params?.only_active === undefined ? undefined : params.only_active ? 'true' : 'false',
+      sort: params?.sort || undefined,
+      page: params?.page,
+      page_size: params?.page_size,
+      limit: params?.limit,
+    };
+    return unwrap(
+      await apiClient.get<APIResponse<ForumProductHubPage>>('/forum/products', { params: query }),
+      'Failed to load product discussions'
+    );
+  },
+  async productHub(idOrSlug: number | string): Promise<ForumProductHub> {
+    return unwrap(
+      await apiClient.get<APIResponse<ForumProductHub>>(`/forum/products/${encodeURIComponent(String(idOrSlug))}`, {
+        silentStatuses: [404],
+      }),
+      'Product not found'
+    );
+  },
+  async searchProducts(q = '', limit = 8): Promise<ForumProductRef[]> {
+    const res = await apiClient.get<APIResponse<ForumProductRef[]>>('/forum/products/search', {
+      params: { q, limit },
+    });
+    return unwrap(res, 'Failed to search products') || [];
+  },
+  async getProductRef(id: number): Promise<ForumProductHub> {
+    return unwrap(
+      await apiClient.get<APIResponse<ForumProductHub>>(`/forum/products/${id}`, { silentStatuses: [404] }),
+      'Product not found'
+    );
   },
   async thread(id: number, countView = false): Promise<ForumThread> {
     return unwrap(
@@ -172,6 +342,12 @@ export interface ForumSettings {
   posts_need_approval: boolean;
   replies_need_approval: boolean;
   blocked_words: string;
+  guidelines_title?: string;
+  guidelines_intro?: string;
+  guidelines_rules?: string;
+  guidelines_version?: number;
+  require_guidelines_ack?: boolean;
+  bump_guidelines_version?: boolean;
 }
 
 export interface ForumReport {
@@ -259,5 +435,8 @@ export const ForumAdminService = {
   },
   async updateMember(id: number, patch: { forum_banned?: boolean; display_name?: string; clear_avatar?: boolean }): Promise<void> {
     await apiClient.put(`/admin/forum/members/${id}`, patch);
+  },
+  async videoPreview(url: string): Promise<ForumVideo> {
+    return unwrap(await apiClient.post<APIResponse<ForumVideo>>('/admin/forum/video-preview', { url }), 'Invalid video link');
   },
 };

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"regexp"
 	"sort"
@@ -261,6 +262,9 @@ func invalidateMerchCaches(reason string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	services.InvalidatePublicCaches(ctx, reason, []string{"/", "/products"})
+	// Product pages are ISR-cached for an hour; refresh them so a new or ended
+	// promotion shows on every product page right away, not an hour later.
+	services.TriggerNextRevalidate(nil, []string{"/", "/products", "/deals"}, true)
 }
 
 func liveWindow(starts, ends *time.Time, now time.Time) bool {
@@ -288,6 +292,7 @@ func applyPublicPricing(db *gorm.DB, resp *ProductResponse) {
 	if resp.Price <= 0 {
 		return
 	}
+	inheritVariantComparePrice(resp)
 	promo, price := services.BestPromotion(db, resp.ID, resp.CategoryID, resp.Brand, resp.Price)
 	if promo == nil {
 		return
@@ -319,6 +324,31 @@ func applyPublicPricing(db *gorm.DB, resp *ProductResponse) {
 		}
 		resp.Variants = vs
 	}
+}
+
+// inheritVariantComparePrice: a sale set on the product itself ("was $399.99,
+// now $199.99") also covers its configurations that have no reference price of
+// their own. Without this the product page selects a configuration and the
+// discount the listing advertised disappears. Every configuration keeps the
+// same saving amount, so the base model shows exactly the advertised discount
+// and upgrades are never overstated. A compare price set on the configuration
+// always wins.
+func inheritVariantComparePrice(resp *ProductResponse) {
+	if resp.ComparePrice == nil || *resp.ComparePrice <= resp.Price || len(resp.Variants) == 0 {
+		return
+	}
+	saving := *resp.ComparePrice - resp.Price
+	vs := make([]models.ProductVariant, len(resp.Variants))
+	copy(vs, resp.Variants)
+	for i := range vs {
+		v := &vs[i]
+		if v.Price <= 0 || (v.ComparePrice != nil && *v.ComparePrice > v.Price) {
+			continue
+		}
+		cp := math.Round((v.Price+saving)*100) / 100
+		v.ComparePrice = &cp
+	}
+	resp.Variants = vs
 }
 
 func cardPreloads(db *gorm.DB) *gorm.DB {

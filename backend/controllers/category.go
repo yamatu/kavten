@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -210,11 +211,197 @@ func (cc *CategoryController) GetCategories(c *gin.Context) {
 		}
 		services.AttachCategoryProductCounts(tree, directCounts)
 	}
+
+	// Fill missing category/subcategory thumbnails from top active product images.
+	attachFallbackCategoryImages(db, tree)
+
+	withPreviews := c.Query("with_previews") == "true" || c.Query("with_previews") == "1"
+	if withPreviews && !flat {
+		attachMegaMenuPreviewProducts(db, tree)
+	}
+
 	if flat {
 		c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Categories retrieved successfully", Data: services.FlattenCategoryTree(tree)})
 		return
 	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Categories retrieved successfully", Data: tree})
+}
+
+func firstImageFromJSON(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "null" {
+		return ""
+	}
+	var urls []string
+	if err := json.Unmarshal([]byte(raw), &urls); err == nil {
+		for _, u := range urls {
+			if trimmed := strings.TrimSpace(u); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return ""
+}
+
+func attachFallbackCategoryImages(db *gorm.DB, tree []services.CategoryNode) {
+	missingIDs := make([]uint, 0)
+	var collectMissing func(nodes []services.CategoryNode)
+	collectMissing = func(nodes []services.CategoryNode) {
+		for _, n := range nodes {
+			if strings.TrimSpace(n.ImageURL) == "" {
+				missingIDs = append(missingIDs, n.ID)
+			}
+			if len(n.Children) > 0 {
+				collectMissing(n.Children)
+			}
+		}
+	}
+	collectMissing(tree)
+	if len(missingIDs) == 0 {
+		return
+	}
+
+	type fallbackRow struct {
+		CategoryID uint
+		ImageURL   string
+		ImageJSON  string
+	}
+	var rows []fallbackRow
+	if err := db.Raw(`
+		SELECT p.category_id AS category_id,
+		       COALESCE((SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC, pi.id ASC LIMIT 1), '') AS image_url,
+		       COALESCE(CAST(p.image_urls AS CHAR), '') AS image_json
+		FROM products p
+		WHERE p.is_active = 1 AND p.category_id IN ?
+		ORDER BY p.is_featured DESC, p.popularity_score DESC, p.view_count DESC, p.id ASC
+	`, missingIDs).Scan(&rows).Error; err != nil {
+		return
+	}
+
+	fallbackMap := make(map[uint]string, len(missingIDs))
+	for _, r := range rows {
+		if _, exists := fallbackMap[r.CategoryID]; exists {
+			continue
+		}
+		img := strings.TrimSpace(r.ImageURL)
+		if img == "" {
+			img = firstImageFromJSON(r.ImageJSON)
+		}
+		if img != "" {
+			fallbackMap[r.CategoryID] = img
+		}
+	}
+	services.AttachCategoryFallbackImages(tree, fallbackMap)
+}
+
+func attachMegaMenuPreviewProducts(db *gorm.DB, tree []services.CategoryNode) {
+	if len(tree) == 0 {
+		return
+	}
+
+	catToRoot := make(map[uint]uint)
+	var mapSubtree func(node services.CategoryNode, rootID uint)
+	mapSubtree = func(node services.CategoryNode, rootID uint) {
+		catToRoot[node.ID] = rootID
+		for _, child := range node.Children {
+			mapSubtree(child, rootID)
+		}
+	}
+	for _, root := range tree {
+		mapSubtree(root, root.ID)
+	}
+
+	type candidateRow struct {
+		ID           uint
+		CategoryID   uint
+		SKU          string
+		Name         string
+		Slug         string
+		Brand        string
+		Price        float64
+		ComparePrice *float64
+		ImageURL     string
+		ImageJSON    string
+	}
+
+	var rows []candidateRow
+	// Fetch top-ranked active products with prices; pick up to 2 per root category
+	// preferring distinct subcategories so showcase cards highlight category breadth.
+	if err := db.Raw(`
+		SELECT p.id, p.category_id, p.sku, p.name, p.slug, COALESCE(p.brand, '') AS brand,
+		       p.price, p.compare_price,
+		       COALESCE((SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC, pi.id ASC LIMIT 1), '') AS image_url,
+		       COALESCE(CAST(p.image_urls AS CHAR), '') AS image_json
+		FROM products p
+		WHERE p.is_active = 1 AND p.price > 0
+		ORDER BY p.is_featured DESC, p.popularity_score DESC, p.view_count DESC, p.id ASC
+		LIMIT 600
+	`).Scan(&rows).Error; err != nil {
+		return
+	}
+
+	previewsByRoot := make(map[uint][]services.CategoryPreviewProduct, len(tree))
+	usedSubcatByRoot := make(map[uint]map[uint]bool, len(tree))
+	secondPass := make(map[uint][]candidateRow)
+
+	for _, r := range rows {
+		rootID, ok := catToRoot[r.CategoryID]
+		if !ok || len(previewsByRoot[rootID]) >= 2 {
+			continue
+		}
+		img := strings.TrimSpace(r.ImageURL)
+		if img == "" {
+			img = firstImageFromJSON(r.ImageJSON)
+		}
+		if img == "" {
+			continue
+		}
+		if usedSubcatByRoot[rootID] == nil {
+			usedSubcatByRoot[rootID] = make(map[uint]bool)
+		}
+		if usedSubcatByRoot[rootID][r.CategoryID] {
+			if len(secondPass[rootID]) < 2 {
+				r.ImageURL = img
+				secondPass[rootID] = append(secondPass[rootID], r)
+			}
+			continue
+		}
+		usedSubcatByRoot[rootID][r.CategoryID] = true
+		previewsByRoot[rootID] = append(previewsByRoot[rootID], services.CategoryPreviewProduct{
+			ID:           r.ID,
+			SKU:          r.SKU,
+			Name:         r.Name,
+			Slug:         r.Slug,
+			Brand:        r.Brand,
+			Price:        r.Price,
+			ComparePrice: r.ComparePrice,
+			ImageURL:     img,
+		})
+	}
+
+	// Fill any root that had <2 distinct subcategories from secondPass
+	for _, root := range tree {
+		if len(previewsByRoot[root.ID]) >= 2 {
+			continue
+		}
+		for _, r := range secondPass[root.ID] {
+			if len(previewsByRoot[root.ID]) >= 2 {
+				break
+			}
+			previewsByRoot[root.ID] = append(previewsByRoot[root.ID], services.CategoryPreviewProduct{
+				ID:           r.ID,
+				SKU:          r.SKU,
+				Name:         r.Name,
+				Slug:         r.Slug,
+				Brand:        r.Brand,
+				Price:        r.Price,
+				ComparePrice: r.ComparePrice,
+				ImageURL:     r.ImageURL,
+			})
+		}
+	}
+
+	services.AttachCategoryPreviewProducts(tree, previewsByRoot)
 }
 
 // GetCategoryByPath resolves a category by nested slug path, e.g. "fanuc-controls/fanuc-power-mate".
@@ -350,8 +537,9 @@ func (cc *CategoryController) ReorderCategories(c *gin.Context) {
 		return
 	}
 
-	services.InvalidatePublicCaches(c.Request.Context(), "category:reorder", nil)
+	services.InvalidatePublicCaches(c.Request.Context(), "category:reorder", []string{"/categories", "/products", "/"})
 	invalidateAISEOCategoryReferences()
+	services.TriggerNextRevalidate(nil, []string{"/categories", "/products", "/"}, true)
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Categories reordered successfully"})
 }
 
@@ -466,10 +654,11 @@ func (cc *CategoryController) CreateCategory(c *gin.Context) {
 		return
 	}
 
-	services.InvalidatePublicCaches(c.Request.Context(), "category:create", nil)
+	services.InvalidatePublicCaches(c.Request.Context(), "category:create", []string{"/categories", "/products", "/"})
 	// The AI SEO prompt embeds the active taxonomy, so a new category must be
 	// visible to the next job immediately rather than after the cache TTL.
 	invalidateAISEOCategoryReferences()
+	services.TriggerNextRevalidate(nil, []string{"/categories", "/products", "/"}, true)
 
 	c.JSON(http.StatusCreated, models.APIResponse{
 		Success: true,
@@ -491,8 +680,8 @@ func (cc *CategoryController) UpdateCategory(c *gin.Context) {
 		return
 	}
 
-	var req models.CategoryCreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var raw map[string]json.RawMessage
+	if err := c.ShouldBindJSON(&raw); err != nil {
 		c.JSON(http.StatusBadRequest, models.APIResponse{
 			Success: false,
 			Message: "Invalid request data",
@@ -522,23 +711,69 @@ func (cc *CategoryController) UpdateCategory(c *gin.Context) {
 		return
 	}
 
-	// Generate new slug if name changed
-	if category.Name != req.Name {
-		baseSlug := utils.GenerateSlug(req.Name)
-		category.Slug = utils.GenerateUniqueSlug(baseSlug, func(s string) bool {
-			var count int64
-			db.Model(&models.Category{}).Where("slug = ? AND id != ?", s, category.ID).Count(&count)
-			return count > 0
-		})
+	// Only overwrite fields explicitly provided in the JSON payload so partial
+	// updates (e.g. sort_order normalization or edits without image_url) never
+	// accidentally wipe existing category data or thumbnails.
+	if val, ok := raw["name"]; ok {
+		var name string
+		if err := json.Unmarshal(val, &name); err != nil || strings.TrimSpace(name) == "" {
+			c.JSON(http.StatusBadRequest, models.APIResponse{
+				Success: false,
+				Message: "Invalid category name",
+				Error:   "invalid_name",
+			})
+			return
+		}
+		name = strings.TrimSpace(name)
+		if category.Name != name {
+			baseSlug := utils.GenerateSlug(name)
+			category.Slug = utils.GenerateUniqueSlug(baseSlug, func(s string) bool {
+				var count int64
+				db.Model(&models.Category{}).Where("slug = ? AND id != ?", s, category.ID).Count(&count)
+				return count > 0
+			})
+		}
+		category.Name = name
 	}
-
-	// Update category
-	category.Name = req.Name
-	category.Description = req.Description
-	category.ImageURL = req.ImageURL
-	category.ParentID = req.ParentID
-	category.SortOrder = req.SortOrder
-	category.IsActive = req.IsActive
+	if val, ok := raw["description"]; ok {
+		var desc string
+		if err := json.Unmarshal(val, &desc); err == nil {
+			category.Description = desc
+		}
+	}
+	if val, ok := raw["image_url"]; ok {
+		var img string
+		if err := json.Unmarshal(val, &img); err == nil {
+			category.ImageURL = strings.TrimSpace(img)
+		}
+	}
+	if val, ok := raw["parent_id"]; ok {
+		trimmed := strings.TrimSpace(string(val))
+		if trimmed == "null" || trimmed == `""` {
+			category.ParentID = nil
+		} else {
+			var pid uint
+			if err := json.Unmarshal(val, &pid); err == nil {
+				if pid == 0 {
+					category.ParentID = nil
+				} else if pid != category.ID {
+					category.ParentID = &pid
+				}
+			}
+		}
+	}
+	if val, ok := raw["sort_order"]; ok {
+		var sortOrder int
+		if err := json.Unmarshal(val, &sortOrder); err == nil {
+			category.SortOrder = sortOrder
+		}
+	}
+	if val, ok := raw["is_active"]; ok {
+		var isActive bool
+		if err := json.Unmarshal(val, &isActive); err == nil {
+			category.IsActive = isActive
+		}
+	}
 
 	if err := db.Save(&category).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
@@ -549,8 +784,9 @@ func (cc *CategoryController) UpdateCategory(c *gin.Context) {
 		return
 	}
 
-	services.InvalidatePublicCaches(c.Request.Context(), "category:update", nil)
+	services.InvalidatePublicCaches(c.Request.Context(), "category:update", []string{"/categories", "/products", "/"})
 	invalidateAISEOCategoryReferences()
+	services.TriggerNextRevalidate(nil, []string{"/categories", "/products", "/"}, true)
 
 	c.JSON(http.StatusOK, models.APIResponse{
 		Success: true,

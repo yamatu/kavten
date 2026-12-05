@@ -63,50 +63,6 @@ function mapReturnFees(policy: CommercePolicySetting): string {
     : 'https://schema.org/ReturnFeesCustomerResponsibility';
 }
 
-/**
- * Parse a free-form lead time ("4-5 DAYS", "1 WEEK") into a bounded day count
- * so a BackOrder offer can publish a deterministic validFrom.
- */
-function parseLeadTimeDays(raw?: string, fallbackDays = 7): number {
-  const text = String(raw || '').trim().toLowerCase();
-  if (!text) return fallbackDays;
-  const weekMatch = text.match(/(\d+)\s*(?:-\s*(\d+))?\s*(?:weeks?|wks?)\b/);
-  if (weekMatch) {
-    const weeks = Number(weekMatch[2] || weekMatch[1]);
-    if (Number.isFinite(weeks) && weeks > 0) return Math.min(Math.max(weeks * 7, 1), 90);
-  }
-  const dayMatch = text.match(/(\d+)\s*(?:-\s*(\d+))?\s*(?:days?|d)\b/);
-  if (dayMatch) {
-    const days = Number(dayMatch[2] || dayMatch[1]);
-    if (Number.isFinite(days) && days > 0) return Math.min(Math.max(days, 1), 90);
-  }
-  return fallbackDays;
-}
-
-/**
- * An ISO timestamp for when a back-ordered item is expected to ship. The base
- * date is supplied by the server so SSR HTML and hydration stay identical.
- */
-function computeBackOrderValidFrom(leadTime?: string, referenceDate?: string): string {
-  const days = parseLeadTimeDays(leadTime, 7);
-  const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(referenceDate || '').trim());
-  let baseYear: number;
-  let baseMonth: number;
-  let baseDay: number;
-  if (parsed) {
-    baseYear = Number(parsed[1]);
-    baseMonth = Number(parsed[2]) - 1;
-    baseDay = Number(parsed[3]);
-  } else {
-    const now = new Date();
-    baseYear = now.getUTCFullYear();
-    baseMonth = now.getUTCMonth();
-    baseDay = now.getUTCDate();
-  }
-  const target = new Date(Date.UTC(baseYear, baseMonth, baseDay + days));
-  return `${target.toISOString().slice(0, 10)}T00:00:00Z`;
-}
-
 function mapConditionType(condition?: string): string {
   switch (condition) {
     case 'refurbished':
@@ -186,7 +142,7 @@ function toJsonLd(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PUBLIC_SITE_URL, contentLocale, commercePolicy, referenceDate }: ProductSEOProps) {
+export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PUBLIC_SITE_URL, contentLocale, commercePolicy }: ProductSEOProps) {
   const { locale, t, href } = usePublicI18n();
   const policy = resolvePolicy(commercePolicy);
   const productPath = `/products/${productPathSegment(product)}`;
@@ -208,7 +164,6 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
   const highPrice = variantPrices.length > 1 ? Math.max(...variantPrices) : product.price;
   const destinationCountries = commercePolicyDestinationCountries(policy);
   const returnCountry = normalizeText(policy.return_policy_country) || 'US';
-  const leadTime = normalizeText(product.lead_time) || policy.default_lead_time;
   const fallbackCountries = destinationCountries.length > 0 ? destinationCountries : DEFAULT_MERCHANT_COUNTRIES;
   const schemaLocale = contentLocale || locale;
   const localeConfig = typeof Intl !== 'undefined'
@@ -299,14 +254,11 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
       // A promotional price is only valid until the promotion ends.
       ...(product.promotion?.ends_at ? { "priceValidUntil": String(product.promotion.ends_at).slice(0, 10) } : {}),
       "itemCondition": mapConditionType(product.condition_type),
+      // Sold-out items cannot be ordered (checkout rejects them), so they are
+      // published as OutOfStock rather than BackOrder.
       "availability": product.stock_quantity > 0
         ? "https://schema.org/InStock"
-        : "https://schema.org/BackOrder",
-      // BackOrder offers need validFrom; without it Rich Results reports the
-      // offer as incomplete.
-      ...(product.stock_quantity <= 0
-        ? { "validFrom": computeBackOrderValidFrom(leadTime, referenceDate) }
-        : {}),
+        : "https://schema.org/OutOfStock",
       "seller": {
         "@type": "Organization",
         "@id": `${baseUrl}/#organization`,

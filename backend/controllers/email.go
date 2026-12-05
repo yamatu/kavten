@@ -537,10 +537,11 @@ func getAliMailMailboxClient() (*services.AliMailClient, string, error) {
 
 type broadcastRequest struct {
 	Subject string `json:"subject" binding:"required"`
-	HTML    string `json:"html" binding:"required"`
-	Text    string `json:"text"`
-	TestTo  string `json:"test_to"` // optional email
-	Limit   int    `json:"limit"`
+	HTML        string `json:"html" binding:"required"`
+	Text        string `json:"text"`
+	TestTo      string `json:"test_to"` // optional email
+	Limit       int    `json:"limit"`
+	OnlyOptedIn *bool  `json:"only_opted_in"` // defaults to true to respect marketing consent
 }
 
 const maxMarketingRecipients = 500
@@ -602,8 +603,16 @@ func (ec *EmailController) Broadcast(c *gin.Context) {
 		return
 	}
 
+	onlyOptedIn := true
+	if req.OnlyOptedIn != nil {
+		onlyOptedIn = *req.OnlyOptedIn
+	}
+
 	var customers []models.Customer
 	q := db.Model(&models.Customer{}).Where("is_active = ?", true)
+	if onlyOptedIn {
+		q = q.Where("marketing_opt_in = ?", true)
+	}
 	if err := q.Order("id ASC").Find(&customers).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to load customers", Error: err.Error()})
 		return
@@ -632,9 +641,15 @@ func (ec *EmailController) Broadcast(c *gin.Context) {
 		seen[to] = struct{}{}
 		considered++
 
+		displayName := cust.FullName
+		if cust.DisplayName != nil && strings.TrimSpace(*cust.DisplayName) != "" {
+			displayName = strings.TrimSpace(*cust.DisplayName)
+		}
 		html := strings.ReplaceAll(req.HTML, "{{full_name}}", cust.FullName)
+		html = strings.ReplaceAll(html, "{{display_name}}", displayName)
 		html = strings.ReplaceAll(html, "{{email}}", cust.Email)
 		text := strings.ReplaceAll(req.Text, "{{full_name}}", cust.FullName)
+		text = strings.ReplaceAll(text, "{{display_name}}", displayName)
 		text = strings.ReplaceAll(text, "{{email}}", cust.Email)
 
 		headers := map[string]string{

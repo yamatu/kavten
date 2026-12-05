@@ -111,6 +111,7 @@ func main() {
 	// Background jobs (best-effort)
 	services.StartCloudflareAutoPurgeScheduler()
 	services.StartAnalyticsCleanupScheduler()
+	services.StartStockNotificationScheduler()
 	services.StartVisitorLogWriter()
 
 	// Get host and port from environment

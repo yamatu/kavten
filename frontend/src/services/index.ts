@@ -14,6 +14,8 @@ import { BackupService as BackupServiceDefault } from './backup.service';
 import { CacheService as CacheServiceDefault } from './cache.service';
 import { HotlinkService as HotlinkServiceDefault } from './hotlink.service';
 import { PayPalService as PayPalServiceDefault } from './paypal.service';
+import { PaymentMethodService as PaymentMethodServiceDefault } from './payment-method.service';
+import { SiteNavService as SiteNavServiceDefault } from './site-nav.service';
 import { EmailService as EmailServiceDefault } from './email.service';
 import { ShippingRateService as ShippingRateServiceDefault } from './shipping-rate.service';
 import { AnalyticsService as AnalyticsServiceDefault } from './analytics.service';
@@ -43,6 +45,8 @@ export const BackupService = BackupServiceDefault;
 export const CacheService = CacheServiceDefault;
 export const HotlinkService = HotlinkServiceDefault;
 export const PayPalService = PayPalServiceDefault;
+export const PaymentMethodService = PaymentMethodServiceDefault;
+export const SiteNavService = SiteNavServiceDefault;
 export const EmailService = EmailServiceDefault;
 export const ShippingRateService = ShippingRateServiceDefault;
 export const AnalyticsService = AnalyticsServiceDefault;
@@ -57,6 +61,17 @@ export const CommercePolicyService = CommercePolicyServiceDefault;
 export const ProductSpecService = ProductSpecServiceDefault;
 
 // Export types
+export type {
+  SiteNavConfig,
+  SiteNavItem,
+  SiteNavIconKey,
+  SiteNavPlacement,
+} from './site-nav.service';
+export type {
+  PaymentMethodPublic,
+  PaymentMethodAdminConfig,
+  UpdatePaymentMethodItem,
+} from './payment-method.service';
 export type { ProductFilters } from './product.service';
 export type { OrderCreateRequest, OrderFilters, PaymentRequest } from './order.service';
 export type { UserCreateRequest, UserUpdateRequest, UserFilters } from './user.service';

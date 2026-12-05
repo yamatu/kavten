@@ -174,13 +174,15 @@ func (ac *ForumAdminController) DeleteCategory(c *gin.Context) {
 
 type adminPostView struct {
 	models.ForumPost
-	Author       adminAuthorInfo `json:"author"`
-	ImageList    []string        `json:"image_list"`
-	OpenReports  int64           `json:"open_reports"`
-	PendingReply int64           `json:"pending_replies"`
+	Author       adminAuthorInfo     `json:"author"`
+	ImageList    []string            `json:"image_list"`
+	VideoList    []models.ForumVideo `json:"video_list"`
+	Product      *ForumProductRef    `json:"product,omitempty"`
+	OpenReports  int64               `json:"open_reports"`
+	PendingReply int64               `json:"pending_replies"`
 }
 
-// GET /admin/forum/posts?status=&q=&category_id=&page=
+// GET /admin/forum/posts?status=&q=&category_id=&product_id=&page=
 func (ac *ForumAdminController) ListPosts(c *gin.Context) {
 	db := config.GetDB()
 	page, size := pageParams(c)
@@ -190,6 +192,9 @@ func (ac *ForumAdminController) ListPosts(c *gin.Context) {
 	}
 	if cid, _ := strconv.Atoi(c.Query("category_id")); cid > 0 {
 		q = q.Where("category_id = ?", cid)
+	}
+	if pid, _ := strconv.Atoi(c.Query("product_id")); pid > 0 {
+		q = q.Where("product_id = ?", pid)
 	}
 	if kw := strings.TrimSpace(c.Query("q")); kw != "" {
 		like := "%" + kw + "%"
@@ -203,14 +208,18 @@ func (ac *ForumAdminController) ListPosts(c *gin.Context) {
 	var posts []models.ForumPost
 	q.Preload("Category").Order("CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC").Offset((page - 1) * size).Limit(size).Find(&posts)
 
-	ids, cust := []uint{}, []uint{}
+	ids, cust, pids := []uint{}, []uint{}, []uint{}
 	for _, p := range posts {
 		ids = append(ids, p.ID)
 		if p.CustomerID != nil {
 			cust = append(cust, *p.CustomerID)
 		}
+		if p.ProductID != nil && *p.ProductID > 0 {
+			pids = append(pids, *p.ProductID)
+		}
 	}
 	authors := loadAdminAuthors(db, cust)
+	prodRefs := loadForumProductRefs(db, pids)
 	reportCounts, pendingCounts := map[uint]int64{}, map[uint]int64{}
 	if len(ids) > 0 {
 		type row struct {
@@ -230,8 +239,19 @@ func (ac *ForumAdminController) ListPosts(c *gin.Context) {
 	}
 	out := make([]adminPostView, 0, len(posts))
 	for _, p := range posts {
-		out = append(out, adminPostView{ForumPost: p, Author: adminAuthorFor(authors, p.CustomerID), ImageList: forumParseImages(p.Images),
-			OpenReports: reportCounts[p.ID], PendingReply: pendingCounts[p.ID]})
+		var prod *ForumProductRef
+		if p.ProductID != nil {
+			prod = prodRefs[*p.ProductID]
+		}
+		out = append(out, adminPostView{
+			ForumPost:    p,
+			Author:       adminAuthorFor(authors, p.CustomerID),
+			ImageList:    forumParseImages(p.Images),
+			VideoList:    forumParseVideos(p.Videos),
+			Product:      prod,
+			OpenReports:  reportCounts[p.ID],
+			PendingReply: pendingCounts[p.ID],
+		})
 	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{"posts": out, "total": total, "page": page, "page_size": size}})
 }
@@ -272,23 +292,38 @@ func (ac *ForumAdminController) GetPost(c *gin.Context) {
 	}
 	var reports []models.ForumReport
 	db.Where("target_type = ? AND target_id = ? AND status = ?", "post", post.ID, "open").Find(&reports)
+	var prod *ForumProductRef
+	if post.ProductID != nil && *post.ProductID > 0 {
+		prod = loadForumProductRefs(db, []uint{*post.ProductID})[*post.ProductID]
+	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{
-		"post":    adminPostView{ForumPost: post, Author: adminAuthorFor(authors, post.CustomerID), ImageList: forumParseImages(post.Images), OpenReports: int64(len(reports))},
+		"post": adminPostView{
+			ForumPost:   post,
+			Author:      adminAuthorFor(authors, post.CustomerID),
+			ImageList:   forumParseImages(post.Images),
+			VideoList:   forumParseVideos(post.Videos),
+			Product:     prod,
+			OpenReports: int64(len(reports)),
+		},
 		"replies": rv,
 		"reports": reports,
 	}})
 }
 
 type adminPostInput struct {
-	CategoryID   *uint     `json:"category_id"`
-	Title        *string   `json:"title"`
-	Content      *string   `json:"content"`
-	Images       *[]string `json:"images"`
-	ProductID    *uint     `json:"product_id"`
-	Status       *string   `json:"status"`
-	RejectReason *string   `json:"reject_reason"`
-	IsPinned     *bool     `json:"is_pinned"`
-	IsLocked     *bool     `json:"is_locked"`
+	CategoryID   *uint                `json:"category_id"`
+	PostType     *string              `json:"post_type"`
+	EngineSpec   *string              `json:"engine_spec"`
+	Title        *string              `json:"title"`
+	Content      *string              `json:"content"`
+	Images       *[]string            `json:"images"`
+	Videos       *[]models.ForumVideo `json:"videos"`
+	ProductID    *uint                `json:"product_id"`
+	Status       *string              `json:"status"`
+	RejectReason *string              `json:"reject_reason"`
+	ReviewNote   *string              `json:"review_note"`
+	IsPinned     *bool                `json:"is_pinned"`
+	IsLocked     *bool                `json:"is_locked"`
 }
 
 func adminImages(in []string) []string {
@@ -320,8 +355,36 @@ func (ac *ForumAdminController) CreatePost(c *gin.Context) {
 	if in.Images != nil {
 		imgs = adminImages(*in.Images)
 	}
-	post := models.ForumPost{CategoryID: *in.CategoryID, AdminUserID: adminUserID(c), Title: title, Slug: forumSlugify(title), Content: content,
-		Images: forumImagesJSON(imgs), ProductID: in.ProductID, Status: models.ForumStatusApproved}
+	vids := []models.ForumVideo{}
+	if in.Videos != nil {
+		validated, vmsg := forumValidVideos(*in.Videos)
+		if vmsg != "" {
+			forumBadRequest(c, vmsg)
+			return
+		}
+		vids = validated
+	}
+	postType := models.ForumPostTypeDiscussion
+	if in.PostType != nil && models.ValidForumPostType(strings.ToLower(strings.TrimSpace(*in.PostType))) {
+		postType = strings.ToLower(strings.TrimSpace(*in.PostType))
+	}
+	engineSpec := ""
+	if in.EngineSpec != nil {
+		engineSpec = forumExcerpt(forumCleanText(*in.EngineSpec), 150)
+	}
+	post := models.ForumPost{
+		CategoryID:  *in.CategoryID,
+		AdminUserID: adminUserID(c),
+		PostType:    postType,
+		EngineSpec:  engineSpec,
+		Title:       title,
+		Slug:        forumSlugify(title),
+		Content:     content,
+		Images:      forumImagesJSON(imgs),
+		Videos:      forumVideosJSON(vids),
+		ProductID:   in.ProductID,
+		Status:      models.ForumStatusApproved,
+	}
 	if in.IsPinned != nil {
 		post.IsPinned = *in.IsPinned
 	}
@@ -371,6 +434,23 @@ func (ac *ForumAdminController) UpdatePost(c *gin.Context) {
 	if in.Images != nil {
 		upd["images"] = forumImagesJSON(adminImages(*in.Images))
 	}
+	if in.Videos != nil {
+		validated, vmsg := forumValidVideos(*in.Videos)
+		if vmsg != "" {
+			forumBadRequest(c, vmsg)
+			return
+		}
+		upd["videos"] = forumVideosJSON(validated)
+	}
+	if in.PostType != nil && models.ValidForumPostType(strings.ToLower(strings.TrimSpace(*in.PostType))) {
+		upd["post_type"] = strings.ToLower(strings.TrimSpace(*in.PostType))
+	}
+	if in.EngineSpec != nil {
+		upd["engine_spec"] = forumExcerpt(forumCleanText(*in.EngineSpec), 150)
+	}
+	if in.ReviewNote != nil {
+		upd["review_note"] = forumExcerpt(forumCleanText(*in.ReviewNote), 480)
+	}
 	if in.ProductID != nil {
 		if *in.ProductID == 0 {
 			upd["product_id"] = nil
@@ -384,6 +464,11 @@ func (ac *ForumAdminController) UpdatePost(c *gin.Context) {
 			return
 		}
 		upd["status"] = *in.Status
+		now := time.Now()
+		upd["reviewed_at"] = &now
+		if uid := adminUserID(c); uid != nil {
+			upd["reviewed_by"] = *uid
+		}
 	}
 	if in.RejectReason != nil {
 		upd["reject_reason"] = forumExcerpt(*in.RejectReason, 480)
@@ -418,7 +503,20 @@ func (ac *ForumAdminController) BulkPostStatus(c *gin.Context) {
 		return
 	}
 	db := config.GetDB()
-	res := db.Model(&models.ForumPost{}).Where("id IN ?", in.IDs).Updates(map[string]interface{}{"status": in.Status, "reject_reason": forumExcerpt(in.RejectReason, 480)})
+	now := time.Now()
+	upd := map[string]interface{}{
+		"status":        in.Status,
+		"reject_reason": forumExcerpt(in.RejectReason, 480),
+		"reviewed_at":   &now,
+	}
+	if uid := adminUserID(c); uid != nil {
+		upd["reviewed_by"] = *uid
+	}
+	res := db.Model(&models.ForumPost{}).Where("id IN ?", in.IDs).Updates(upd)
+	if in.Status != models.ForumStatusPending {
+		db.Model(&models.ForumReport{}).Where("target_type = ? AND target_id IN ? AND status = ?", "post", in.IDs, "open").
+			Updates(map[string]interface{}{"status": "resolved", "resolved_at": &now})
+	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Updated", Data: gin.H{"updated": res.RowsAffected}})
 }
 
@@ -647,10 +745,15 @@ func (ac *ForumAdminController) UpdateSettings(c *gin.Context) {
 	db := config.GetDB()
 	s := loadForumSetting(db)
 	var in struct {
-		Enabled             *bool   `json:"enabled"`
-		PostsNeedApproval   *bool   `json:"posts_need_approval"`
-		RepliesNeedApproval *bool   `json:"replies_need_approval"`
-		BlockedWords        *string `json:"blocked_words"`
+		Enabled               *bool   `json:"enabled"`
+		PostsNeedApproval     *bool   `json:"posts_need_approval"`
+		RepliesNeedApproval   *bool   `json:"replies_need_approval"`
+		BlockedWords          *string `json:"blocked_words"`
+		GuidelinesTitle       *string `json:"guidelines_title"`
+		GuidelinesIntro       *string `json:"guidelines_intro"`
+		GuidelinesRules       *string `json:"guidelines_rules"`
+		RequireGuidelinesAck  *bool   `json:"require_guidelines_ack"`
+		BumpGuidelinesVersion bool    `json:"bump_guidelines_version"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		forumBadRequest(c, "Invalid request")
@@ -668,6 +771,25 @@ func (ac *ForumAdminController) UpdateSettings(c *gin.Context) {
 	if in.BlockedWords != nil {
 		s.BlockedWords = strings.TrimSpace(*in.BlockedWords)
 	}
+	if in.GuidelinesTitle != nil {
+		s.GuidelinesTitle = forumExcerpt(strings.TrimSpace(*in.GuidelinesTitle), 120)
+	}
+	if in.GuidelinesIntro != nil {
+		s.GuidelinesIntro = forumExcerpt(strings.TrimSpace(*in.GuidelinesIntro), 380)
+	}
+	if in.GuidelinesRules != nil {
+		s.GuidelinesRules = strings.TrimSpace(*in.GuidelinesRules)
+	}
+	if in.RequireGuidelinesAck != nil {
+		s.RequireGuidelinesAck = *in.RequireGuidelinesAck
+	}
+	if in.BumpGuidelinesVersion {
+		if s.GuidelinesVersion < 1 {
+			s.GuidelinesVersion = 1
+		}
+		s.GuidelinesVersion++
+	}
+	normalizeForumSettingDefaults(&s)
 	db.Save(&s)
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Settings saved", Data: s})
 }

@@ -1,15 +1,18 @@
 'use client';
 
 import StoreProductCard from '@/components/store/StoreProductCard';
-import { useState, useEffect } from 'react';
+import ViewModeSwitch from '@/components/store/ViewModeSwitch';
+import CatalogFiltersSidebar, {
+  countActiveCatalogFilters,
+  type CatalogFilterValues,
+} from '@/components/store/CatalogFiltersSidebar';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ProductService } from '@/services/product.service';
-import { CategoryService } from '@/services/category.service';
+import { ProductService, type ProductFacets } from '@/services/product.service';
 import { queryKeys } from '@/lib/react-query';
-import ProductFilters from '@/components/products/ProductFilters';
 import Pagination from '@/components/common/Pagination';
 import LoadingSpinner from '@/components/common/LoadingSpinner';
 import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, hasProductPrice, productPathSegment } from '@/lib/utils';
@@ -17,27 +20,30 @@ import { useCartStore } from '@/store/cart.store';
 import {
   AdjustmentsHorizontalIcon,
   FunnelIcon,
-  Squares2X2Icon,
-  ListBulletIcon,
   ShoppingCartIcon,
   EyeIcon,
   MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
-import { localizeCategoryContent, localizeProductContent } from '@/lib/i18n/content';
+import { localizeProductContent } from '@/lib/i18n/content';
 import type { Category, PaginationResponse, Product } from '@/types';
 import { categoryFiltersFromParams, sameCategoryFilters, type CategoryProductFilters } from '@/lib/category-listing';
+import { useScrollTopOnPageChange } from '@/hooks/useScrollTopOnPageChange';
 
 interface CategoryProductsClientProps {
   category: Category;
   initialSearchParams: { [key: string]: string | string[] | undefined };
   initialPage?: PaginationResponse<Product>;
+  initialFacets: ProductFacets;
+  seoContent?: ReactNode;
 }
 
 export default function CategoryProductsClient({
   category,
   initialSearchParams,
   initialPage,
+  initialFacets,
+  seoContent,
 }: CategoryProductsClientProps) {
   const router = useRouter();
   const { locale, t, href } = usePublicI18n();
@@ -63,12 +69,6 @@ export default function CategoryProductsClient({
     staleTime: 5 * 60 * 1000,
   });
 
-  // Fetch all categories for filters
-  const { data: categoriesResponse } = useQuery({
-    queryKey: queryKeys.categories.all(),
-    queryFn: () => CategoryService.getCategories(),
-  });
-
   const products = (productsResponse?.data || []).map((product) => localizeProductContent(product, locale));
   const pagination = productsResponse ? {
     page: productsResponse.page,
@@ -76,7 +76,23 @@ export default function CategoryProductsClient({
     total: productsResponse.total,
     total_pages: productsResponse.total_pages
   } : null;
-  const categories = (categoriesResponse || []).map((item) => localizeCategoryContent(item, locale));
+
+  const sidebarValues: CatalogFilterValues = {
+    brand: filters.brand,
+    min_price: filters.min_price,
+    max_price: filters.max_price,
+    on_sale: filters.on_sale,
+    in_stock: filters.in_stock,
+    is_featured: filters.is_featured,
+    engine_type: filters.engine_type,
+    power_source: filters.power_source,
+    cylinders: filters.cylinders,
+  };
+  const activeFilterCount = countActiveCatalogFilters(sidebarValues);
+
+  // Back to the top after a page change; filter/sort changes stay in place.
+  const { page: currentFilterPage, ...filtersWithoutPage } = filters;
+  useScrollTopOnPageChange(currentFilterPage, JSON.stringify(filtersWithoutPage));
 
   // Update URL when filters change
   const updateURL = (newFilters: typeof filters) => {
@@ -142,10 +158,18 @@ export default function CategoryProductsClient({
       sort_dir: 'desc',
       min_price: '',
       max_price: '',
+      brand: '',
+      on_sale: '',
+      in_stock: '',
+      is_featured: '',
+      engine_type: '',
+      power_source: '',
+      cylinders: '',
       search: '',
       is_active: 'true'
     };
     setFilters(clearedFilters);
+    setShowFilters(false);
     const base = href(`/categories/${category.path || category.slug}`);
     router.push(base, { scroll: false });
   };
@@ -155,7 +179,7 @@ export default function CategoryProductsClient({
     addItem(product, 1);
   };
 
-  const hasActiveFilters = !!(filters.min_price || filters.max_price || filters.search);
+  const hasActiveFilters = activeFilterCount > 0 || !!filters.search;
 
   if (error) {
     return (
@@ -170,100 +194,110 @@ export default function CategoryProductsClient({
   }
 
   return (
-    <div>
-      {/* Toolbar */}
-      <div className="site-toolbar mb-6 p-3 sm:p-4">
-        <div className="flex flex-col gap-3 sm:gap-4">
-          {/* Top row */}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:items-center">
-            <div className="min-w-0">
-              <span className="text-sm text-slate-700">
-                {pagination ? (
-                  <>Showing {((pagination.page - 1) * pagination.page_size) + 1}-{Math.min(pagination.page * pagination.page_size, pagination.total)} of {pagination.total} products</>
-                ) : (
-                  <>{t('common.loading')}</>
-                )}
-                {hasActiveFilters && <span className="text-slate-500"> (filtered)</span>}
-              </span>
-            </div>
+    <div className="mt-3 grid grid-cols-1 gap-6 sm:mt-5 lg:mt-6 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      {/* Desktop Sticky Content Filters Sidebar */}
+      <aside className="hidden min-w-0 lg:block lg:sticky lg:top-28">
+        <CatalogFiltersSidebar
+          facets={initialFacets}
+          values={sidebarValues}
+          onChange={(patch) => handleFilterChange(patch)}
+          onClearAll={clearFilters}
+          className="kv-filters-scroll max-h-[calc(100vh-8rem)] overflow-y-auto"
+        />
+      </aside>
 
-            {/* View Mode */}
-            <div className="flex items-center overflow-hidden rounded-md border border-slate-300 bg-white">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`site-icon-toggle ${viewMode === 'grid' ? 'site-icon-toggle-active' : ''}`}
-                title={t('products.gridView')}
-                aria-label={t('products.gridView')}
-              >
-                <Squares2X2Icon className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`site-icon-toggle ${viewMode === 'list' ? 'site-icon-toggle-active' : ''}`}
-                title={t('products.listView')}
-                aria-label={t('products.listView')}
-              >
-                <ListBulletIcon className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+      <section className="min-w-0">
+      {/* Compact Single-Row Toolbar */}
+      <div className="site-toolbar mb-3.5 px-3 py-2 sm:mb-5 sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          {/* Left: Sort, mobile-only Filters trigger & inline count */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none sm:gap-2.5">
+            <select
+              value={sortValue}
+              onChange={handleSortChange}
+              className="site-select min-w-0 flex-1 px-2.5 py-1.5 text-xs font-semibold sm:w-auto sm:flex-none sm:px-3 sm:text-sm"
+            >
+              <option value="name">{t('products.sortNameAsc')}</option>
+              <option value="name_desc">{t('products.sortNameDesc')}</option>
+              <option value="price_asc">{t('products.sortPriceAsc')}</option>
+              <option value="price_desc">{t('products.sortPriceDesc')}</option>
+              <option value="created_at">{t('products.sortNewest')}</option>
+            </select>
 
-          {/* Bottom row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 sm:flex-none">
-              <select
-                value={sortValue}
-                onChange={handleSortChange}
-                className="site-select min-w-0 flex-1 px-3 py-2 text-sm sm:flex-none"
-              >
-                <option value="name">{t('products.sortNameAsc')}</option>
-                <option value="name_desc">{t('products.sortNameDesc')}</option>
-                <option value="price_asc">{t('products.sortPriceAsc')}</option>
-                <option value="price_desc">{t('products.sortPriceDesc')}</option>
-                <option value="created_at">{t('products.sortNewest')}</option>
-              </select>
-
+            <div className="shrink-0 lg:hidden">
               <button
+                type="button"
                 onClick={() => setShowFilters(!showFilters)}
-                className="site-secondary-action px-4 py-2 text-sm"
+                className="site-secondary-action px-3 py-1.5 text-xs sm:px-3.5 sm:text-sm"
               >
-                <AdjustmentsHorizontalIcon className="h-4 w-4 mr-2" />
+                <AdjustmentsHorizontalIcon className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Filters
-                {hasActiveFilters && (
-                  <span className="ml-2 site-chip">
-                    Active
+                {activeFilterCount > 0 ? (
+                  <span className="ml-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[var(--site-primary)] px-1 text-[10px] font-extrabold text-white">
+                    {activeFilterCount}
                   </span>
-                )}
+                ) : null}
               </button>
             </div>
 
-            <div className="ml-auto flex min-w-0 items-center gap-3">
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="site-link-accent text-sm"
-                >
-                  Clear all filters
-                </button>
+            <span className="hidden text-xs font-medium text-slate-500 lg:inline">
+              {pagination ? (
+                <>Showing {((pagination.page - 1) * pagination.page_size) + 1}-{Math.min(pagination.page * pagination.page_size, pagination.total)} of {pagination.total}</>
+              ) : (
+                <>{t('common.loading')}</>
               )}
-              {pagination && (
-                <div className="text-sm text-slate-500">
-                  Page {pagination.page} of {pagination.total_pages}
-                </div>
-              )}
-            </div>
+              {hasActiveFilters && <> (filtered)</>}
+            </span>
           </div>
+
+          {/* Right: Clear, Page info & prominent Grid/List toggle */}
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+            {hasActiveFilters && (
+              <button
+                onClick={clearFilters}
+                className="site-link-accent text-xs sm:text-sm"
+              >
+                Clear all
+              </button>
+            )}
+            {pagination && (
+              <span className="hidden text-xs font-semibold text-slate-500 md:inline">
+                Page {pagination.page} of {pagination.total_pages}
+              </span>
+            )}
+            <ViewModeSwitch
+              value={viewMode}
+              onChange={setViewMode}
+              gridLabel={t('products.gridView')}
+              listLabel={t('products.listView')}
+            />
+          </div>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-slate-500 lg:hidden">
+          <span className="truncate">
+            {pagination ? (
+              <>Showing {((pagination.page - 1) * pagination.page_size) + 1}-{Math.min(pagination.page * pagination.page_size, pagination.total)} of {pagination.total} products</>
+            ) : (
+              <>{t('common.loading')}</>
+            )}
+          </span>
+          {pagination && (
+            <span className="shrink-0 md:hidden">
+              Page {pagination.page}/{pagination.total_pages}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Filters Panel */}
+      {/* Mobile Filters Panel */}
       {showFilters && (
-        <div className="site-panel p-6 mb-6">
-          <ProductFilters
-            filters={filters}
-            categories={categories}
-            onFilterChange={handleFilterChange}
-            showCategoryFilter={false}
+        <div className="mb-4 lg:hidden">
+          <CatalogFiltersSidebar
+            facets={initialFacets}
+            values={sidebarValues}
+            onChange={(patch) => handleFilterChange(patch)}
+            onClearAll={clearFilters}
+            onClose={() => setShowFilters(false)}
           />
         </div>
       )}
@@ -276,7 +310,7 @@ export default function CategoryProductsClient({
       ) : products.length > 0 ? (
         <>
           {viewMode === 'grid' ? (
-            <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+            <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4 lg:gap-5">
               {products.map((product, index) => (
                 <StoreProductCard key={product.id} product={product} priority={index < 4} />
               ))}
@@ -351,7 +385,7 @@ export default function CategoryProductsClient({
 
           {/* Pagination */}
           {pagination && pagination.total_pages > 1 && (
-            <div className="flex justify-center">
+            <div className="site-toolbar px-3.5 py-2.5 sm:px-5 sm:py-3">
               <Pagination
                 currentPage={pagination.page}
                 totalPages={pagination.total_pages}
@@ -380,6 +414,8 @@ export default function CategoryProductsClient({
           )}
         </div>
       )}
+      {seoContent}
+      </section>
     </div>
   );
 }

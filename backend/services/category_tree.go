@@ -7,6 +7,19 @@ import (
 	"time"
 )
 
+// CategoryPreviewProduct is a compact product summary returned on top-level
+// category nodes when `?with_previews=1` is requested for storefront mega-menus.
+type CategoryPreviewProduct struct {
+	ID           uint     `json:"id"`
+	SKU          string   `json:"sku"`
+	Name         string   `json:"name"`
+	Slug         string   `json:"slug"`
+	Brand        string   `json:"brand,omitempty"`
+	Price        float64  `json:"price"`
+	ComparePrice *float64 `json:"compare_price,omitempty"`
+	ImageURL     string   `json:"image_url,omitempty"`
+}
+
 // CategoryNode is a JSON-friendly representation of Category with computed path and deep children.
 // It intentionally omits heavy product relations while retaining lightweight translations.
 type CategoryNode struct {
@@ -21,11 +34,12 @@ type CategoryNode struct {
 	IsActive    bool   `json:"is_active"`
 	// ProductCount is the number of active products in this node and all of
 	// its descendants. Populated by AttachCategoryProductCounts.
-	ProductCount int64                        `json:"product_count"`
-	CreatedAt    time.Time                    `json:"created_at"`
-	UpdatedAt    time.Time                    `json:"updated_at"`
-	Translations []models.CategoryTranslation `json:"translations,omitempty"`
-	Children     []CategoryNode               `json:"children,omitempty"`
+	ProductCount    int64                        `json:"product_count"`
+	CreatedAt       time.Time                    `json:"created_at"`
+	UpdatedAt       time.Time                    `json:"updated_at"`
+	Translations    []models.CategoryTranslation `json:"translations,omitempty"`
+	Children        []CategoryNode               `json:"children,omitempty"`
+	PreviewProducts []CategoryPreviewProduct     `json:"preview_products,omitempty"`
 }
 
 // categorySort sorts categories by sort_order then name.
@@ -124,5 +138,40 @@ func AttachCategoryProductCounts(tree []CategoryNode, directCounts map[uint]int6
 	}
 	for index := range tree {
 		walk(&tree[index])
+	}
+}
+
+// AttachCategoryFallbackImages populates empty ImageURL fields from direct
+// category product thumbnails or the first descendant that has an image.
+func AttachCategoryFallbackImages(tree []CategoryNode, fallbackImages map[uint]string) {
+	var walk func(node *CategoryNode) string
+	walk = func(node *CategoryNode) string {
+		firstChildImg := ""
+		for index := range node.Children {
+			childImg := walk(&node.Children[index])
+			if firstChildImg == "" && childImg != "" {
+				firstChildImg = childImg
+			}
+		}
+		if strings.TrimSpace(node.ImageURL) == "" {
+			if img := strings.TrimSpace(fallbackImages[node.ID]); img != "" {
+				node.ImageURL = img
+			} else if firstChildImg != "" {
+				node.ImageURL = firstChildImg
+			}
+		}
+		return strings.TrimSpace(node.ImageURL)
+	}
+	for index := range tree {
+		walk(&tree[index])
+	}
+}
+
+// AttachCategoryPreviewProducts attaches showcase products to top-level nodes.
+func AttachCategoryPreviewProducts(tree []CategoryNode, previewsByRoot map[uint][]CategoryPreviewProduct) {
+	for index := range tree {
+		if items, ok := previewsByRoot[tree[index].ID]; ok && len(items) > 0 {
+			tree[index].PreviewProducts = items
+		}
 	}
 }

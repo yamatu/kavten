@@ -1,9 +1,21 @@
 import type { ProductFilters } from '@/services/product.service';
 import { normalizeProductPageSize } from '@/lib/product-listing';
 
-export type CategoryProductFilters = Required<Pick<ProductFilters, 'page' | 'page_size' | 'category_id' | 'include_descendants' | 'sort_by' | 'sort_dir' | 'search' | 'is_active'>> & {
+export type CategoryProductFilters = Required<
+  Pick<
+    ProductFilters,
+    'page' | 'page_size' | 'category_id' | 'include_descendants' | 'sort_by' | 'sort_dir' | 'search' | 'is_active'
+  >
+> & {
   min_price: string;
   max_price: string;
+  brand: string;
+  on_sale: string;
+  in_stock: string;
+  is_featured: string;
+  engine_type: string;
+  power_source: string;
+  cylinders: string;
 };
 
 type ParamReader = (key: string) => string | null;
@@ -33,6 +45,13 @@ export function categoryFiltersFromParams(
     sort_dir: get('sort_dir') === 'asc' ? 'asc' : 'desc',
     min_price: get('min_price') || '',
     max_price: get('max_price') || '',
+    brand: get('brand') || '',
+    on_sale: get('on_sale') === 'true' ? 'true' : '',
+    in_stock: get('in_stock') === 'true' ? 'true' : '',
+    is_featured: get('is_featured') === 'true' ? 'true' : '',
+    engine_type: get('engine_type') || '',
+    power_source: get('power_source') || '',
+    cylinders: get('cylinders') || '',
     search: get('search') || '',
     is_active: 'true',
   };

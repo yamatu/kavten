@@ -35,6 +35,7 @@ func SetupRoutes(r *gin.Engine) {
 	contactHandler := handlers.NewContactHandler(db)
 	couponController := &controllers.CouponController{}
 	merchController := &controllers.MerchandisingController{}
+	stockNotifyController := &controllers.StockNotificationController{}
 	customerController := &controllers.CustomerController{}
 	forumController := &controllers.ForumController{}
 	forumAdminController := &controllers.ForumAdminController{}
@@ -50,6 +51,8 @@ func SetupRoutes(r *gin.Engine) {
 	hotlinkController := &controllers.HotlinkController{}
 	payPalController := &controllers.PayPalController{}
 	payPalPaymentController := &controllers.PayPalPaymentController{}
+	paymentMethodController := &controllers.PaymentMethodController{}
+	siteNavController := &controllers.SiteNavController{}
 	socialLinksController := &controllers.SocialLinksController{}
 	analyticsController := &controllers.AnalyticsController{}
 	newsController := &controllers.NewsController{}
@@ -101,6 +104,7 @@ func SetupRoutes(r *gin.Engine) {
 			// Products (public read access) - cached
 			public.GET("/products", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:products:"), productController.GetProducts)
 			// Key prefix sits under "cache:public:products:" so product mutations clear it too.
+			public.GET("/products/facets", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:products:facets:"), productController.GetProductFacets)
 			public.GET("/products/sitemap", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:products:sitemap:"), productController.GetProductSitemapEntries)
 			// Retired product URLs resolve here so the frontend can answer 301.
 			public.GET("/products/slug-redirect", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:product_redirect:"), productController.GetProductSlugRedirect)
@@ -117,6 +121,8 @@ func SetupRoutes(r *gin.Engine) {
 			public.GET("/shipping/free-countries", shippingRateController.PublicFreeShippingCountries)
 
 			// Product detail endpoints are also cached (same TTL as product list)
+			// Back-in-stock email signup for sold-out products (never cached).
+			public.POST("/products/:id/stock-notify", middleware.IPRateLimit("stock_notify", 10, time.Hour), stockNotifyController.Subscribe)
 			public.GET("/products/:id", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:product:"), productController.GetProduct)
 			public.GET("/products/sku", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:product_sku_query:"), productController.GetProductBySKUQuery) // query param: sku=...
 			public.GET("/products/sku/:sku", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:product_sku:"), productController.GetProductBySKU)       // legacy: path param
@@ -146,6 +152,8 @@ func SetupRoutes(r *gin.Engine) {
 
 			// PayPal (public config)
 			public.GET("/paypal/config", payPalController.GetPublicConfig)
+			public.GET("/payment-methods", middleware.CachePublicGET(middleware.CacheTTLHomepage(), "cache:public:payment_methods:"), paymentMethodController.GetPublic)
+			public.GET("/site-nav", middleware.CachePublicGET(middleware.CacheTTLHomepage(), "cache:public:site_nav:"), siteNavController.GetPublic)
 			public.GET("/turnstile/config", turnstileController.GetPublicConfig)
 			public.GET("/social-links", socialLinksController.GetPublicConfig)
 
@@ -168,13 +176,25 @@ func SetupRoutes(r *gin.Engine) {
 			public.GET("/merchandising/home-products", middleware.CachePublicGET(middleware.CacheTTLProducts(), "cache:public:products:merch_home:"), merchController.GetHomeProducts)
 
 			public.GET("/commerce-policy", middleware.CachePublicGET(middleware.CacheTTLHomepage(), "cache:public:commerce_policy:"), commercePolicyController.GetPublicSettings)
+
+			// Guest verified-buyer reviews (order # + email 6-digit code) & signed review invite links
+			public.POST("/reviews/guest/request-code", middleware.IPRateLimit("review_guest_code", 10, time.Minute), reviewController.GuestRequestCode)
+			public.POST("/reviews/guest/submit", middleware.IPRateLimit("review_guest_submit", 10, time.Minute), reviewController.GuestSubmitReview)
+			public.POST("/reviews/images", middleware.IPRateLimit("review_public_image", 20, time.Hour), reviewController.PublicUploadReviewImage)
+			public.GET("/reviews/invite/:token", middleware.IPRateLimit("review_invite_read", 60, time.Minute), reviewController.GetReviewInvite)
+			public.POST("/reviews/invite/:token", middleware.IPRateLimit("review_invite_submit", 15, time.Minute), reviewController.SubmitReviewInvite)
 		}
 
 		// Community forum (public read; viewer-specific "liked" flags, so not cached)
 		forum := v1.Group("/forum")
 		forum.Use(middleware.OptionalCustomerAuth(), middleware.IPRateLimit("forum_read", 300, time.Minute))
 		{
+			forum.GET("/config", forumController.PublicConfig)
+			forum.GET("/suggest", forumController.Suggest)
 			forum.GET("/categories", forumController.Categories)
+			forum.GET("/products", forumController.ListProductHubs)
+			forum.GET("/products/search", forumController.SearchProducts)
+			forum.GET("/products/:id", forumController.GetProductRef)
 			forum.GET("/posts", forumController.ListPosts)
 			forum.GET("/posts/:id", forumController.GetPost)
 			forum.GET("/sitemap", forumController.Sitemap)
@@ -478,6 +498,7 @@ func SetupRoutes(r *gin.Engine) {
 				orders.GET("/:id", orderController.GetOrder)
 				orders.PUT("/:id", orderController.UpdateOrder)
 				orders.PUT("/:id/status", orderController.UpdateOrderStatus)
+				orders.POST("/:id/review-invite", reviewController.AdminSendReviewInvite)
 				orders.POST("/:id/refund", orderController.RefundOrder)
 				orders.POST("/:id/refund/:refundID/sync", orderController.SyncRefund)
 				orders.DELETE("/:id", orderController.DeleteOrder)
@@ -588,6 +609,22 @@ func SetupRoutes(r *gin.Engine) {
 				paypal.PUT("/settings", payPalController.UpdateSettings)
 			}
 
+			// Storefront payment methods registry & display ordering (admin only)
+			paymentMethods := admin.Group("/payment-methods")
+			paymentMethods.Use(middleware.AdminOnly())
+			{
+				paymentMethods.GET("", paymentMethodController.GetAdmin)
+				paymentMethods.PUT("", paymentMethodController.UpdateAdmin)
+			}
+
+			// Storefront header navigation links (editor or admin)
+			siteNav := admin.Group("/site-nav")
+			siteNav.Use(middleware.EditorOrAdmin())
+			{
+				siteNav.GET("", siteNavController.GetAdmin)
+				siteNav.PUT("", siteNavController.UpdateAdmin)
+			}
+
 			// Social links and Organization identity signals (admin only)
 			socialLinks := admin.Group("/social-links")
 			socialLinks.Use(middleware.AdminOnly())
@@ -628,6 +665,7 @@ func SetupRoutes(r *gin.Engine) {
 			{
 				reviews.GET("", reviewController.AdminListReviews)
 				reviews.POST("", reviewController.AdminCreateReview)
+				reviews.POST("/images", reviewController.AdminUploadReviewImage)
 				reviews.POST("/bulk-status", reviewController.AdminBulkStatus)
 				reviews.PUT("/:id", reviewController.AdminUpdateReview)
 				reviews.DELETE("/:id", middleware.AdminOnly(), reviewController.AdminDeleteReview)
@@ -756,6 +794,16 @@ func SetupRoutes(r *gin.Engine) {
 			}
 
 			// Marketing: promotions, announcement bar / popup, homepage picks, category board.
+			// Back-in-stock notification queue.
+			stockNotify := admin.Group("/stock-notifications")
+			stockNotify.Use(middleware.EditorOrAdmin())
+			{
+				stockNotify.GET("", stockNotifyController.AdminList)
+				stockNotify.POST("/send", stockNotifyController.AdminSend)
+				stockNotify.POST("/:id/retry", stockNotifyController.AdminRetry)
+				stockNotify.DELETE("/:id", stockNotifyController.AdminDelete)
+			}
+
 			merch := admin.Group("/merchandising")
 			merch.Use(middleware.EditorOrAdmin())
 			{
@@ -813,6 +861,7 @@ func SetupRoutes(r *gin.Engine) {
 				forumAdmin.PUT("/reports/:id/resolve", forumAdminController.ResolveReport)
 				forumAdmin.GET("/settings", forumAdminController.GetSettings)
 				forumAdmin.PUT("/settings", forumAdminController.UpdateSettings)
+				forumAdmin.POST("/video-preview", forumController.VideoPreview)
 				forumAdmin.PUT("/members/:id", forumAdminController.UpdateMember)
 			}
 
@@ -871,6 +920,7 @@ func SetupRoutes(r *gin.Engine) {
 				customerProtected.POST("/forum/like", middleware.IPRateLimit("forum_like", 300, time.Hour), forumController.ToggleLike)
 				customerProtected.POST("/forum/report", middleware.IPRateLimit("forum_report", 30, time.Hour), forumController.Report)
 				customerProtected.POST("/forum/images", middleware.IPRateLimit("forum_image", 60, time.Hour), forumController.UploadImage)
+				customerProtected.POST("/forum/video-preview", middleware.IPRateLimit("forum_video_preview", 30, time.Minute), forumController.VideoPreview)
 
 				// Customer orders
 				customerProtected.GET("/orders", orderController.GetMyOrders)
@@ -879,6 +929,7 @@ func SetupRoutes(r *gin.Engine) {
 				// Product reviews (verified buyers only, moderated before publishing)
 				customerProtected.GET("/reviews", reviewController.GetMyReviews)
 				customerProtected.GET("/reviews/eligibility", reviewController.GetEligibility)
+				customerProtected.POST("/reviews/images", middleware.IPRateLimit("review_image", 20, time.Hour), reviewController.UploadReviewImage)
 				customerProtected.POST("/reviews", middleware.IPRateLimit("review_create", 10, time.Hour), reviewController.CreateReview)
 
 				// Ticket/Support system

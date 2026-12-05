@@ -19,6 +19,7 @@ export function CartSidebar() {
     removeItem,
     clearCart,
   } = useCart();
+  const hasSoldOut = items.some((item) => Number(item.product.stock_quantity) <= 0);
   useRefreshCartPrices(isOpen);
 
   return (
@@ -146,6 +147,9 @@ export function CartSidebar() {
                                       <p className="mt-1 text-sm text-gray-500">
                                         SKU: {item.product.sku}
                                       </p>
+                                      {Number(item.product.stock_quantity) <= 0 ? (
+                                        <p className="mt-1 text-xs font-bold text-[var(--site-primary)]">Sold out – remove to check out</p>
+                                      ) : null}
                                     </div>
                                     
                                     <div className="flex flex-1 items-end justify-between text-sm">
@@ -199,7 +203,12 @@ export function CartSidebar() {
                         <p className="mt-0.5 text-sm text-gray-500">
                           Shipping calculated at checkout.
                         </p>
-                        <div className="mt-6 space-y-3">
+                        {hasSoldOut ? (
+                          <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-[var(--site-primary)]">
+                            Some items are sold out. Remove them to check out.
+                          </p>
+                        ) : null}
+                        <div className={`mt-6 space-y-3 ${hasSoldOut ? 'pointer-events-none opacity-40' : ''}`} aria-disabled={hasSoldOut || undefined}>
                           <Link
                             href="/checkout/guest"
                             className="site-primary-action site-buy-action px-6 py-3 text-base"

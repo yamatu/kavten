@@ -288,9 +288,10 @@ func sendResendEmail(db *gorm.DB, s *models.EmailSetting, opts EmailSendOptions)
 type VerificationPurpose string
 
 const (
-	PurposeRegister   VerificationPurpose = "register"
-	PurposeReset      VerificationPurpose = "reset"
-	PurposeAdminReset VerificationPurpose = "admin_reset"
+	PurposeRegister    VerificationPurpose = "register"
+	PurposeReset       VerificationPurpose = "reset"
+	PurposeAdminReset  VerificationPurpose = "admin_reset"
+	PurposeGuestReview VerificationPurpose = "guest_review"
 )
 
 func GenerateVerificationCode() (string, error) {
@@ -312,7 +313,7 @@ func CreateAndSendVerificationCode(db *gorm.DB, email string, purpose Verificati
 	if !s.Enabled {
 		return errors.New("email is disabled")
 	}
-	if !s.VerificationEnabled {
+	if purpose != PurposeGuestReview && !s.VerificationEnabled {
 		return errors.New("email verification is disabled")
 	}
 
@@ -358,20 +359,23 @@ func CreateAndSendVerificationCode(db *gorm.DB, email string, purpose Verificati
 	subject := "Your Kavten verification code"
 	if purpose == PurposeReset || purpose == PurposeAdminReset {
 		subject = "Reset your Kavten password"
+	} else if purpose == PurposeGuestReview {
+		subject = "Verify your Kavten order to post a review"
 	}
 
 	text := fmt.Sprintf(
-		"Kavten\n\nYour verification code is: %s\n\nThis code expires in %d minutes.\nIf you did not request this, you can ignore this email.\n\n--\nKavten Spare Parts\n",
+		"Kavten\n\nYour verification code is: %s\n\nThis code expires in %d minutes.\nIf you did not request this, you can ignore this email.\n\n--\nKavten — Working Model Engines & Community\n",
 		code, expMin,
 	)
 	html := fmt.Sprintf(
-		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;line-height:1.5;color:#111\">"+
-			"<h2 style=\"margin:0 0 12px 0\">Kavten Verification Code</h2>"+
-			"<p style=\"margin:0 0 14px 0\">Use the code below to continue:</p>"+
-			"<div style=\"font-size:28px;font-weight:700;letter-spacing:6px;background:#fff8e1;border:1px solid #fde68a;border-radius:10px;padding:14px 18px;display:inline-block\">%s</div>"+
-			"<p style=\"margin:14px 0 0 0;font-size:13px;color:#555\">Expires in %d minutes. If you did not request this, you can ignore this email.</p>"+
-			"<hr style=\"border:none;border-top:1px solid #eee;margin:18px 0\"/>"+
-			"<div style=\"font-size:12px;color:#777\">Kavten Spare Parts</div>"+
+		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;line-height:1.55;color:#1f1b18;background:#fbf7f0;border:2px solid #1f1b18;border-radius:16px;padding:24px\">"+
+			"<div style=\"font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#d11b2b;margin-bottom:8px\">Kavten Workshop</div>"+
+			"<h2 style=\"margin:0 0 12px 0;font-size:22px;color:#1f1b18\">Your Verification Code</h2>"+
+			"<p style=\"margin:0 0 16px 0;font-size:14px;color:#575049\">Enter the 6-digit code below to continue:</p>"+
+			"<div style=\"font-size:30px;font-weight:800;letter-spacing:8px;background:#ffffff;border:2px solid #1f1b18;border-radius:12px;padding:14px 20px;display:inline-block;color:#1f1b18\">%s</div>"+
+			"<p style=\"margin:16px 0 0 0;font-size:13px;color:#665d54\">Expires in %d minutes. If you did not request this, you can safely ignore this email.</p>"+
+			"<hr style=\"border:none;border-top:1px solid #e6dccd;margin:20px 0\"/>"+
+			"<div style=\"font-size:12px;color:#665d54\">Kavten — Working Model Engines &amp; Community</div>"+
 			"</div>",
 		code, expMin,
 	)
@@ -380,7 +384,47 @@ func CreateAndSendVerificationCode(db *gorm.DB, email string, purpose Verificati
 		"X-Entity-Ref-ID": fmt.Sprintf("verify:%s:%d", string(purpose), rec.ID),
 	}
 
-	return SendEmail(db, EmailSendOptions{To: normalizedEmail, Subject: subject, Text: text, HTML: html, Headers: headers})
+	if sendErr := SendEmail(db, EmailSendOptions{To: normalizedEmail, Subject: subject, Text: text, HTML: html, Headers: headers}); sendErr != nil {
+		// Remove unsent code so the resend throttle does not lock out a user after a transient mail error.
+		_ = db.Delete(&rec).Error
+		return sendErr
+	}
+	return nil
+}
+
+// SendWelcomeEmail sends a lightweight greeting when a new member registers
+// (only called when admin has enabled email delivery).
+func SendWelcomeEmail(db *gorm.DB, toEmail string, displayName string) error {
+	to := strings.ToLower(strings.TrimSpace(toEmail))
+	if to == "" {
+		return nil
+	}
+	name := strings.TrimSpace(displayName)
+	if name == "" {
+		name = "Builder"
+	}
+	subject := "Welcome to the Kavten Community!"
+	text := fmt.Sprintf(
+		"Hi %s,\n\nWelcome to Kavten! Your account is ready — you can now share builds and start discussions in our Community Forum, track orders, and customize your builder profile anytime.\n\nHappy building,\nKavten — Working Model Engines & Community\n",
+		name,
+	)
+	html := fmt.Sprintf(
+		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;line-height:1.6;color:#1f1b18;background:#fbf7f0;border:2px solid #1f1b18;border-radius:16px;padding:24px\">"+
+			"<div style=\"font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#d11b2b;margin-bottom:8px\">Kavten Builders Club</div>"+
+			"<h2 style=\"margin:0 0 12px 0;font-size:22px;color:#1f1b18\">Welcome to Kavten, %s!</h2>"+
+			"<p style=\"margin:0 0 14px 0;font-size:14px;color:#575049\">Your account is all set. Jump into the Community Forum to share engine runs, ask tuning questions, or keep track of your model engine orders.</p>"+
+			"<hr style=\"border:none;border-top:1px solid #e6dccd;margin:20px 0\"/>"+
+			"<div style=\"font-size:12px;color:#665d54\">Kavten — Working Model Engines &amp; Community</div>"+
+			"</div>",
+		strings.ReplaceAll(strings.ReplaceAll(name, "<", "&lt;"), ">", "&gt;"),
+	)
+	return SendEmail(db, EmailSendOptions{
+		To:      to,
+		Subject: subject,
+		Text:    text,
+		HTML:    html,
+		Headers: map[string]string{"X-Entity-Ref-ID": "welcome:" + to},
+	})
 }
 
 // MaxVerificationAttempts is the number of failed tries allowed per code.
@@ -488,4 +532,72 @@ func GetDecryptedAliMailClientSecret(setting *models.EmailSetting) (string, erro
 		return "", errors.New("alimail secret is not configured")
 	}
 	return secret, nil
+}
+
+// BuildReviewInviteEmail builds a Kavten-styled email inviting a verified buyer
+// to rate the items in their order via a signed one-click link.
+func BuildReviewInviteEmail(siteURL string, order models.Order, inviteURL string) (string, string, string) {
+	name := strings.TrimSpace(order.CustomerName)
+	if name == "" {
+		name = "Builder"
+	}
+	esc := func(s string) string {
+		r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;")
+		return r.Replace(s)
+	}
+
+	itemNames := make([]string, 0, len(order.Items))
+	itemHTML := strings.Builder{}
+	for _, it := range order.Items {
+		title := ""
+		if it.Product != nil && strings.TrimSpace(it.Product.Name) != "" {
+			title = strings.TrimSpace(it.Product.Name)
+		} else {
+			title = fmt.Sprintf("Item #%d", it.ProductID)
+		}
+		itemNames = append(itemNames, title)
+		itemHTML.WriteString("<li style=\"margin:6px 0;font-size:14px;color:#1f1b18;font-weight:600\">")
+		itemHTML.WriteString(esc(title))
+		itemHTML.WriteString("</li>")
+	}
+
+	firstItem := "your Kavten model"
+	if len(itemNames) > 0 {
+		firstItem = itemNames[0]
+		if len(firstItem) > 64 {
+			firstItem = firstItem[:64] + "..."
+		}
+	}
+
+	subject := fmt.Sprintf("How is %s running? Share a verified review", firstItem)
+	text := fmt.Sprintf(
+		"Hi %s,\n\nThanks for ordering from Kavten (Order %s)!\n\nWe'd love to hear how your build is going. Because your order is verified, you can leave a Verified Buyer review in one click — no account required:\n\n%s\n\nItems in your order:\n- %s\n\nNeed tuning tips or want to show off your first start? Visit our Model Engine Forum anytime at %s/forum.\n\nHappy building,\nKavten — Working Model Engines & Community\n",
+		name,
+		order.OrderNumber,
+		inviteURL,
+		strings.Join(itemNames, "\n- "),
+		strings.TrimRight(siteURL, "/"),
+	)
+
+	html := fmt.Sprintf(
+		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:580px;margin:0 auto;line-height:1.6;color:#1f1b18;background:#fbf7f0;border:2px solid #1f1b18;border-radius:16px;padding:24px\">"+
+			"<div style=\"font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#d11b2b;margin-bottom:8px\">Kavten Verified Buyer Review</div>"+
+			"<h2 style=\"margin:0 0 12px 0;font-size:22px;color:#1f1b18\">How is your build going, %s?</h2>"+
+			"<p style=\"margin:0 0 14px 0;font-size:14px;color:#575049\">Thanks for your Kavten order <strong>%s</strong>! Your honest feedback helps fellow makers choose the right engine kit and tuning setup.</p>"+
+			"<div style=\"background:#ffffff;border:1.5px solid #e6dccd;border-radius:12px;padding:14px 18px;margin:16px 0\">"+
+			"<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#665d54;margin-bottom:6px\">Items in your order</div>"+
+			"<ul style=\"margin:0;padding-left:18px\">%s</ul>"+
+			"</div>"+
+			"<p style=\"margin:20px 0\"><a href=\"%s\" style=\"display:inline-block;background:#d11b2b;color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:999px;border:2px solid #1f1b18\">Rate Your Order (No Login Needed)</a></p>"+
+			"<p style=\"margin:14px 0 0 0;font-size:13px;color:#665d54\">Have assembly questions or want to share a cold-start video? Drop by our <a href=\"%s/forum\" style=\"color:#d11b2b;font-weight:700\">Model Engine Forum</a>.</p>"+
+			"<hr style=\"border:none;border-top:1px solid #e6dccd;margin:20px 0\"/>"+
+			"<div style=\"font-size:12px;color:#665d54\">Kavten — Working Model Engines &amp; Community</div>"+
+			"</div>",
+		esc(name),
+		esc(order.OrderNumber),
+		itemHTML.String(),
+		esc(inviteURL),
+		esc(strings.TrimRight(siteURL, "/")),
+	)
+	return subject, text, html
 }

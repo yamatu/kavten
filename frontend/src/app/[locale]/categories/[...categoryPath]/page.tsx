@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
+import type { CSSProperties } from 'react';
+import Image from 'next/image';
 import { notFound, permanentRedirect } from 'next/navigation';
 import PublicLayout from '@/components/layout/PublicLayout';
 import CategoryProductsClient from '@/components/categories/CategoryProductsClient';
 import { toCardProducts } from '@/lib/product-card';
-import CategorySidebarTree from '@/components/categories/CategorySidebarTree';
+import CategoryIcon from '@/components/store/CategoryIcon';
 import ScrollRestorer from '@/components/common/ScrollRestorer';
 import ClampText from '@/components/common/ClampText';
+import { STORE_CATEGORIES } from '@/lib/store-catalog';
 import { CategoryService } from '@/services/category.service';
-import { getStoreProducts } from '@/services/storefront.server';
+import { getStoreProductFacets, getStoreProducts } from '@/services/storefront.server';
 import { getSiteUrl } from '@/lib/url';
 import { withSiteName } from '@/lib/seo';
 import { getLocalizedMetadataPaths, resolveRouteLocale } from '@/lib/i18n/server';
@@ -127,9 +130,10 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
   const href = (p: string) => localizePublicPath(p, locale);
 
   const filters = categoryFiltersFromParams(category.id, searchParamsResolved);
-  const [categories, firstPage] = await Promise.all([
+  const [categories, firstPage, facets] = await Promise.all([
     CategoryService.getCategories(),
     getStoreProducts(filters),
+    getStoreProductFacets({ category_id: category.id, include_descendants: true }),
   ]);
   const initialPage = { ...firstPage, data: firstPage.data.map((product) => localizeProductContent(product, locale)) };
 
@@ -145,7 +149,12 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
   const currentNode = findNode(tree, category.id);
   const parentNode = category.parent_id ? findNode(tree, category.parent_id) : null;
   const chipNodes = currentNode?.children?.length ? currentNode.children : (parentNode?.children || []);
-  const breadcrumbIds = breadcrumb.map((c) => Number(c.id)).filter((n) => Number.isFinite(n) && n > 0);
+  const rootSlug = breadcrumb[0]?.slug || category.slug;
+  const storeCat = STORE_CATEGORIES.find((c) => c.slug === rootSlug);
+  const headerTone = storeCat?.tone || '#FDF8F0';
+  const rawHeroImage = category.image_url || categories.find((c) => c.slug === rootSlug)?.image_url || '';
+  const heroImage = rawHeroImage.startsWith('/') ? rawHeroImage : '';
+  const introText = seo?.intro[0] || category.description || '';
 
   const baseUrl = getSiteUrl();
   const categoryUrl = `${baseUrl}${href(`/categories/${category.path || category.slug}`)}`;
@@ -199,33 +208,71 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <ScrollRestorer storageKey="category-scroll-y" />
       <div className="site-page-shell min-h-screen">
-        <div className="kv-dots border-b-2 border-[var(--site-ink)] bg-[var(--site-cream)]">
-          <div className="kv-container py-6 sm:py-10 lg:py-14">
-            <nav aria-label="Breadcrumb">
-              <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[var(--site-muted)]">
-                <li><a href={href('/')} className="hover:text-[var(--site-primary)]">{translatePublicMessage(locale, 'common.home')}</a></li>
-                {breadcrumb.map((bc) => (
-                  <li key={bc.id} className="flex items-center gap-2">
-                    <span aria-hidden>/</span>
-                    <a
-                      href={href(`/categories/${bc.path || bc.slug}`)}
-                      className={bc.id === category.id ? 'text-[var(--site-ink)]' : 'hover:text-[var(--site-primary)]'}
-                    >
-                      {label(bc)}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            <h1 className="kv-display mt-3 text-3xl font-extrabold text-[var(--site-ink)] sm:mt-4 sm:text-6xl">{heading}</h1>
-            {seo?.intro[0] || category.description ? (
-              <ClampText
-                text={seo?.intro[0] || category.description || ''}
-                className="mt-3 max-w-3xl text-base leading-7 text-[var(--site-muted)] sm:text-lg sm:leading-8"
-              />
-            ) : null}
+        <div className="kv-container pb-6 pt-3 sm:pb-10 sm:pt-5 lg:pt-6">
+          <header
+            className="kv-catalog-header kv-dots px-3.5 py-2.5 sm:px-6 sm:py-5 lg:px-7 lg:py-6"
+            style={{ '--kv-cat-tone': headerTone } as CSSProperties}
+          >
+            <div className="grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-8">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start sm:gap-3">
+                  <nav aria-label="Breadcrumb" className="min-w-0">
+                    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold text-[var(--site-muted)] sm:gap-x-2 sm:text-xs">
+                      <li><a href={href('/')} className="hover:text-[var(--site-primary)]">{translatePublicMessage(locale, 'common.home')}</a></li>
+                      {breadcrumb.map((bc) => (
+                        <li key={bc.id} className="flex items-center gap-1.5 sm:gap-2">
+                          <span aria-hidden className="opacity-45">/</span>
+                          <a
+                            href={href(`/categories/${bc.path || bc.slug}`)}
+                            className={bc.id === category.id ? 'text-[var(--site-ink)]' : 'hover:text-[var(--site-primary)]'}
+                          >
+                            {label(bc)}
+                          </a>
+                        </li>
+                      ))}
+                    </ol>
+                  </nav>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--site-ink)]/20 bg-white/85 px-2 py-0.5 text-[11px] font-extrabold text-[var(--site-ink)] sm:border-[var(--site-ink)]/75 sm:bg-[var(--site-yellow)] sm:px-2.5 sm:text-xs">
+                    {firstPage.total.toLocaleString('en-US')} {translatePublicMessage(locale, 'nav.products').toLowerCase()}
+                  </span>
+                </div>
+
+                <div className="mt-1.5 flex items-center gap-2.5 sm:mt-2.5 sm:gap-3.5">
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--site-ink)]/70 bg-white text-[var(--site-primary)] shadow-[2px_2px_0_rgba(31,27,24,0.12)] sm:h-11 sm:w-11 sm:rounded-xl sm:border-2"
+                    aria-hidden
+                  >
+                    <CategoryIcon slug={rootSlug} className="h-4 w-4 sm:h-6 sm:w-6" />
+                  </span>
+                  <h1 className="kv-display min-w-0 text-xl font-extrabold leading-tight text-[var(--site-ink)] sm:text-3xl lg:text-[2.35rem]">
+                    {heading}
+                  </h1>
+                </div>
+
+                {introText ? (
+                  <ClampText
+                    text={introText}
+                    mobileLines={1}
+                    className="mt-1.5 max-w-3xl text-xs leading-5 text-[var(--site-muted)] sm:mt-2.5 sm:text-[15px] sm:leading-6"
+                  />
+                ) : null}
+              </div>
+
+              {heroImage ? (
+                <div className="relative hidden h-28 w-40 shrink-0 lg:block" aria-hidden>
+                  <Image
+                    src={heroImage}
+                    alt=""
+                    fill
+                    sizes="160px"
+                    className="object-contain object-center mix-blend-multiply [mask-image:radial-gradient(ellipse_88%_88%_at_50%_50%,black_62%,transparent_100%)]"
+                  />
+                </div>
+              ) : null}
+            </div>
+
             {chipNodes.length > 0 ? (
-              <div className="kv-scrollbar-none -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 sm:mt-6 sm:flex-wrap sm:overflow-visible">
+              <div className="kv-scrollbar-none -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mt-4 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:border-t sm:border-dashed sm:border-[var(--site-ink)]/15 sm:pt-3.5">
                 {parentNode ? (
                   <a href={href(`/categories/${parentNode.path || parentNode.slug}`)} className="kv-chip">
                     ← {label(parentNode)}
@@ -243,27 +290,15 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
                 ))}
               </div>
             ) : null}
-          </div>
-        </div>
+          </header>
 
-        <div className="kv-container py-5 lg:py-10">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[256px_minmax(0,1fr)]">
-            <aside className="hidden min-w-0 lg:block">
-              <div className="site-panel p-4 lg:sticky lg:top-28">
-                <div className="mb-3 border-b border-slate-200 pb-3 text-sm font-semibold uppercase tracking-wide text-slate-900">{translatePublicMessage(locale, 'nav.categories')}</div>
-                <CategorySidebarTree
-                  tree={tree}
-                  activeCategoryId={category.id}
-                  defaultOpenIds={breadcrumbIds}
-                  storageKey="category-sidebar-open-ids"
-                />
-              </div>
-            </aside>
-
-            <section className="min-w-0">
-              <CategoryProductsClient category={category} initialSearchParams={searchParamsResolved} initialPage={{ ...initialPage, data: toCardProducts(initialPage.data) }} />
-
-              {seo ? (
+          <CategoryProductsClient
+            category={category}
+            initialSearchParams={searchParamsResolved}
+            initialPage={{ ...initialPage, data: toCardProducts(initialPage.data) }}
+            initialFacets={facets}
+            seoContent={
+              seo ? (
                 <div className="mt-12 grid gap-8 xl:grid-cols-[1.1fr_0.9fr]">
                   <section className="kv-card p-6 sm:p-8" aria-labelledby="category-guide-heading">
                     <h2 id="category-guide-heading" className="kv-display text-2xl font-extrabold">{`About ${seo.h1}`}</h2>
@@ -296,9 +331,9 @@ export default async function CategoryPathPage({ params, searchParams }: Categor
                     </div>
                   </section>
                 </div>
-              ) : null}
-            </section>
-          </div>
+              ) : null
+            }
+          />
         </div>
       </div>
     </PublicLayout>

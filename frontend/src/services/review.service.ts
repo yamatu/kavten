@@ -16,6 +16,7 @@ export interface CreateReviewRequest {
   customer_name?: string;
   review_title?: string;
   review_content: string;
+  images?: string[];
   turnstile_token?: string;
 }
 
@@ -41,6 +42,7 @@ export interface AdminReviewCreate {
   rating: number;
   review_title?: string;
   review_content: string;
+  images?: string[];
   source?: ReviewSource | '';
   order_number?: string;
   status?: ProductReviewStatus;
@@ -52,8 +54,95 @@ export interface AdminReviewUpdate {
   rating?: number;
   review_title?: string;
   review_content?: string;
+  images?: string[];
   status?: ProductReviewStatus;
   is_verified?: boolean;
+}
+
+export interface GuestReviewCodeResult {
+  order_number: string;
+  customer_name: string;
+  masked_email: string;
+}
+
+export interface GuestReviewSubmitRequest {
+  product_id: number;
+  order_number: string;
+  email: string;
+  code: string;
+  rating: number;
+  customer_name?: string;
+  review_title?: string;
+  review_content: string;
+  images?: string[];
+  turnstile_token?: string;
+}
+
+export interface VerifiedReviewSubmitResult {
+  review: ProductReview;
+  has_account: boolean;
+  order_number: string;
+}
+
+export interface ReviewInviteItem {
+  product_id: number;
+  name: string;
+  sku: string;
+  slug: string;
+  image_url?: string;
+  variant_name?: string;
+  already_reviewed: boolean;
+  review_status?: ProductReviewStatus;
+  existing_rating?: number;
+}
+
+export interface ReviewInviteInfo {
+  order_number: string;
+  order_date: string;
+  customer_name: string;
+  masked_email: string;
+  has_account: boolean;
+  expires_at: string;
+  items: ReviewInviteItem[];
+}
+
+export interface InviteReviewSubmitRequest {
+  product_id: number;
+  rating: number;
+  customer_name?: string;
+  review_title?: string;
+  review_content: string;
+  images?: string[];
+  turnstile_token?: string;
+}
+
+export interface AdminReviewInviteDispatchResult {
+  order_id: number;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  invite_url: string;
+  expires_at: string;
+  email_sent: boolean;
+  email_error?: string;
+}
+
+export function parseReviewImages(raw?: string | string[] | null): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.filter((u): u is string => typeof u === 'string' && u.trim().startsWith('/uploads/reviews/'));
+  }
+  const s = raw.trim();
+  if (!s || s === '[]') return [];
+  try {
+    const parsed = JSON.parse(s);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((u): u is string => typeof u === 'string' && u.trim().startsWith('/uploads/reviews/'));
+    }
+  } catch {
+    // ignore malformed json
+  }
+  return [];
 }
 
 function unwrap<T>(res: { data: APIResponse<T> }, fallback: string): T {
@@ -77,6 +166,74 @@ export class ReviewService {
   static async create(payload: CreateReviewRequest): Promise<ProductReview> {
     const res = await apiClient.post<APIResponse<ProductReview>>('/customer/reviews', payload);
     return unwrap(res, 'Failed to submit review');
+  }
+
+  static async uploadImage(file: File): Promise<string> {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await apiClient.post<APIResponse<{ url: string }>>('/customer/reviews/images', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return unwrap(res, 'Failed to upload photo').url;
+  }
+
+  static async uploadPublicImage(
+    file: File,
+    proof: { invite_token?: string; product_id?: number; order_number?: string; email?: string }
+  ): Promise<string> {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (proof.invite_token) fd.append('invite_token', proof.invite_token);
+    if (proof.product_id) fd.append('product_id', String(proof.product_id));
+    if (proof.order_number) fd.append('order_number', proof.order_number);
+    if (proof.email) fd.append('email', proof.email);
+    const res = await apiClient.post<APIResponse<{ url: string }>>('/public/reviews/images', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return unwrap(res, 'Failed to upload photo').url;
+  }
+
+  static async adminUploadImage(file: File): Promise<string> {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await apiClient.post<APIResponse<{ url: string }>>('/admin/reviews/images', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return unwrap(res, 'Failed to upload photo').url;
+  }
+
+  static async guestRequestCode(payload: {
+    product_id: number;
+    order_number: string;
+    email: string;
+  }): Promise<GuestReviewCodeResult> {
+    const res = await apiClient.post<APIResponse<GuestReviewCodeResult>>('/public/reviews/guest/request-code', payload);
+    return unwrap(res, 'Failed to send verification code');
+  }
+
+  static async guestSubmit(payload: GuestReviewSubmitRequest): Promise<VerifiedReviewSubmitResult> {
+    const res = await apiClient.post<APIResponse<VerifiedReviewSubmitResult>>('/public/reviews/guest/submit', payload);
+    return unwrap(res, 'Failed to submit review');
+  }
+
+  static async getInvite(token: string): Promise<ReviewInviteInfo> {
+    const res = await apiClient.get<APIResponse<ReviewInviteInfo>>(`/public/reviews/invite/${encodeURIComponent(token)}`, {
+      silentStatuses: [404, 410],
+    });
+    return unwrap(res, 'Review link is invalid or expired');
+  }
+
+  static async submitInvite(token: string, payload: InviteReviewSubmitRequest): Promise<VerifiedReviewSubmitResult> {
+    const res = await apiClient.post<APIResponse<VerifiedReviewSubmitResult>>(
+      `/public/reviews/invite/${encodeURIComponent(token)}`,
+      payload
+    );
+    return unwrap(res, 'Failed to submit review');
+  }
+
+  static async adminSendOrderInvite(orderId: number): Promise<AdminReviewInviteDispatchResult> {
+    const res = await apiClient.post<APIResponse<AdminReviewInviteDispatchResult>>(`/admin/orders/${orderId}/review-invite`);
+    return unwrap(res, 'Failed to send review invite');
   }
 
   static async adminList(filters: AdminReviewFilters = {}): Promise<AdminReviewList> {

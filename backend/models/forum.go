@@ -19,6 +19,33 @@ func ValidForumStatus(s string) bool {
 	return false
 }
 
+// Forum post types so showcases and troubleshooting questions are clearly structured.
+const (
+	ForumPostTypeDiscussion = "discussion"
+	ForumPostTypeShowcase   = "showcase"
+	ForumPostTypeQuestion   = "question"
+	ForumPostTypeGuide      = "guide"
+)
+
+func ValidForumPostType(s string) bool {
+	switch s {
+	case ForumPostTypeDiscussion, ForumPostTypeShowcase, ForumPostTypeQuestion, ForumPostTypeGuide:
+		return true
+	}
+	return false
+}
+
+// ForumVideo represents a validated external video embed (YouTube, Vimeo, Bilibili)
+// with its cover thumbnail so builders can showcase engine runs without taxing server storage.
+type ForumVideo struct {
+	URL          string `json:"url"`
+	Provider     string `json:"provider"`
+	VideoID      string `json:"video_id"`
+	Title        string `json:"title"`
+	ThumbnailURL string `json:"thumbnail_url"`
+	EmbedURL     string `json:"embed_url"`
+}
+
 // ForumCategory groups discussion threads (e.g. "Stirling Engines").
 type ForumCategory struct {
 	ID          uint      `json:"id" gorm:"primaryKey"`
@@ -41,11 +68,17 @@ type ForumPost struct {
 	AdminUserID  *uint          `json:"-" gorm:"index"`
 	Title        string         `json:"title" gorm:"size:200;not null"`
 	Slug         string         `json:"slug" gorm:"size:220"`
+	PostType     string         `json:"post_type" gorm:"size:24;default:'discussion';index"`
+	EngineSpec   string         `json:"engine_spec" gorm:"size:160;default:''"`
 	Content      string         `json:"content" gorm:"type:text;not null"`
 	Images       string         `json:"images" gorm:"type:json"`
+	Videos       string         `json:"videos" gorm:"type:json"`
 	ProductID    *uint          `json:"product_id,omitempty" gorm:"index"`
 	Status       string         `json:"status" gorm:"size:20;default:'pending';index"`
 	RejectReason string         `json:"reject_reason,omitempty" gorm:"size:500"`
+	ReviewNote   string         `json:"review_note,omitempty" gorm:"size:500;default:''"`
+	ReviewedBy   *uint          `json:"reviewed_by,omitempty" gorm:"index"`
+	ReviewedAt   *time.Time     `json:"reviewed_at,omitempty"`
 	IsPinned     bool           `json:"is_pinned" gorm:"default:false;index"`
 	IsLocked     bool           `json:"is_locked" gorm:"default:false"`
 	LikeCount    int            `json:"like_count" gorm:"default:0"`
@@ -94,14 +127,19 @@ type ForumReport struct {
 	CreatedAt  time.Time  `json:"created_at"`
 }
 
-// ForumSetting is a single-row table holding moderation switches.
+// ForumSetting is a single-row table holding moderation switches and community guidelines.
 type ForumSetting struct {
-	ID                  uint      `json:"id" gorm:"primaryKey"`
-	Enabled             bool      `json:"enabled" gorm:"default:true"`
-	PostsNeedApproval   bool      `json:"posts_need_approval" gorm:"default:true"`
-	RepliesNeedApproval bool      `json:"replies_need_approval" gorm:"default:false"`
-	BlockedWords        string    `json:"blocked_words" gorm:"type:text"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                   uint      `json:"id" gorm:"primaryKey"`
+	Enabled              bool      `json:"enabled" gorm:"default:true"`
+	PostsNeedApproval    bool      `json:"posts_need_approval" gorm:"default:true"`
+	RepliesNeedApproval  bool      `json:"replies_need_approval" gorm:"default:false"`
+	BlockedWords         string    `json:"blocked_words" gorm:"type:text"`
+	GuidelinesTitle      string    `json:"guidelines_title" gorm:"size:120;default:''"`
+	GuidelinesIntro      string    `json:"guidelines_intro" gorm:"size:400;default:''"`
+	GuidelinesRules      string    `json:"guidelines_rules" gorm:"type:text"`
+	GuidelinesVersion    int       `json:"guidelines_version" gorm:"default:1"`
+	RequireGuidelinesAck bool      `json:"require_guidelines_ack" gorm:"default:true"`
+	UpdatedAt            time.Time `json:"updated_at"`
 }
 
 // ProductVariant is one purchasable configuration of a product

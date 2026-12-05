@@ -1054,6 +1054,7 @@ func MigratedModels() []interface{} {
 		&models.ProductTranslation{},
 		&models.ProductAttribute{},
 		&models.ProductReview{},
+		&models.ReviewInvite{},
 		&models.ProductFAQ{},
 		&models.EbayImportDraft{},
 		&models.EbayImportJSONTask{},
@@ -1141,5 +1142,11 @@ func MigratedModels() []interface{} {
 		&models.ProductVariant{},
 		&models.Promotion{},
 		&models.SiteMerchandising{},
+		// "Notify me when back in stock" requests
+		&models.StockNotification{},
+		// Storefront payment method display / ordering config (PayPal, future LianLian Pay, etc.)
+		&models.PaymentMethodConfig{},
+		// Storefront integrated header navigation links (Community, Guides, Track Order, Contact, About)
+		&models.SiteNavSetting{},
 	}
 }

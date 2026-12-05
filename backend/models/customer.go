@@ -27,8 +27,10 @@ type Customer struct {
 	ForumBanned bool    `json:"forum_banned" gorm:"default:false"`
 
 	// Account status
-	IsActive   bool `json:"is_active" gorm:"default:true;index"`
-	IsVerified bool `json:"is_verified" gorm:"default:false"`
+	IsActive         bool       `json:"is_active" gorm:"default:true;index"`
+	IsVerified       bool       `json:"is_verified" gorm:"default:false"`
+	MarketingOptIn   bool       `json:"marketing_opt_in" gorm:"default:false;index"`
+	MarketingOptInAt *time.Time `json:"marketing_opt_in_at"`
 
 	// Metadata
 	LastLoginAt *time.Time `json:"last_login_at"`
@@ -42,13 +44,14 @@ type Customer struct {
 
 // CustomerRegisterRequest represents the registration payload
 type CustomerRegisterRequest struct {
-	Email       string `json:"email" binding:"required,email"`
-	EmailCode   string `json:"email_code"`
-	Password    string `json:"password" binding:"required,min=6"`
-	FullName    string `json:"full_name" binding:"required"`
-	DisplayName string `json:"display_name"`
-	Phone       string `json:"phone"`
-	Company     string `json:"company"`
+	Email          string `json:"email" binding:"required,email"`
+	EmailCode      string `json:"email_code"`
+	Password       string `json:"password" binding:"required,min=6"`
+	FullName       string `json:"full_name"`
+	DisplayName    string `json:"display_name"`
+	Phone          string `json:"phone"`
+	Company        string `json:"company"`
+	MarketingOptIn bool   `json:"marketing_opt_in"`
 }
 
 // CustomerLoginRequest represents the login payload
@@ -65,14 +68,15 @@ type CustomerLoginResponse struct {
 
 // CustomerProfileUpdateRequest represents profile update payload
 type CustomerProfileUpdateRequest struct {
-	FullName   string `json:"full_name"`
-	Phone      string `json:"phone"`
-	Company    string `json:"company"`
-	Address    string `json:"address"`
-	City       string `json:"city"`
-	State      string `json:"state"`
-	Country    string `json:"country"`
-	PostalCode string `json:"postal_code"`
+	FullName       string `json:"full_name"`
+	Phone          string `json:"phone"`
+	Company        string `json:"company"`
+	Address        string `json:"address"`
+	City           string `json:"city"`
+	State          string `json:"state"`
+	Country        string `json:"country"`
+	PostalCode     string `json:"postal_code"`
+	MarketingOptIn *bool  `json:"marketing_opt_in"`
 }
 
 // CustomerCommunityProfileRequest updates the public forum identity.

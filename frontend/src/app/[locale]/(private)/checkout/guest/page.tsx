@@ -515,6 +515,7 @@ export default function GuestCheckoutPage() {
                 </div>
                 <PayPalCheckout
                   orderId={currentOrder.id}
+                  orderNumber={currentOrder.order_number}
                   amount={currentOrder.total_amount}
                   currency="USD"
                   onSuccess={handlePaymentSuccess}

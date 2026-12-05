@@ -1,6 +1,15 @@
+import { timingSafeEqual } from 'crypto';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { PUBLIC_LOCALES, stripLocaleFromPathname } from '@/lib/i18n/config';
+
+function secretsMatch(provided: string | null, expected: string | undefined): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 // Public pages are cached under /{locale}{path} (next.config rewrites) while the
 // backend sends unprefixed public paths, so purge every locale variant.
@@ -20,7 +29,7 @@ function revalidatePublicPath(path: string) {
 
 export async function POST(request: NextRequest) {
   const secret = request.headers.get('X-Revalidate-Secret');
-  if (secret !== process.env.REVALIDATE_SECRET) {
+  if (!secretsMatch(secret, process.env.REVALIDATE_SECRET)) {
     return NextResponse.json({ error: 'Invalid secret' }, { status: 401 });
   }
 
@@ -28,7 +37,7 @@ export async function POST(request: NextRequest) {
     const { path, tag } = await request.json();
 
     if (typeof path === 'string' && path) revalidatePublicPath(path);
-    if (tag) revalidateTag(tag);
+    if (typeof tag === 'string' && tag.trim()) revalidateTag(tag);
 
     return NextResponse.json({ revalidated: true, path, tag });
   } catch {

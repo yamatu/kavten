@@ -100,10 +100,30 @@ func AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
+		// Enforce live admin account status and role so deactivated or demoted
+		// accounts lose access immediately rather than retaining privileges until
+		// JWT expiry.
+		role := claims.Role
+		if db := config.GetDB(); db != nil {
+			var admin models.AdminUser
+			if err := db.Select("id, role, is_active").First(&admin, claims.UserID).Error; err != nil || !admin.IsActive {
+				c.JSON(http.StatusUnauthorized, models.APIResponse{
+					Success: false,
+					Message: "Account is inactive or no longer exists",
+					Error:   "account_inactive",
+				})
+				c.Abort()
+				return
+			}
+			if strings.TrimSpace(admin.Role) != "" {
+				role = admin.Role
+			}
+		}
+
 		// Set user information in context
 		c.Set("user_id", claims.UserID)
 		c.Set("username", claims.Username)
-		c.Set("role", claims.Role)
+		c.Set("role", role)
 		c.Set("auth_method", "session")
 
 		c.Next()
@@ -174,6 +194,21 @@ func CustomerAuthMiddleware() gin.HandlerFunc {
 			})
 			c.Abort()
 			return
+		}
+
+		// Enforce live customer account status so disabled or deleted accounts
+		// cannot continue using a previously issued session token.
+		if db := config.GetDB(); db != nil {
+			var customer models.Customer
+			if err := db.Select("id, is_active").First(&customer, claims.CustomerID).Error; err != nil || !customer.IsActive {
+				c.JSON(http.StatusUnauthorized, models.APIResponse{
+					Success: false,
+					Message: "Account is inactive or no longer exists",
+					Error:   "account_inactive",
+				})
+				c.Abort()
+				return
+			}
 		}
 
 		// Set customer information in context

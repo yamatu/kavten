@@ -84,9 +84,11 @@ export class OrderService {
 
   // Create a server-side PayPal order for an existing order (public).
   // The amount is decided by the backend, never by the browser.
-  static async createPayPalOrder(orderId: number): Promise<PayPalCreateOrderResponse> {
+  // Passing orderNumber proves the caller created/owns this order.
+  static async createPayPalOrder(orderId: number, orderNumber: string): Promise<PayPalCreateOrderResponse> {
     const response = await apiClient.post<APIResponse<PayPalCreateOrderResponse>>(
-      `/orders/${orderId}/paypal/create`
+      `/orders/${orderId}/paypal/create`,
+      { order_number: orderNumber }
     );
 
     if (response.data.success && response.data.data) {

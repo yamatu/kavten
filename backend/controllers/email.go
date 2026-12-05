@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/mail"
@@ -12,8 +13,10 @@ import (
 	"kavten-backend/config"
 	"kavten-backend/models"
 	"kavten-backend/services"
+	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type EmailController struct{}
@@ -38,15 +41,16 @@ func (ec *EmailController) GetPublicConfig(c *gin.Context) {
 }
 
 type sendCodeRequest struct {
-	Email   string `json:"email" binding:"required,email"`
-	Purpose string `json:"purpose" binding:"required"` // register | reset
+	Email          string `json:"email" binding:"required,email"`
+	Purpose        string `json:"purpose" binding:"required"` // register | reset
+	TurnstileToken string `json:"turnstile_token"`
 }
 
 // Public: POST /api/v1/public/email/send-code
 func (ec *EmailController) SendCode(c *gin.Context) {
 	var req sendCodeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid request", Error: err.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid request", Error: "invalid_request"})
 		return
 	}
 
@@ -57,7 +61,37 @@ func (ec *EmailController) SendCode(c *gin.Context) {
 	}
 
 	db := config.GetDB()
-	if err := services.CreateAndSendVerificationCode(db, req.Email, services.VerificationPurpose(p)); err != nil {
+	if err := services.VerifyTurnstileIfEnabled(c.Request.Context(), db, req.TurnstileToken, c.ClientIP()); err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Bot verification failed. Please complete the verification check and try again.",
+			Error:   "turnstile_failed",
+		})
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if p == string(services.PurposeReset) {
+		setting, err := services.GetOrCreateEmailSetting(db)
+		if err != nil || !setting.Enabled || !setting.VerificationEnabled {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Email verification is currently disabled", Error: "email_verification_disabled"})
+			return
+		}
+		// Prevent spamming arbitrary third-party addresses and prevent account
+		// enumeration: only send reset codes to active registered customers,
+		// returning the same 200 response otherwise.
+		var customer models.Customer
+		if err := db.Where("email = ? AND is_active = ?", email, true).First(&customer).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Verification code sent"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to send code", Error: utils.PublicError(err, "internal_error")})
+			return
+		}
+	}
+
+	if err := services.CreateAndSendVerificationCode(db, email, services.VerificationPurpose(p)); err != nil {
 		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Failed to send code", Error: err.Error()})
 		return
 	}

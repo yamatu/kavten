@@ -47,6 +47,11 @@ type PaymentRequest struct {
 	PaymentData   interface{} `json:"payment_data"`
 }
 
+const (
+	maxOrderLineItems    = 50
+	maxOrderItemQuantity = 999
+)
+
 // CreateOrder creates a new order
 func (oc *OrderController) CreateOrder(c *gin.Context) {
 	var req OrderCreateRequest
@@ -58,6 +63,45 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 			"error":   err.Error(),
 		})
 		return
+	}
+
+	if len(req.Items) > maxOrderLineItems {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": fmt.Sprintf("An order can contain at most %d line items", maxOrderLineItems),
+		})
+		return
+	}
+	for _, item := range req.Items {
+		if item.Quantity > maxOrderItemQuantity {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": fmt.Sprintf("Quantity per item cannot exceed %d", maxOrderItemQuantity),
+			})
+			return
+		}
+	}
+
+	cc := services.NormalizeCountryCode(req.ShippingCountry)
+	if cc == "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid shipping country",
+		})
+		return
+	}
+	var whitelistCount int64
+	config.DB.Model(&models.ShippingAllowedCountry{}).Count(&whitelistCount)
+	if whitelistCount > 0 {
+		var allowedCount int64
+		config.DB.Model(&models.ShippingAllowedCountry{}).Where("country_code = ?", cc).Count(&allowedCount)
+		if allowedCount == 0 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": "Shipping is not available to the selected country",
+			})
+			return
+		}
 	}
 
 	// Generate an unguessable order number. A predictable timestamp-based
@@ -75,19 +119,22 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 	var subtotalAmount float64
 	var orderItems []models.OrderItem
 	var totalWeightKg float64
+	requestedByProduct := make(map[uint]int, len(req.Items))
+	requestedByVariant := make(map[uint]int, len(req.Items))
 
 	for _, item := range req.Items {
 		var product models.Product
-		if err := config.DB.First(&product, item.ProductID).Error; err != nil {
+		if err := config.DB.Where("is_active = ?", true).First(&product, item.ProductID).Error; err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"success": false,
-				"message": fmt.Sprintf("Product with ID %d not found", item.ProductID),
+				"message": fmt.Sprintf("Product with ID %d is unavailable", item.ProductID),
 			})
 			return
 		}
 
-		// Check stock
-		if product.StockQuantity < item.Quantity {
+		// Aggregate quantity across duplicate line items before checking stock.
+		requestedByProduct[product.ID] += item.Quantity
+		if product.StockQuantity < requestedByProduct[product.ID] {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"success": false,
 				"message": fmt.Sprintf("Insufficient stock for product %s", product.Name),
@@ -116,7 +163,8 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 			return
 		}
 		if variant != nil {
-			if variant.StockQuantity != nil && *variant.StockQuantity < item.Quantity {
+			requestedByVariant[variant.ID] += item.Quantity
+			if variant.StockQuantity != nil && *variant.StockQuantity < requestedByVariant[variant.ID] {
 				c.JSON(http.StatusBadRequest, gin.H{
 					"success": false,
 					"message": fmt.Sprintf("Insufficient stock for %s (%s)", product.Name, variant.Name),
@@ -159,7 +207,6 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 	// Initialize amounts
 	discountAmount := 0.0
 	shippingFee := 0.0
-	cc := services.NormalizeCountryCode(req.ShippingCountry)
 
 	// Check free shipping first
 	if services.IsFreeShippingCountry(config.DB, cc) {

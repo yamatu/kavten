@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"kavten-backend/config"
+	"kavten-backend/models"
 	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +24,15 @@ func OptionalCustomerAuth() gin.HandlerFunc {
 			// Invalid token, continue without setting customer_id
 			c.Next()
 			return
+		}
+
+		// Ignore tokens belonging to inactive or deleted customer accounts.
+		if db := config.GetDB(); db != nil {
+			var customer models.Customer
+			if err := db.Select("id, is_active").First(&customer, claims.CustomerID).Error; err != nil || !customer.IsActive {
+				c.Next()
+				return
+			}
 		}
 
 		// Set customer information in context

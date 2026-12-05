@@ -36,6 +36,10 @@ type PayPalPaymentController struct{}
 
 const maxWebhookBodyBytes = 1 << 20 // 1 MiB
 
+type createPayPalRequest struct {
+	OrderNumber string `json:"order_number" binding:"required"`
+}
+
 // CreatePayPalOrder creates (or reuses) a PayPal order for an internal order.
 // POST /api/v1/orders/:id/paypal/create
 func (pc *PayPalPaymentController) CreatePayPalOrder(c *gin.Context) {
@@ -45,11 +49,37 @@ func (pc *PayPalPaymentController) CreatePayPalOrder(c *gin.Context) {
 		return
 	}
 
+	var req createPayPalRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Order number is required"})
+		return
+	}
+	req.OrderNumber = strings.TrimSpace(req.OrderNumber)
+
 	var order models.Order
 	if err := db.First(&order, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Order not found"})
 		return
 	}
+
+	// Verify the caller knows the unguessable order_number BEFORE revealing order
+	// state or issuing/reusing a PayPal session (prevents sequential ID
+	// enumeration and PayPal session harvesting).
+	storedOrderNumber := strings.TrimSpace(order.OrderNumber)
+	if storedOrderNumber == "" || req.OrderNumber == "" ||
+		subtle.ConstantTimeCompare([]byte(storedOrderNumber), []byte(req.OrderNumber)) != 1 {
+		c.JSON(http.StatusForbidden, models.APIResponse{Success: false, Message: "Order verification failed"})
+		return
+	}
+	if order.CustomerID != nil {
+		if cidVal, exists := c.Get("customer_id"); exists {
+			if cid, ok := cidVal.(uint); ok && cid != *order.CustomerID {
+				c.JSON(http.StatusForbidden, models.APIResponse{Success: false, Message: "Order verification failed"})
+				return
+			}
+		}
+	}
+
 	if strings.EqualFold(order.PaymentStatus, "paid") {
 		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Order is already paid"})
 		return
@@ -61,7 +91,7 @@ func (pc *PayPalPaymentController) CreatePayPalOrder(c *gin.Context) {
 
 	client, setting, err := services.NewPayPalAPIClientFromSettings(db)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "PayPal is not configured", Error: err.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "PayPal is not configured", Error: utils.PublicError(err, "paypal_not_configured")})
 		return
 	}
 	if !setting.Enabled {
@@ -177,7 +207,7 @@ func (pc *PayPalPaymentController) CapturePayPalOrder(c *gin.Context) {
 
 	client, _, err := services.NewPayPalAPIClientFromSettings(db)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "PayPal is not configured", Error: err.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "PayPal is not configured", Error: utils.PublicError(err, "paypal_not_configured")})
 		return
 	}
 

@@ -11,6 +11,8 @@ import type { Order } from '@/types';
 interface PayPalCheckoutProps {
   /** Internal order id. The backend decides the amount for this order. */
   orderId: number;
+  /** Unguessable order number required by the backend to authorize PayPal session creation. */
+  orderNumber: string;
   /** Display-only amount; the server value is authoritative. */
   amount: number;
   currency?: string;
@@ -26,13 +28,13 @@ type PayPalPublicConfig = {
   currency: string;
 };
 
-function PayPalButtonsWrapper({ orderId, currency = 'USD', onSuccess, onError, disabled }: PayPalCheckoutProps) {
+function PayPalButtonsWrapper({ orderId, orderNumber, currency = 'USD', onSuccess, onError, disabled }: PayPalCheckoutProps) {
   const creatingRef = useRef(false);
 
   return (
     <PayPalButtons
       disabled={disabled}
-      forceReRender={[orderId, currency, disabled]}
+      forceReRender={[orderId, orderNumber, currency, disabled]}
       createOrder={async () => {
         if (creatingRef.current) {
           throw new Error('Order creation already in progress');
@@ -40,7 +42,7 @@ function PayPalButtonsWrapper({ orderId, currency = 'USD', onSuccess, onError, d
         creatingRef.current = true;
         try {
           // Server-side creation: the backend sets the amount and reference.
-          const session = await OrderService.createPayPalOrder(orderId);
+          const session = await OrderService.createPayPalOrder(orderId, orderNumber);
           return session.paypal_order_id;
         } catch (error) {
           console.error('PayPal create order error:', error);

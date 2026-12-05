@@ -84,7 +84,7 @@ export async function GET() {
     `- Shipping policy: ${baseUrl}/shipping-policy`,
     `- Returns: ${baseUrl}/returns`,
     `- Warranty: ${baseUrl}/warranty-policy`,
-    `- Contact: ${baseUrl}/contact (flora@kavten.com)`,
+    `- Contact: ${baseUrl}/contact (sales@kavten.com)`,
     '',
   ];
 

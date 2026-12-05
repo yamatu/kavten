@@ -23,15 +23,15 @@ export default function ContactPage() {
     {
       icon: EnvelopeIcon,
       label: 'Email',
-      value: 'flora@kavten.com',
-      link: 'mailto:flora@kavten.com',
+      value: 'sales@kavten.com',
+      link: 'mailto:sales@kavten.com',
       description: 'Send us an email anytime',
     },
     {
       icon: PhoneIcon,
       label: 'Phone',
-      value: '+86 13301553506',
-      link: 'tel:+8613301553506',
+      value: '+86 193 0621 0855',
+      link: 'tel:+8619306210855',
       description: 'Monday to Friday, 9:00 AM - 6:00 PM',
     },
     {

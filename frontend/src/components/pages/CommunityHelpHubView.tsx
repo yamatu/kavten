@@ -139,7 +139,7 @@ export default function CommunityHelpHubView({
 
   const featuredItems = items.slice(0, 2);
   const secondaryItems = items.slice(2);
-  const whatsAppLink = String(socialMedia?.whatsapp_url || initialWhatsAppUrl || 'https://wa.me/8613301553506').trim();
+  const whatsAppLink = String(socialMedia?.whatsapp_url || initialWhatsAppUrl || 'https://wa.me/8619306210855').trim();
 
   const handleQuickTrack = (e: React.FormEvent) => {
     e.preventDefault();

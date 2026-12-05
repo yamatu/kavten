@@ -13,7 +13,7 @@ interface WhatsAppButtonProps {
   position?: 'bottom-right' | 'bottom-left';
 }
 
-const DEFAULT_LINK = 'https://wa.me/8613301553506';
+const DEFAULT_LINK = 'https://wa.me/8619306210855';
 
 export default function WhatsAppButton({
   link = DEFAULT_LINK,

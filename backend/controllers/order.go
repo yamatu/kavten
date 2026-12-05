@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -514,24 +515,72 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 	})
 }
 
-// GetOrderByNumber gets order by order number (public - for order tracking).
-// The response is limited to the fields the public tracking page needs so it
-// cannot leak internal/admin data or product cost prices.
-func (oc *OrderController) GetOrderByNumber(c *gin.Context) {
-	orderNumber := strings.TrimSpace(c.Param("orderNumber"))
+func maskPublicEmail(email string) string {
+	email = strings.TrimSpace(email)
+	at := strings.Index(email, "@")
+	if at <= 0 {
+		return ""
+	}
+	local := email[:at]
+	domain := email[at:]
+	if len(local) <= 2 {
+		return local[:1] + "***" + domain
+	}
+	return local[:2] + "***" + domain
+}
 
-	if orderNumber == "" {
+func maskPublicPhone(phone string) string {
+	digits := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, strings.TrimSpace(phone))
+	if len(digits) < 4 {
+		return ""
+	}
+	return "•••• " + digits[len(digits)-4:]
+}
+
+func summarizePublicAddress(address, country string) string {
+	parts := strings.Split(strings.ReplaceAll(strings.TrimSpace(address), "\n", ","), ",")
+	cleaned := make([]string, 0, len(parts))
+	for _, p := range parts {
+		t := strings.TrimSpace(p)
+		if t != "" {
+			cleaned = append(cleaned, t)
+		}
+	}
+	if len(cleaned) >= 2 {
+		return strings.Join(cleaned[len(cleaned)-2:], ", ")
+	}
+	if c := strings.TrimSpace(country); c != "" {
+		return c
+	}
+	if len(cleaned) == 1 {
+		return cleaned[0]
+	}
+	return ""
+}
+
+// GetOrderByNumber gets order by order number or tracking number (public - for order tracking).
+// Sensitive customer PII (email, phone, street address) is masked so public lookups cannot leak private data.
+func (oc *OrderController) GetOrderByNumber(c *gin.Context) {
+	lookup := strings.TrimSpace(c.Param("orderNumber"))
+
+	if lookup == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,
-			"message": "Order number is required",
+			"message": "Order number or tracking number is required",
 		})
 		return
 	}
 
 	var order models.Order
-	if err := config.DB.Where("order_number = ?", orderNumber).
+	if err := config.DB.
+		Where("UPPER(order_number) = UPPER(?) OR (tracking_number <> '' AND UPPER(tracking_number) = UPPER(?))", lookup, lookup).
 		Preload("Items", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id, order_id, product_id, quantity, unit_price, total_price")
+			return db.Select("id, order_id, product_id, variant_name, quantity, unit_price, total_price")
 		}).
 		Preload("Items.Product", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id, name, slug, sku, image_urls")
@@ -539,9 +588,14 @@ func (oc *OrderController) GetOrderByNumber(c *gin.Context) {
 		First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
-			"message": "Order not found",
+			"message": "No order found matching that order number or tracking number",
 		})
 		return
+	}
+
+	trackingURL := ""
+	if tn := strings.TrimSpace(order.TrackingNumber); tn != "" {
+		trackingURL = "https://t.17track.net/en#nums=" + url.QueryEscape(tn)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -550,15 +604,16 @@ func (oc *OrderController) GetOrderByNumber(c *gin.Context) {
 		"data": gin.H{
 			"order_number":     order.OrderNumber,
 			"customer_name":    order.CustomerName,
-			"customer_email":   order.CustomerEmail,
-			"customer_phone":   order.CustomerPhone,
+			"customer_email":   maskPublicEmail(order.CustomerEmail),
+			"customer_phone":   maskPublicPhone(order.CustomerPhone),
 			"status":           order.Status,
 			"payment_status":   order.PaymentStatus,
 			"payment_method":   order.PaymentMethod,
-			"shipping_address": order.ShippingAddress,
-			"notes":            order.Notes,
+			"shipping_country": order.ShippingCountry,
+			"shipping_address": summarizePublicAddress(order.ShippingAddress, order.ShippingCountry),
 			"shipping_carrier": order.ShippingCarrier,
 			"tracking_number":  order.TrackingNumber,
+			"tracking_url":     trackingURL,
 			"shipped_at":       order.ShippedAt,
 			"subtotal_amount":  order.SubtotalAmount,
 			"discount_amount":  order.DiscountAmount,

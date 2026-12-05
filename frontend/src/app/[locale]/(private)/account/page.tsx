@@ -160,8 +160,8 @@ export default function AccountPage() {
                 <div className="px-4 py-5 sm:p-6">
                   <h3 className="text-lg font-medium text-gray-900 mb-4">Need Help?</h3>
                   <div className="text-sm text-gray-600 space-y-2">
-                    <p>flora@kavten.com</p>
-                    <p>Phone: +86 13301553506</p>
+                    <p>sales@kavten.com</p>
+                    <p>Phone: +86 193 0621 0855</p>
 
                     <p>Hours: 8AM-19PM</p>
                   </div>

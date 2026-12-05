@@ -411,7 +411,12 @@ func sanitizeLegacyBrandReferences() {
 	legacySpareHost := legacyCompact + "spare.com"
 	legacyShopHost := legacyCompact + ".shop"
 	replacements := [][2]string{
-		{"sales@" + legacySpareHost, "flora@kavten.com"},
+		{"sales@" + legacySpareHost, "sales@kavten.com"},
+		{"flora@kavten.com", "sales@kavten.com"},
+		{"+86 133 0155 3506", "+86 193 0621 0855"},
+		{"+86 13301553506", "+86 193 0621 0855"},
+		{"+86-13301553506", "+86 193 0621 0855"},
+		{"8613301553506", "8619306210855"},
 		{"admin@" + legacyShopHost, "admin@kavten.com"},
 		{"VIBO CNC", "Kavten"},
 		{"Vibo CNC", "Kavten"},

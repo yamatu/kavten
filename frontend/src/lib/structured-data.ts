@@ -50,8 +50,8 @@ export function generateOrganizationSchema(sameAs: string[] = []) {
     "contactPoint": {
       "@type": "ContactPoint",
       "contactType": "customer service",
-      "telephone": "+86-13301553506",
-      "email": "flora@kavten.com",
+      "telephone": "+86-19306210855",
+      "email": "sales@kavten.com",
       "availableLanguage": ["en", "zh"]
     },
     ...(socialProfiles.length > 0 ? { "sameAs": socialProfiles } : {})

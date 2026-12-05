@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"kavten-backend/models"
 	"kavten-backend/services"
@@ -28,26 +30,107 @@ func NewContactHandler(db *gorm.DB) *ContactHandler {
 	return &ContactHandler{db: db}
 }
 
+type contactSubmitInput struct {
+	Name           string `json:"name" binding:"required"`
+	Email          string `json:"email" binding:"required,email"`
+	Phone          string `json:"phone"`
+	Company        string `json:"company"`
+	OrderNumber    string `json:"order_number"`
+	Subject        string `json:"subject" binding:"required"`
+	Message        string `json:"message" binding:"required"`
+	InquiryType    string `json:"inquiry_type"`
+	TurnstileToken string `json:"turnstile_token"`
+}
+
+func normalizeInquiryType(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "order", "warranty", "parts", "technical", "wholesale", "support", "repair", "quote", "general":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "general"
+	}
+}
+
 // SubmitContact 提交联系表单
 func (h *ContactHandler) SubmitContact(c *gin.Context) {
-	var req models.ContactMessage
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var in contactSubmitInput
+	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"error":   "Invalid request data",
+			"success": false,
+			"error":   "Please fill in your name, a valid email address, subject, and message.",
 			"details": err.Error(),
 		})
 		return
 	}
 
-	// 获取客户端信息
-	req.IPAddress = c.ClientIP()
-	req.UserAgent = c.GetHeader("User-Agent")
-	req.NotificationStatus = "queued"
+	if err := services.VerifyTurnstileIfEnabled(c.Request.Context(), h.db, in.TurnstileToken, c.ClientIP()); err != nil {
+		if errors.Is(err, services.ErrTurnstileMissingToken) || errors.Is(err, services.ErrTurnstileRejected) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"error":   "Human verification failed, please try again.",
+			})
+			return
+		}
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"success": false,
+			"error":   "Human verification is temporarily unavailable.",
+		})
+		return
+	}
+
+	name := strings.TrimSpace(in.Name)
+	email := strings.TrimSpace(in.Email)
+	phone := strings.TrimSpace(in.Phone)
+	company := strings.TrimSpace(in.Company)
+	orderNum := strings.TrimSpace(in.OrderNumber)
+	subject := strings.TrimSpace(in.Subject)
+	msgBody := strings.TrimSpace(in.Message)
+
+	if utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 100 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "Please enter a valid name (up to 100 characters)."})
+		return
+	}
+	if utf8.RuneCountInString(subject) < 2 || utf8.RuneCountInString(subject) > 200 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "Please enter a subject (2–200 characters)."})
+		return
+	}
+	if utf8.RuneCountInString(msgBody) < 5 || utf8.RuneCountInString(msgBody) > 5000 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "Please enter a message (5–5000 characters)."})
+		return
+	}
+
+	if orderNum != "" {
+		if company == "" {
+			company = "Order/SKU: " + orderNum
+		}
+		if !strings.Contains(msgBody, orderNum) {
+			msgBody = fmt.Sprintf("[Order / SKU: %s]\n\n%s", orderNum, msgBody)
+		}
+	}
+
+	req := models.ContactMessage{
+		Name:               name,
+		Email:              email,
+		Phone:              phone,
+		Company:            company,
+		Subject:            subject,
+		Message:            msgBody,
+		InquiryType:        normalizeInquiryType(in.InquiryType),
+		Status:             "new",
+		Priority:           "medium",
+		IPAddress:          c.ClientIP(),
+		UserAgent:          c.GetHeader("User-Agent"),
+		NotificationStatus: "queued",
+	}
+	if req.InquiryType == "warranty" || req.InquiryType == "order" {
+		req.Priority = "high"
+	}
 
 	// 保存到数据库
 	if err := h.db.Create(&req).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to save contact message",
+			"success": false,
+			"error":   "Failed to save contact message",
 		})
 		return
 	}
@@ -68,7 +151,8 @@ func (h *ContactHandler) SubmitContact(c *gin.Context) {
 	}(req.ID, siteURL)
 
 	c.JSON(http.StatusCreated, gin.H{
-		"message": "Contact message submitted successfully",
+		"success": true,
+		"message": "Your message has been received. Our team will reply within 24 hours.",
 		"id":      req.ID,
 	})
 }

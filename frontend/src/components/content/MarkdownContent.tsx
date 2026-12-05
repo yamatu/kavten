@@ -39,6 +39,22 @@ function videoEmbedUrl(value: string): string | null {
   }
 }
 
+function parseTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|')) return false;
+  const cells = parseTableRow(trimmed);
+  return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
   const tokenPattern = /(!?\[[^\]]*\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`)/g;
   const parts = text.split(tokenPattern).filter(Boolean);
@@ -47,17 +63,38 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     const image = part.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
     if (image) {
       const src = safeUrl(image[2]);
-      return src ? <img key={key} src={src} alt={image[1]} className="my-6 w-full rounded-md" loading="lazy" /> : part;
+      return src ? <img key={key} src={src} alt={image[1]} className="my-6 w-full rounded-xl border border-[#e7dcc9]" loading="lazy" /> : part;
     }
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) {
       const href = safeUrl(link[2]);
       if (!href) return part;
       const external = href.startsWith('http://') || href.startsWith('https://');
-      return <a key={key} href={href} className="text-blue-700 underline hover:text-blue-900" {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{link[1]}</a>;
+      return (
+        <a
+          key={key}
+          href={href}
+          className="font-semibold text-[var(--site-primary)] underline decoration-[var(--site-primary)]/40 underline-offset-2 transition hover:decoration-[var(--site-primary)]"
+          {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        >
+          {link[1]}
+        </a>
+      );
     }
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={key}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith('`') && part.endsWith('`')) return <code key={key} className="rounded bg-gray-100 px-1.5 py-0.5 text-sm">{part.slice(1, -1)}</code>;
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={key} className="font-bold text-slate-950">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={key} className="rounded-md border border-[#e7dcc9] bg-[var(--site-cream)] px-1.5 py-0.5 font-mono text-[13px] font-semibold text-slate-900">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
     return <React.Fragment key={key}>{part}</React.Fragment>;
   });
 }
@@ -69,7 +106,10 @@ export default function MarkdownContent({ content, className = '', minHeadingLev
 
   while (index < lines.length) {
     const line = lines[index].trim();
-    if (!line) { index++; continue; }
+    if (!line) {
+      index++;
+      continue;
+    }
 
     if (line.startsWith('```')) {
       const language = line.slice(3).trim();
@@ -77,13 +117,60 @@ export default function MarkdownContent({ content, className = '', minHeadingLev
       index++;
       while (index < lines.length && !lines[index].trim().startsWith('```')) code.push(lines[index++]);
       if (index < lines.length) index++;
-      blocks.push(<pre key={`code-${index}`} className="my-6 overflow-x-auto rounded-md bg-gray-950 p-4 text-sm text-gray-100"><code data-language={language || undefined}>{code.join('\n')}</code></pre>);
+      blocks.push(
+        <pre key={`code-${index}`} className="my-6 overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm text-slate-100">
+          <code data-language={language || undefined}>{code.join('\n')}</code>
+        </pre>
+      );
       continue;
     }
 
     if (/^---+$/.test(line)) {
-      blocks.push(<hr key={`hr-${index}`} className="my-8 border-gray-200" />);
+      blocks.push(<hr key={`hr-${index}`} className="my-8 border-[#ebe1d1]" />);
       index++;
+      continue;
+    }
+
+    // Markdown Table (| Header 1 | Header 2 |)
+    if (line.includes('|') && index + 1 < lines.length && isTableSeparator(lines[index + 1])) {
+      const headers = parseTableRow(line);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && lines[index].trim().includes('|')) {
+        rows.push(parseTableRow(lines[index]));
+        index++;
+      }
+      blocks.push(
+        <div key={`tbl-${index}`} className="my-6 overflow-x-auto rounded-xl border border-[#e4d8c4] bg-white shadow-xs">
+          <table className="min-w-full divide-y divide-[#ebe1d1] text-left text-sm">
+            <thead className="bg-[var(--site-cream)]">
+              <tr>
+                {headers.map((h, hIdx) => (
+                  <th key={hIdx} className="whitespace-nowrap px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-[var(--site-ink)]">
+                    {renderInline(h, `th-${index}-${hIdx}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f2eadc] bg-white">
+              {rows.map((row, rIdx) => (
+                <tr key={rIdx} className="transition-colors hover:bg-[#fffdf9]">
+                  {headers.map((_, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className={`px-4 py-3 align-top leading-relaxed ${
+                        cIdx === headers.length - 1 ? 'whitespace-nowrap font-bold text-slate-950' : 'text-slate-700'
+                      }`}
+                    >
+                      {renderInline(row[cIdx] || '', `td-${index}-${rIdx}-${cIdx}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
       continue;
     }
 
@@ -92,8 +179,15 @@ export default function MarkdownContent({ content, className = '', minHeadingLev
     const embedUrl = videoMatch ? videoEmbedUrl(videoMatch[1]) : bareVideo;
     if (embedUrl) {
       blocks.push(
-        <div key={`video-${index}`} className="my-8 aspect-video overflow-hidden rounded-md bg-black">
-          <iframe src={embedUrl} title="Embedded video" className="h-full w-full" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+        <div key={`video-${index}`} className="my-8 aspect-video overflow-hidden rounded-xl bg-black">
+          <iframe
+            src={embedUrl}
+            title="Embedded video"
+            className="h-full w-full"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
         </div>
       );
       index++;
@@ -103,7 +197,12 @@ export default function MarkdownContent({ content, className = '', minHeadingLev
     const heading = line.match(/^(#{1,4})\s+(.+)$/);
     if (heading) {
       const level = Math.max(minHeadingLevel, heading[1].length);
-      const classes = level === 1 ? 'mt-10 mb-4 text-3xl font-bold' : level === 2 ? 'mt-9 mb-3 text-2xl font-bold' : 'mt-7 mb-3 text-xl font-semibold';
+      const classes =
+        level === 1
+          ? 'mt-9 mb-4 text-2xl font-extrabold text-[var(--site-ink)] sm:text-3xl'
+          : level === 2
+            ? 'mt-9 mb-3.5 border-b border-[#efe5d5] pb-2 text-xl font-extrabold text-[var(--site-ink)] sm:text-2xl'
+            : 'mt-6 mb-2.5 text-base font-bold text-slate-950 sm:text-lg';
       blocks.push(React.createElement(`h${level}`, { key: `h-${index}`, className: classes }, renderInline(heading[2], `h-${index}`)));
       index++;
       continue;
@@ -112,30 +211,66 @@ export default function MarkdownContent({ content, className = '', minHeadingLev
     if (/^[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (index < lines.length && /^\s*[-*]\s+/.test(lines[index])) items.push(lines[index++].replace(/^\s*[-*]\s+/, ''));
-      blocks.push(<ul key={`ul-${index}`} className="my-5 list-disc space-y-2 pl-6">{items.map((item, i) => <li key={i}>{renderInline(item, `ul-${index}-${i}`)}</li>)}</ul>);
+      blocks.push(
+        <ul key={`ul-${index}`} className="my-4 list-disc space-y-2 pl-5 text-slate-700 marker:text-[var(--site-primary)]">
+          {items.map((item, i) => (
+            <li key={i} className="leading-7">
+              {renderInline(item, `ul-${index}-${i}`)}
+            </li>
+          ))}
+        </ul>
+      );
       continue;
     }
 
     if (/^\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (index < lines.length && /^\s*\d+\.\s+/.test(lines[index])) items.push(lines[index++].replace(/^\s*\d+\.\s+/, ''));
-      blocks.push(<ol key={`ol-${index}`} className="my-5 list-decimal space-y-2 pl-6">{items.map((item, i) => <li key={i}>{renderInline(item, `ol-${index}-${i}`)}</li>)}</ol>);
+      blocks.push(
+        <ol key={`ol-${index}`} className="my-4 list-decimal space-y-2.5 pl-5 text-slate-700 marker:font-bold marker:text-[var(--site-primary)]">
+          {items.map((item, i) => (
+            <li key={i} className="leading-7">
+              {renderInline(item, `ol-${index}-${i}`)}
+            </li>
+          ))}
+        </ol>
+      );
       continue;
     }
 
     if (line.startsWith('> ')) {
-      blocks.push(<blockquote key={`quote-${index}`} className="my-5 border-l-4 border-blue-600 pl-4 italic text-gray-700">{renderInline(line.slice(2), `quote-${index}`)}</blockquote>);
-      index++;
+      const quoteLines: string[] = [];
+      while (index < lines.length && lines[index].trim().startsWith('> ')) {
+        quoteLines.push(lines[index++].trim().slice(2));
+      }
+      blocks.push(
+        <blockquote
+          key={`quote-${index}`}
+          className="my-5 rounded-r-xl border-l-4 border-[var(--site-primary)] bg-[#fffaf2] px-4 py-3 text-sm leading-relaxed text-slate-800"
+        >
+          {renderInline(quoteLines.join(' '), `quote-${index}`)}
+        </blockquote>
+      );
       continue;
     }
 
     const paragraph: string[] = [line];
     index++;
-    while (index < lines.length && lines[index].trim() && !/^(#{1,4}\s|[-*]\s|\d+\.\s|>\s|@\[(?:youtube|video)\])/.test(lines[index].trim()) && !videoEmbedUrl(lines[index].trim())) {
+    while (
+      index < lines.length &&
+      lines[index].trim() &&
+      !/^(#{1,4}\s|[-*]\s|\d+\.\s|>\s|---+|```|@\[(?:youtube|video)\])/.test(lines[index].trim()) &&
+      !(lines[index].includes('|') && index + 1 < lines.length && isTableSeparator(lines[index + 1])) &&
+      !videoEmbedUrl(lines[index].trim())
+    ) {
       paragraph.push(lines[index].trim());
       index++;
     }
-    blocks.push(<p key={`p-${index}`} className="mb-5 leading-8 text-gray-700">{renderInline(paragraph.join(' '), `p-${index}`)}</p>);
+    blocks.push(
+      <p key={`p-${index}`} className="mb-4 leading-7 text-slate-700 sm:leading-8">
+        {renderInline(paragraph.join(' '), `p-${index}`)}
+      </p>
+    );
   }
 
   return <div className={className}>{blocks}</div>;

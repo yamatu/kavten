@@ -459,7 +459,7 @@ export default function ProductDetailClient({
       askRestock ? `Thank you!` : `Please send me a quote. Thank you!`,
     ].join('\n');
 
-    const baseLink = String(configuredUrl || initialWhatsAppUrl || 'https://wa.me/8613301553506').trim();
+    const baseLink = String(configuredUrl || initialWhatsAppUrl || 'https://wa.me/8619306210855').trim();
     const isNumberLink = /wa\.me\/\d+/i.test(baseLink);
     const target = isNumberLink
       ? `${baseLink}${baseLink.includes('?') ? '&' : '?'}text=${encodeURIComponent(text)}`
@@ -589,7 +589,7 @@ export default function ProductDetailClient({
   const productVideos = parseProductVideos(product.video_urls);
   // Keep this href identical during SSR and hydration. The SKU/model is enough
   // for the sales team to identify the quote request without leaking a runtime URL.
-  const quoteEmailHref = `mailto:flora@kavten.com?subject=${encodeURIComponent(`Quote request: ${product.sku}`)}&body=${encodeURIComponent(`Hello, please provide price and lead time for ${computedHeading} (${product.sku}).`)}`;
+  const quoteEmailHref = `mailto:sales@kavten.com?subject=${encodeURIComponent(`Quote request: ${product.sku}`)}&body=${encodeURIComponent(`Hello, please provide price and lead time for ${computedHeading} (${product.sku}).`)}`;
 
   // Fallback copy only restates facts the record actually carries. The earlier
   // version published industrial-automation sentences ("for CNC systems", "EMI

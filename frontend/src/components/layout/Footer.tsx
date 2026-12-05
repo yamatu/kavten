@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -25,7 +24,6 @@ const socialPlatforms: Array<{ key: SocialMediaURLKey; name: string; Icon: typeo
 
 export function Footer({ initialSocialSettings }: { initialSocialSettings?: SocialMediaSettings | null }) {
   const { t, href } = usePublicI18n();
-  const [email, setEmail] = useState('');
   const { data: socialSettings } = useQuery({
     queryKey: queryKeys.socialMedia.public(),
     queryFn: () => SocialMediaService.getPublic(),
@@ -38,12 +36,6 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
     const url = String(socialSettings?.[platform.key] || '').trim();
     return url ? [{ ...platform, url }] : [];
   });
-
-  const subscribe = (event: React.FormEvent) => {
-    event.preventDefault();
-    const qs = email.trim() ? `?email=${encodeURIComponent(email.trim())}` : '';
-    window.location.href = href(`/contact${qs}`);
-  };
 
   const help = [
     { label: t('store.footer.shipping'), path: '/shipping-policy' },
@@ -62,30 +54,7 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
   ];
 
   return (
-    <footer className="mt-auto bg-[var(--site-sand)] text-[var(--site-ink)]">
-      <div className="border-y border-[var(--site-line)] bg-[var(--site-accent-soft)] text-[var(--site-ink)]">
-        <div className="kv-container flex flex-col items-start justify-between gap-5 py-8 md:flex-row md:items-center">
-          <div>
-            <p className="kv-display text-3xl font-extrabold text-[var(--site-ink)]">{t('store.footer.newsTitle')}</p>
-            <p className="mt-1 text-sm font-medium text-[var(--site-muted)]">{t('store.footer.newsText')}</p>
-          </div>
-          <form onSubmit={subscribe} className="flex w-full max-w-md items-center rounded-full border-2 border-[var(--site-ink)]/80 bg-white p-1.5 shadow-[3px_3px_0_rgba(31,27,24,0.12)]">
-            <EnvelopeIcon className="ml-3 h-5 w-5 shrink-0 text-[var(--site-ink)]" aria-hidden />
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder={t('store.footer.email')}
-              aria-label={t('store.footer.email')}
-              className="min-w-0 flex-1 bg-transparent px-3 text-sm font-medium text-[var(--site-ink)] outline-none placeholder:text-[var(--site-muted)]"
-            />
-            <button type="submit" className="rounded-full bg-[var(--site-primary)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--site-primary-strong)]">
-              {t('store.footer.join')}
-            </button>
-          </form>
-        </div>
-      </div>
-
+    <footer className="mt-auto border-t border-[var(--site-line)] bg-[var(--site-sand)] text-[var(--site-ink)]">
       <div className="kv-dots">
         <div className="kv-container grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_0.8fr]">
           <div>
@@ -94,11 +63,11 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-6 text-[var(--site-muted)]">{t('store.footer.tagline')}</p>
             <div className="mt-5 space-y-2 text-sm text-[var(--site-ink)]/85">
-              <a href="mailto:flora@kavten.com" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
-                <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" /> flora@kavten.com
+              <a href="mailto:sales@kavten.com" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
+                <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" /> sales@kavten.com
               </a>
-              <a href="tel:+8613301553506" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
-                <PhoneIcon className="h-4 w-4 text-[var(--site-primary)]" /> +86 133 0155 3506
+              <a href="tel:+8619306210855" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
+                <PhoneIcon className="h-4 w-4 text-[var(--site-primary)]" /> +86 193 0621 0855
               </a>
             </div>
             {socialLinks.length > 0 ? (

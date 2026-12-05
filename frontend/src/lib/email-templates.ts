@@ -45,8 +45,8 @@ export function baseTwoColumnTemplate(opts: {
     primaryLabel = 'Browse Products',
     secondaryUrl = `${DEFAULT_SITE_URL}/contact`,
     secondaryLabel = 'Contact Us',
-    footerEmail = 'flora@kavten.com',
-    footerPhone = '+86 13301553506',
+    footerEmail = 'sales@kavten.com',
+    footerPhone = '+86 193 0621 0855',
   } = opts;
 
   const rightList = rightLines
@@ -239,7 +239,7 @@ export function buildEmailHtml(subject: string, modules: EmailModule[]): { html:
     textLines.push(m.ctaLabel + ': ' + m.ctaUrl);
     textLines.push('');
   }
-  textLines.push('Contact: flora@kavten.com');
+  textLines.push('Contact: sales@kavten.com');
 
   return { html, text: textLines.join('\n') };
 }

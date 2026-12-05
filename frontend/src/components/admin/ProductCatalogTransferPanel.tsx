@@ -34,7 +34,7 @@ function currentTargetIdentity() {
   const vcocnc = /vcocnc|vco/i.test(configured) || host.includes('vcocnc');
   return vcocnc
     ? { name: 'Vcocnc', domain: 'vcocncspare.com', email: 'sales@vcocncspare.com' }
-    : { name: configured || 'Kavten', domain: 'kavten.com', email: 'flora@kavten.com' };
+    : { name: configured || 'Kavten', domain: 'kavten.com', email: 'sales@kavten.com' };
 }
 
 function defaultReplacements(preview: ProductCatalogPreview) {
@@ -42,7 +42,7 @@ function defaultReplacements(preview: ProductCatalogPreview) {
   const target = currentTargetIdentity();
   if (target.name === 'Vcocnc' && source.includes('kavten')) {
     return [
-      { from: 'flora@kavten.com', to: target.email },
+      { from: 'sales@kavten.com', to: target.email },
       { from: 'kavten.com', to: target.domain },
       { from: 'Kavten', to: target.name },
     ];

@@ -145,6 +145,10 @@ export default function ContactsPage() {
       repair: t('contacts.type.repair', locale === 'zh' ? '维修' : 'Repair'),
       support: t('contacts.type.support', locale === 'zh' ? '技术支持' : 'Support'),
       quote: t('contacts.type.quote', locale === 'zh' ? '报价' : 'Quote'),
+      order: locale === 'zh' ? '订单物流' : 'Order & Shipping',
+      warranty: locale === 'zh' ? '质保售后 (RMA)' : 'Warranty / RMA',
+      technical: locale === 'zh' ? '技术装配' : 'Technical Help',
+      wholesale: locale === 'zh' ? '批发合作' : 'Wholesale / STEM',
     };
     return map[x] || type || '-';
   };

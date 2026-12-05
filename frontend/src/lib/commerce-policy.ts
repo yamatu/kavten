@@ -6,24 +6,24 @@ import type { CommercePolicySetting } from '@/types';
  * outage never publishes an empty shipping/return promise.
  */
 export const FALLBACK_COMMERCE_POLICY: CommercePolicySetting = {
-  shipping_handling_time_text: '1-2 days',
+  shipping_handling_time_text: '1-3 business days',
   shipping_handling_days_min: 1,
-  shipping_handling_days_max: 2,
-  shipping_transit_time_text: '4-5 DAYS',
-  shipping_transit_days_min: 4,
-  shipping_transit_days_max: 5,
-  shipping_carriers: 'DHL,FedEx,UPS',
+  shipping_handling_days_max: 3,
+  shipping_transit_time_text: '3-14 business days',
+  shipping_transit_days_min: 3,
+  shipping_transit_days_max: 14,
+  shipping_carriers: 'Tracked International Express & Standard Air',
   shipping_destination_countries: 'GLOBAL',
   shipping_rate_amount: 0,
   shipping_currency: 'USD',
   shipping_notes: '',
   default_warranty_period: '12 months',
-  default_lead_time: '4-5 DAYS',
+  default_lead_time: '3-14 business days',
   return_window_days: 30,
   return_window_text: '30 days',
-  return_shipping_payer: 'shared',
+  return_shipping_payer: 'customer',
   return_policy_country: 'US',
-  return_policy_notes: '',
+  return_policy_notes: '30-day return window for unused items in original packaging with RMA approval.',
   // Internal pricing controls are unused by storefront helpers. They are kept
   // here only because the admin/public policy share one transport type.
   price_sync_enabled: false,

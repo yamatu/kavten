@@ -43,7 +43,7 @@ export default async function BlogPage({ params: routeParams, searchParams }: { 
   const locale = await resolveRouteLocale(routeParams);
   const page = Math.max(1, Number.parseInt(typeof params.page === 'string' ? params.page : '1', 10) || 1);
   const search = typeof params.search === 'string' && params.search.trim() ? params.search.trim() : undefined;
-  const data = await NewsService.getArticles({ page, page_size: 12, search, content_type: 'blog' });
+  const data = await NewsService.getArticles({ page, page_size: 24, search, content_type: 'blog' });
   if (page > Math.max(1, data.total_pages)) notFound();
 
   const baseUrl = getSiteUrl();

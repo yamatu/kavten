@@ -69,6 +69,7 @@ export async function generateMetadata({ params }: { params: LocaleRouteParams }
   // of indexing in their own layouts.
   return {
     metadataBase: new URL(siteUrl),
+    applicationName: SITE_NAME,
     title: {
       default: `${localizedTitle} | ${SITE_NAME}`,
       template: `%s | ${SITE_NAME}`,
@@ -135,10 +136,13 @@ export default async function RootLayout({
     <html lang={localeConfig.hreflang} dir={localeConfig.dir} className={`scroll-smooth ${geistSans.variable} ${geistMono.variable} ${displayFont.variable}`} suppressHydrationWarning>
       <head>
         <TrackingCode config={trackingConfig} />
-        <link rel="icon" href="/favicon.ico?v=20261113" sizes="any" />
-        <link rel="icon" href="/favicon-16x16.png?v=20261113" sizes="16x16" type="image/png" />
-        <link rel="icon" href="/favicon-32x32.png?v=20261113" sizes="32x32" type="image/png" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261113" />
+        <link rel="icon" href="/favicon.ico?v=20261206" sizes="any" />
+        <link rel="icon" href="/favicon-48x48.png?v=20261206" sizes="48x48" type="image/png" />
+        <link rel="icon" href="/favicon-96x96.png?v=20261206" sizes="96x96" type="image/png" />
+        <link rel="icon" href="/android-chrome-192x192.png?v=20261206" sizes="192x192" type="image/png" />
+        <link rel="icon" href="/favicon-32x32.png?v=20261206" sizes="32x32" type="image/png" />
+        <link rel="icon" href="/favicon-16x16.png?v=20261206" sizes="16x16" type="image/png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261206" sizes="180x180" />
         <link rel="manifest" href="/site.webmanifest" />
         <meta name="theme-color" content="#d7192a" />
       </head>

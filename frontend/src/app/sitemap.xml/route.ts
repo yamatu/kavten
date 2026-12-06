@@ -8,6 +8,8 @@ export const revalidate = 3600 // 1 hour
 const CONTENT_SITEMAP_PATHS = [
   '/sitemap-static.xml',
   '/sitemap-categories.xml',
+  '/sitemap-brands.xml',
+  '/sitemap-manuals.xml',
   '/sitemap-news.xml',
   '/sitemap-blog.xml',
   '/sitemap-forum.xml',

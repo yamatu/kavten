@@ -86,6 +86,7 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
             <p className="kv-display mb-4 text-lg font-extrabold text-[var(--site-primary)]">{t('store.footer.shop')}</p>
             <ul className="space-y-2.5 text-sm">
               <li><Link href={href('/products')} className="text-[var(--site-muted)] hover:text-[var(--site-ink)]">{t('store.allProducts')}</Link></li>
+              <li><Link href={href('/brands')} className="text-[var(--site-muted)] hover:text-[var(--site-ink)]">Shop by Brand</Link></li>
               {STORE_CATEGORIES.map((category) => (
                 <li key={category.slug}>
                   <Link href={href(categoryHref(category.slug))} className="text-[var(--site-muted)] hover:text-[var(--site-ink)]">{t(categoryLabelKey(category.slug))}</Link>

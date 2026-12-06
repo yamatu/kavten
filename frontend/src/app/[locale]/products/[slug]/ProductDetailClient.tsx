@@ -39,6 +39,7 @@ import {
   isCommercePolicyConfirmed,
 } from '@/lib/commerce-policy';
 import { getProductFacts, productBoxContents, productLeadSentence, splitBoxItem } from '@/lib/product-facts';
+import { brandToSlug, getRelatedGuidesForContext } from '@/lib/brands';
 import ProductDescriptionBody from '@/components/product/ProductDescriptionBody';
 import { queryKeys } from '@/lib/react-query';
 import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, hasProductPrice, productPathSegment } from '@/lib/utils';
@@ -1101,21 +1102,46 @@ export default function ProductDetailClient({
                     {t('product.moreCategory', { category: categoryName })}
                   </Link>
                 )}
-                {product.brand && (
+                {product.brand && brandToSlug(product.brand) && (
                   <Link
-                    href={localizedHref(`/products?brand=${encodeURIComponent(product.brand)}`)}
+                    href={localizedHref(`/brands/${brandToSlug(product.brand)}`)}
                     className="site-secondary-action px-3 py-1.5 sm:px-4 sm:py-2"
                   >
                     {t('product.moreBrand', { brand: product.brand })}
                   </Link>
                 )}
-                <Link href={localizedHref('/repair-request')} className="site-secondary-action px-3 py-1.5 sm:px-4 sm:py-2">
-                  {t('nav.repair')}
+                <Link href={localizedHref('/manuals')} className="site-secondary-action px-3 py-1.5 sm:px-4 sm:py-2">
+                  PDF Manuals
                 </Link>
                 <Link href={localizedHref('/blog')} className="site-secondary-action px-3 py-1.5 sm:px-4 sm:py-2">
                   {t('nav.blog')}
                 </Link>
               </div>
+              {(() => {
+                const matchedGuides = getRelatedGuidesForContext(
+                  `${product.brand || ''} ${product.name || ''} ${categoryName || ''} ${product.category?.slug || ''}`,
+                  3,
+                );
+                if (matchedGuides.length === 0) return null;
+                return (
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {matchedGuides.map((g) => (
+                      <Link
+                        key={g.slug}
+                        href={localizedHref(`/blog/${g.slug}`)}
+                        className="group rounded-xl border border-[#e5d8c4] bg-white px-3.5 py-3 transition-colors hover:border-[var(--site-primary)]"
+                      >
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--site-primary)]">
+                          {g.badge}
+                        </span>
+                        <p className="mt-1 line-clamp-2 text-xs font-semibold leading-snug text-slate-900 group-hover:text-[var(--site-primary)]">
+                          {g.title}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                );
+              })()}
             </section>
           </div>
 

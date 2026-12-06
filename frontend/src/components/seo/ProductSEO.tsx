@@ -17,6 +17,7 @@ import {
 } from '@/lib/commerce-policy';
 import { getProductFacts, isHouseBrand, productVariantPrices, shortProductName } from '@/lib/product-facts';
 import { buildProductFaqs } from '@/lib/product-content';
+import { brandToSlug } from '@/lib/brands';
 import { parseProductVideos } from '@/components/product/ProductVideos';
 
 const PUBLIC_SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://kavten.com').replace(/\/+$/, '');
@@ -223,7 +224,15 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
     "description": description,
     "inLanguage": localeConfig,
     "disambiguatingDescription": answerFirstSummary,
-    ...(brandLabel ? { "brand": { "@type": "Brand", "name": brandLabel } } : {}),
+    ...(brandLabel
+      ? {
+          "brand": {
+            "@type": "Brand",
+            "name": brandLabel,
+            ...(brandToSlug(brandLabel) ? { "url": `${baseUrl}/brands/${brandToSlug(brandLabel)}` } : {}),
+          },
+        }
+      : {}),
     ...(manufacturerName ? { "manufacturer": { "@type": "Organization", "name": manufacturerName } } : {}),
     "category": semanticCategory,
     "image": imageUrls,
@@ -353,6 +362,16 @@ export function ProductSEO({ product, category, categoryBreadcrumb, baseUrl = PU
       "name": `${product.sku} manual`,
       "url": product.manual_url,
     } : null,
+    ...((product.manuals || []).map((m) => ({
+      "@type": "DigitalDocument",
+      "name": m.title,
+      "url": `${baseUrl}/manuals/${m.slug}`,
+      "contentUrl": toAbsoluteUrl(m.file_url, baseUrl),
+      "encodingFormat": "application/pdf",
+      "inLanguage": m.language === 'CN' ? 'zh-CN' : 'en',
+      ...(m.pages > 0 ? { "numberOfPages": m.pages } : {}),
+      "isAccessibleForFree": true,
+    }))),
   ].filter(Boolean) as Array<{ [key: string]: JsonLdValue }>;
 
   // Product videos (YouTube / Vimeo / uploaded files) as VideoObject so they can

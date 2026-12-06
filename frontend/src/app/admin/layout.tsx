@@ -18,7 +18,8 @@ export default function AdminRootLayout({ children }: { children: React.ReactNod
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="icon" href="/favicon.ico?v=20260629" sizes="any" />
+        <link rel="icon" href="/favicon.ico?v=20261206" sizes="any" />
+        <link rel="icon" href="/favicon-48x48.png?v=20261206" sizes="48x48" type="image/png" />
       </head>
       <body className="antialiased font-sans">
         <AdminProviders>{children}</AdminProviders>

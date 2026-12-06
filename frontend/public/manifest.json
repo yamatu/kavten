@@ -1,11 +1,11 @@
 {
-  "name": "Vibocnc Industrial Automation Parts",
-  "short_name": "Vibocnc",
-  "description": "Multi-brand industrial automation parts and repair support since 2007",
+  "name": "Kavten — Model Engines, Stirling Engines & RC Kits",
+  "short_name": "Kavten",
+  "description": "Working model engines, Stirling and steam engines, RC vehicles, 3D metal kits and spare parts, shipped worldwide.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#f59e0b",
+  "background_color": "#fbf6ee",
+  "theme_color": "#d7192a",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -15,7 +15,8 @@
     {
       "src": "/android-chrome-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

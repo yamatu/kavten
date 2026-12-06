@@ -89,9 +89,12 @@ export default function ProductManualsSection({ manuals }: ProductManualsSection
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="truncate text-sm font-semibold text-slate-950">
+                      <Link
+                        href={href(`/manuals/${manual.slug}`)}
+                        className="truncate text-sm font-semibold text-slate-950 transition-colors hover:text-[var(--site-primary)] hover:underline"
+                      >
                         {manual.title}
-                      </span>
+                      </Link>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badge.tone}`}>

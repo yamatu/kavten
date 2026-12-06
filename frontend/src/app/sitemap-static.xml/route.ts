@@ -9,8 +9,8 @@ export const revalidate = 86400 // 24 hours
 // Use a stable deployment/content baseline for pages without a database-backed
 // modification timestamp. A request timestamp falsely tells crawlers that every
 // static page changed each time they fetch the sitemap.
-const STATIC_CONTENT_LAST_MODIFIED = process.env.SITEMAP_STATIC_LAST_MODIFIED || '2026-12-05T00:00:00.000Z'
-const HOME_CONTENT_LAST_MODIFIED = process.env.SITEMAP_HOME_LAST_MODIFIED || '2026-12-05T00:00:00.000Z'
+const STATIC_CONTENT_LAST_MODIFIED = process.env.SITEMAP_STATIC_LAST_MODIFIED || '2026-12-06T00:00:00.000Z'
+const HOME_CONTENT_LAST_MODIFIED = process.env.SITEMAP_HOME_LAST_MODIFIED || '2026-12-06T00:00:00.000Z'
 // Only English is published; the renderer emits one <url> per active locale.
 const ENGLISH_ONLY = ACTIVE_PUBLIC_LOCALES
 
@@ -40,6 +40,13 @@ export async function GET() {
       pathname: '/categories',
       lastModified,
       changeFrequency: 'daily',
+      priority: '0.85',
+      availableLocales: ENGLISH_ONLY,
+    },
+    {
+      pathname: '/brands',
+      lastModified,
+      changeFrequency: 'weekly',
       priority: '0.85',
       availableLocales: ENGLISH_ONLY,
     },

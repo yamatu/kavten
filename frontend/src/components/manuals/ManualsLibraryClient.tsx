@@ -17,6 +17,7 @@ import {
 } from '@heroicons/react/24/outline';
 import type { ManualProductRef, ProductManualSummary } from '@/types';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
+import { brandToSlug } from '@/lib/brands';
 import { formatCurrency } from '@/lib/utils';
 
 interface ManualsLibraryClientProps {
@@ -442,9 +443,12 @@ export default function ManualsLibraryClient({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-md bg-[var(--site-ink)] px-2 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-white">
+                            <Link
+                              href={href(`/brands/${brandToSlug(group.brand)}`)}
+                              className="rounded-md bg-[var(--site-ink)] px-2 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-[var(--site-primary)]"
+                            >
                               {group.brand}
-                            </span>
+                            </Link>
                             <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${fBadge.cls}`}>
                               {fBadge.label}
                             </span>
@@ -524,9 +528,12 @@ export default function ManualsLibraryClient({
                                       <span className="font-mono text-[11px] text-[var(--site-muted)]">{meta}</span>
                                     ) : null}
                                   </div>
-                                  <p className="mt-1 truncate text-xs font-bold text-[var(--site-ink)] sm:text-[13px]">
+                                  <Link
+                                    href={href(`/manuals/${m.slug}`)}
+                                    className="mt-1 block truncate text-xs font-bold text-[var(--site-ink)] transition-colors hover:text-[var(--site-primary)] hover:underline sm:text-[13px]"
+                                  >
                                     {m.title}
-                                  </p>
+                                  </Link>
                                 </div>
                               </div>
 

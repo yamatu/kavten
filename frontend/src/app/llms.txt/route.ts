@@ -1,12 +1,14 @@
 import { getRequestBaseUrl } from '@/lib/request-url';
-import { getStoreCategoryTree } from '@/services/storefront.server';
+import { getStoreCategoryTree, getStoreProductFacets } from '@/services/storefront.server';
 import { getCommercePolicyCached } from '@/services/commerce-policy.server';
 import { commercePolicyReturnShippingText, isCommercePolicyConfirmed } from '@/lib/commerce-policy';
 import { BRAND_DESCRIPTION } from '@/lib/structured-data';
 import { getCategorySeo } from '@/lib/category-seo';
 import { STORE_BRANDS } from '@/lib/store-catalog';
+import { CURATED_BRANDS, brandToSlug } from '@/lib/brands';
 import { SITE_NAME } from '@/lib/seo';
 import { getAllPublishedArticles } from '@/lib/article-sitemap';
+import { getPublicManualsServer } from '@/services/manual.server';
 
 export const revalidate = 3600;
 
@@ -30,7 +32,13 @@ async function getGuideLines(baseUrl: string): Promise<string[]> {
  */
 export async function GET() {
   const baseUrl = await getRequestBaseUrl();
-  const [tree, policy, guideLines] = await Promise.all([getStoreCategoryTree(), getCommercePolicyCached(), getGuideLines(baseUrl)]);
+  const [tree, policy, guideLines, facets, manualsPayload] = await Promise.all([
+    getStoreCategoryTree(),
+    getCommercePolicyCached(),
+    getGuideLines(baseUrl),
+    getStoreProductFacets(),
+    getPublicManualsServer(),
+  ]);
   const total = tree.reduce((sum, node) => sum + (node.product_count || 0), 0);
 
   const categoryLines = tree.flatMap((node) => {
@@ -43,6 +51,24 @@ export async function GET() {
     return lines;
   });
 
+  const facetCounts = new Map<string, number>();
+  for (const b of facets.brands || []) {
+    const slug = brandToSlug(b.value || '');
+    if (slug) facetCounts.set(slug, (facetCounts.get(slug) || 0) + b.count);
+  }
+  const brandLines = CURATED_BRANDS.filter((b) => (facetCounts.get(b.slug) || 0) > 0).map(
+    (b) => `- [${b.name}](${baseUrl}/brands/${b.slug}) (${facetCounts.get(b.slug) || 0} products): ${b.tagline}`,
+  );
+
+  const manuals = manualsPayload.manuals || [];
+  const englishManuals = manuals.filter((m) => m.language === 'EN');
+  const manualLines = (englishManuals.length > 0 ? englishManuals : manuals)
+    .slice(0, 35)
+    .map(
+      (m) =>
+        `- [${m.title}](${baseUrl}/manuals/${m.slug}) (${m.brand} ${m.model_code}${m.pages > 0 ? `, ${m.pages}p` : ''}): ${String(m.summary || '').replace(/\s+/g, ' ').trim()}`,
+    );
+
   const lines: string[] = [
     `# ${SITE_NAME}`,
     '',
@@ -51,15 +77,26 @@ export async function GET() {
     `Kavten (kavten.com) lists ${total > 0 ? `${total.toLocaleString('en-US')} ` : ''}products across the categories below. Brands carried include ${STORE_BRANDS.join(', ')}. Unbranded and white-label items are listed under the Kavten house label.`,
     '',
     '## How to read this site',
-    '- Product pages live at `/products/{product-slug}` and start with a "Key facts" box: power source, build (kit or assembled), recommended age, number of parts, size and weight, followed by the full description, specifications and a product FAQ.',
+    '- Product pages live at `/products/{product-slug}` and start with a "Key facts" box: power source, build (kit or assembled), recommended age, number of parts, size and weight, followed by the full description, specifications, official PDF manuals (when available), and a product FAQ.',
     '- Category pages live at `/categories/{category-path}` and include a buying guide and FAQ for that type of engine or model.',
-    '- Long-form guides (how engines work, buying advice, first start, safety and maintenance) live at `/blog/{slug}`.',
+    '- Brand hubs live at `/brands/{brand-slug}` with curated brand overviews, compatible products, official manuals, and brand FAQs.',
+    '- Official factory PDF operating manuals and starter wiring diagrams live at `/manuals` and individual model pages at `/manuals/{slug}`.',
+    '- Long-form technical guides (how engines work, buying advice, kit assembly, wiring, fuel mix, carb tuning, first start, safety and maintenance) live at `/blog/{slug}`.',
     '- Gas and nitro engines burn fuel; Stirling and vacuum engines run on heat; steam engines need a boiler; many metal assembly kits are electric-driven display models. Each product page states which applies.',
-    `- Full product list: ${baseUrl}/sitemap.xml`,
+    `- Full sitemap index: ${baseUrl}/sitemap.xml`,
     '',
     '## Categories',
     ...(categoryLines.length > 0 ? categoryLines : ['- (category list unavailable)']),
     '',
+    ...(brandLines.length > 0 ? ['## Brands', ...brandLines, ''] : []),
+    ...(manualLines.length > 0
+      ? [
+          `## Official Engine Manuals & Wiring Diagrams (${manuals.length} PDFs)`,
+          `- Full searchable PDF library: ${baseUrl}/manuals`,
+          ...manualLines,
+          '',
+        ]
+      : []),
     ...(guideLines.length > 0 ? ['## Guides', ...guideLines, ''] : []),
     '## Ordering',
     '- Prices are in USD. Payment by PayPal or card at checkout.',
@@ -77,8 +114,12 @@ export async function GET() {
     '## Key pages',
     `- Home: ${baseUrl}/`,
     `- All products: ${baseUrl}/products`,
+    `- Shop by brand: ${baseUrl}/brands`,
+    `- Official PDF manuals & wiring diagrams: ${baseUrl}/manuals`,
+    `- Current deals: ${baseUrl}/deals`,
     `- Guides and blog: ${baseUrl}/blog`,
     `- Community forum (maker Q&A, build logs, troubleshooting): ${baseUrl}/forum`,
+    `- Community & help hub: ${baseUrl}/community-help`,
     `- About Kavten: ${baseUrl}/about`,
     `- FAQ: ${baseUrl}/faq`,
     `- Shipping policy: ${baseUrl}/shipping-policy`,

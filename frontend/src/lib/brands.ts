@@ -90,6 +90,30 @@ export const CURATED_GUIDES: TechnicalGuideRef[] = [
     keywords: ['steam', 'boiler', 'kacio', 'retrol', 'enjomor', 'microcosm', 'oscillating', 'marine'],
   },
   {
+    slug: 'retrol-r29-r34-v-twin-complete-buyers-tuning-guide',
+    title: 'RETROL R29–R34 4.2cc 45° V-Twin Field Manual: Knucklehead, Panhead & Shovelhead Specs, Tuning & Storage',
+    badge: 'RETROL V-Twin',
+    keywords: ['retrol', 'r29', 'r30', 'r31', 'r32', 'r33', 'r34', 'knucklehead', 'panhead', 'shovelhead', 'v-twin', 'v2', 'hall sensor'],
+  },
+  {
+    slug: 'hit-and-miss-vs-throttling-governor-engines-retrol-z01-morse-guide',
+    title: 'Hit-and-Miss vs. Throttling Governor Engines: Inside the RETROL Z01 Morse & Stationary Speed Control',
+    badge: 'Z01 Governor',
+    keywords: ['z01', 'morse', 'throttling', 'governor', 'retrol', 'okmo', 'hm-01', 'a16', 'stationary', 'hit-and-miss'],
+  },
+  {
+    slug: 'desktop-steam-stirling-power-generation-guide-se02-fdld01-enjomor',
+    title: 'Building a Working Desktop Power Plant: RETROL SE-02 Steam, FDLD-01 Street Lamp & ENJOMOR Stirling Kits',
+    badge: 'Steam & Stirling',
+    keywords: ['se-02', 'se02', 'fdld-01', 'fdld', 'street lamp', 'generator', 'boiler', 'steam', 'stirling', 'helicopter', 'yh003', 'stove fan', 'retrol', 'enjomor'],
+  },
+  {
+    slug: 'model-engine-ignition-fuel-troubleshooting-master-chart',
+    title: 'Cross-Brand Model Engine Bench Reference: Ignition Voltages (1.5V–12V), Fuel Ratios & 5-Gate No-Start Flowchart',
+    badge: 'Bench Chart',
+    keywords: ['cdi', 'ignition', 'voltage', 'wiring', 'spark plug', 'glow plug', 'fuel', '2t', 'nitro', 'troubleshooting', 'toyan', 'cison', 'enjomor', 'retrol', 'okmo', 'semto', 'howin'],
+  },
+  {
     slug: 'cison-model-engine-complete-guide-v8-l4-v-twin-specs-break-in',
     title: 'CISON Model Engine Complete Guide: LS-52, Small-Block V8, L4-205, Flathead & V-Twin Specs & Break-In',
     badge: 'CISON Guide',

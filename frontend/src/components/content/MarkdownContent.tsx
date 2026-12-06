@@ -56,7 +56,7 @@ function isTableSeparator(line: string): boolean {
 }
 
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
-  const tokenPattern = /(!?\[[^\]]*\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`)/g;
+  const tokenPattern = /(!?\[[^\]]*\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*(?!\s)[^*\n]+?(?<!\s)\*)/g;
   const parts = text.split(tokenPattern).filter(Boolean);
   return parts.map((part, index) => {
     const key = `${keyPrefix}-${index}`;
@@ -86,6 +86,13 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
         <strong key={key} className="font-bold text-slate-950">
           {part.slice(2, -2)}
         </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={key} className="italic text-slate-800">
+          {renderInline(part.slice(1, -1), `${key}-em`)}
+        </em>
       );
     }
     if (part.startsWith('`') && part.endsWith('`')) {

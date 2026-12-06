@@ -302,6 +302,20 @@ export default function ProductDetailClient({
     return () => observer.disconnect();
   }, [product?.id, isLoading]);
 
+  // Keep the floating WhatsApp button clear of the mobile/tablet sticky buy bar.
+  const stickyBuyVisible = Boolean(product && hasProductPrice(product) && showStickyBuy);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (stickyBuyVisible) {
+      root.style.setProperty("--kv-floating-bottom-offset", "4.5rem");
+    } else {
+      root.style.removeProperty("--kv-floating-bottom-offset");
+    }
+    return () => {
+      root.style.removeProperty("--kv-floating-bottom-offset");
+    };
+  }, [stickyBuyVisible]);
+
   // Category + breadcrumb normally come from the server; the trail endpoint is
   // a small fallback (never the full category tree or the category's products).
   const { data: fetchedTrail } = useQuery({

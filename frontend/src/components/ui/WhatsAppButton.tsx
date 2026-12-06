@@ -43,14 +43,14 @@ export default function WhatsAppButton({
     window.open(target, '_blank', 'noopener,noreferrer');
   };
 
-  const positionClasses = position === 'bottom-right'
-    ? 'right-3 bottom-[calc(env(safe-area-inset-bottom)+1rem)] sm:right-6 sm:bottom-6'
-    : 'left-3 bottom-[calc(env(safe-area-inset-bottom)+1rem)] sm:left-6 sm:bottom-6';
+  const sideClasses = position === 'bottom-right'
+    ? 'right-3 sm:right-6'
+    : 'left-3 sm:left-6';
 
   return (
     <>
       {/* 浮动按钮 */}
-      <div className={`fixed ${positionClasses} z-50`}>
+      <div className={`kv-whatsapp-fab fixed ${sideClasses} z-50 transition-[bottom] duration-200 ease-out`}>
         <button
           onClick={handleClick}
           onMouseEnter={() => setIsHovered(true)}
@@ -85,6 +85,16 @@ export default function WhatsAppButton({
 
       {/* 添加动画样式 */}
       <style jsx>{`
+        .kv-whatsapp-fab {
+          bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem + var(--kv-floating-bottom-offset, 0px));
+        }
+
+        @media (min-width: 1024px) {
+          .kv-whatsapp-fab {
+            bottom: 1.5rem;
+          }
+        }
+
         @keyframes fadeIn {
           from {
             opacity: 0;

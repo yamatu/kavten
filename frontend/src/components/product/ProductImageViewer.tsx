@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, type PointerEvent } from 'react';
+import { useState, useRef, useEffect, useCallback, type PointerEvent, type TouchEvent } from 'react';
 import Image from 'next/image';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { getProductImageUrlByIndex } from '@/lib/utils';
@@ -49,11 +49,48 @@ export default function ProductImageViewer({
 }: ProductImageViewerProps) {
   const [isZooming, setIsZooming] = useState(false);
   const [mousePosition, setMousePosition] = useState({ x: 50, y: 50 });
+  const [thumbScroll, setThumbScroll] = useState({ ratio: 0, thumbWidthPct: 100, scrollable: false });
   const imageRef = useRef<HTMLDivElement>(null);
+  const thumbStripRef = useRef<HTMLDivElement>(null);
+  const thumbButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const currentImage = images.length > 0
     ? getProductImageUrlByIndex(images, selectedImageIndex)
     : (fallbackImage || '/images/default-product.svg');
+
+  const syncThumbProgress = useCallback(() => {
+    const el = thumbStripRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 2) {
+      setThumbScroll({ ratio: 0, thumbWidthPct: 100, scrollable: false });
+      return;
+    }
+    const visibleRatio = Math.max(0.22, Math.min(0.85, el.clientWidth / el.scrollWidth));
+    const progress = Math.max(0, Math.min(1, el.scrollLeft / maxScroll));
+    setThumbScroll({
+      ratio: progress,
+      thumbWidthPct: visibleRatio * 100,
+      scrollable: true,
+    });
+  }, []);
+
+  useEffect(() => {
+    syncThumbProgress();
+    window.addEventListener('resize', syncThumbProgress);
+    return () => window.removeEventListener('resize', syncThumbProgress);
+  }, [images.length, syncThumbProgress]);
+
+  useEffect(() => {
+    const activeBtn = thumbButtonRefs.current[selectedImageIndex];
+    const strip = thumbStripRef.current;
+    if (!activeBtn || !strip) return;
+    if (strip.scrollWidth > strip.clientWidth + 2) {
+      const targetLeft = activeBtn.offsetLeft - strip.clientWidth / 2 + activeBtn.clientWidth / 2;
+      strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    }
+  }, [selectedImageIndex]);
 
   // Hover zoom is mouse-only: on touch screens a tap fired mouseenter and left
   // the image stuck zoomed with nothing to move it.
@@ -97,38 +134,96 @@ export default function ProductImageViewer({
     }
   };
 
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (images.length <= 1 || e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
+    touchStartRef.current = null;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      handleImageChange(dx < 0 ? 'next' : 'prev');
+    }
+  };
+
+  const indicatorWidthPct = thumbScroll.scrollable
+    ? thumbScroll.thumbWidthPct
+    : images.length > 0
+      ? Math.max(20, 100 / images.length)
+      : 100;
+  const indicatorLeftPct = thumbScroll.scrollable
+    ? thumbScroll.ratio * (100 - indicatorWidthPct)
+    : images.length > 1
+      ? (selectedImageIndex / (images.length - 1)) * (100 - indicatorWidthPct)
+      : 0;
+
   return (
     <div className="flex flex-col-reverse">
       {/* Image Thumbnails */}
       {images.length > 1 && (
-        <div className="mx-auto mt-3 w-full max-w-2xl sm:mt-6 lg:max-w-none">
-          <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:gap-6 sm:overflow-visible sm:pb-0">
-            {images.map((_image, index: number) => (
-              <button
-                key={index}
-                onClick={() => onImageChange(index)}
-                className={`pdp-thumb relative h-16 w-16 shrink-0 bg-white rounded-md sm:h-24 sm:w-auto flex items-center justify-center text-sm font-medium uppercase text-slate-900 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--site-primary)] ${
-                  index === selectedImageIndex ? 'ring-2 ring-[var(--site-ink)]' : 'ring-1 ring-[var(--site-line)]'
-                }`}
-              >
-                <span className="sr-only">Image {index + 1}</span>
-                <span className="absolute inset-0 rounded-md overflow-hidden">
-                  <Image
-                    src={getProductImageUrlByIndex(images, index)}
-                    alt={getImageAlt(productName, productSku, categoryName, index)}
-                    fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                    className="object-contain object-center p-1"
-                    loading="lazy"
-                  />
-                </span>
-              </button>
-            ))}
+        <div className="mx-auto mt-4 w-full max-w-2xl sm:mt-6 lg:max-w-none">
+          {/* Generous padding prevents active border/shadow clipping inside overflow-x scroll,
+              and hides the raw native scrollbar so our spaced progress bar sits cleanly below. */}
+          <div
+            ref={thumbStripRef}
+            onScroll={syncThumbProgress}
+            className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 py-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:p-0"
+          >
+            {images.map((_image, index: number) => {
+              const active = index === selectedImageIndex;
+              return (
+                <button
+                  key={index}
+                  ref={(el) => {
+                    thumbButtonRefs.current[index] = el;
+                  }}
+                  type="button"
+                  onClick={() => onImageChange(index)}
+                  aria-current={active ? 'true' : undefined}
+                  className={`pdp-thumb relative h-[72px] w-[72px] shrink-0 snap-start rounded-[12px] bg-white transition-all duration-150 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--site-primary)] sm:h-24 sm:w-auto sm:rounded-[14px] ${
+                    active
+                      ? 'border-2 border-[var(--site-ink)] shadow-[0_3px_0_0_var(--site-ink)] -translate-y-0.5'
+                      : 'border border-[#dfd2be] opacity-85 hover:opacity-100 hover:border-[var(--site-ink)]/50'
+                  }`}
+                >
+                  <span className="sr-only">Image {index + 1}</span>
+                  <span className="relative block h-full w-full overflow-hidden rounded-[10px] sm:rounded-[12px]">
+                    <Image
+                      src={getProductImageUrlByIndex(images, index)}
+                      alt={getImageAlt(productName, productSku, categoryName, index)}
+                      fill
+                      sizes="(max-width: 640px) 80px, (max-width: 1024px) 25vw, 180px"
+                      className="object-contain object-center p-1.5"
+                      loading="lazy"
+                    />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Dedicated spaced progress bar on mobile so thumbnails never collide with a scrollbar */}
+          <div className="mt-2.5 px-1 sm:hidden" aria-hidden="true">
+            <div className="relative h-1 w-full overflow-hidden rounded-full bg-[#e6dac6]">
+              <div
+                className="absolute inset-y-0 rounded-full bg-[var(--site-ink)] transition-[left,width] duration-150 ease-out"
+                style={{
+                  width: `${indicatorWidthPct}%`,
+                  left: `${indicatorLeftPct}%`,
+                }}
+              />
+            </div>
           </div>
         </div>
       )}
 
-      {/* Main Image with Hover Zoom (central zone only) */}
+      {/* Main Image with Hover Zoom (central zone only) & Mobile Touch Swipe */}
       <div className="w-full aspect-w-1 aspect-h-1">
         <div
           ref={imageRef}
@@ -137,6 +232,8 @@ export default function ProductImageViewer({
           }`}
           onPointerMove={handlePointerMove}
           onPointerLeave={handlePointerLeave}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
         >
           <Image
             src={currentImage}
@@ -155,19 +252,24 @@ export default function ProductImageViewer({
           {images.length > 1 && (
             <>
               <button
+                type="button"
                 onClick={() => handleImageChange('prev')}
                 aria-label="Previous image"
-                className="absolute left-2 sm:left-4 top-1/2 z-10 transform -translate-y-1/2 pdp-arrow rounded-md border border-slate-200 bg-white/90 p-1.5 shadow-lg sm:p-2 hover:bg-white"
+                className="pdp-arrow absolute left-2.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#e2d5c1] bg-white/95 shadow-md active:scale-95 sm:left-4 sm:h-10 sm:w-10 sm:rounded-md sm:border-slate-200 sm:bg-white/90 sm:shadow-lg hover:bg-white"
               >
-                <ChevronLeftIcon className="h-5 w-5 text-slate-600" />
+                <ChevronLeftIcon className="h-5 w-5 text-slate-700" />
               </button>
               <button
+                type="button"
                 onClick={() => handleImageChange('next')}
                 aria-label="Next image"
-                className="absolute right-2 sm:right-4 top-1/2 z-10 transform -translate-y-1/2 pdp-arrow rounded-md border border-slate-200 bg-white/90 p-1.5 shadow-lg sm:p-2 hover:bg-white"
+                className="pdp-arrow absolute right-2.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#e2d5c1] bg-white/95 shadow-md active:scale-95 sm:right-4 sm:h-10 sm:w-10 sm:rounded-md sm:border-slate-200 sm:bg-white/90 sm:shadow-lg hover:bg-white"
               >
-                <ChevronRightIcon className="h-5 w-5 text-slate-600" />
+                <ChevronRightIcon className="h-5 w-5 text-slate-700" />
               </button>
+              <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-[var(--site-ink)]/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-white backdrop-blur-sm sm:hidden">
+                {selectedImageIndex + 1} / {images.length}
+              </span>
             </>
           )}
         </div>

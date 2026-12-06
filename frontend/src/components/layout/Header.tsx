@@ -964,100 +964,264 @@ function MobileCategoryStrip({ categories, siteNav }: { categories: NavCategory[
   );
 }
 
-function MobileDrawer({ onClose, categories, siteNav }: { onClose: () => void; categories: NavCategory[]; siteNav: SiteNavConfig }) {
+function MobileDrawer({
+  onClose,
+  categories,
+  siteNav,
+  isAuthenticated,
+  itemCount,
+  onOpenCart,
+}: {
+  onClose: () => void;
+  categories: NavCategory[];
+  siteNav: SiteNavConfig;
+  isAuthenticated: boolean;
+  itemCount: number;
+  onOpenCart: () => void;
+}) {
   const { t, href } = usePublicI18n();
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
-  }, []);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
+
+  const totalProducts = categories.reduce((sum, cat) => sum + (cat.count || 0), 0);
+
+  // Build balanced 2-column utility links (no awkward dangling half-width orphan).
+  const quickHelpLinks: Array<{ key: string; label: string; href: string; icon: string; external?: boolean }> = [
+    ...siteNav.items.map((item) => ({
+      key: item.key,
+      label: item.label,
+      href: isExternalHref(item.href) ? item.href : href(item.href),
+      icon: item.icon,
+      external: isExternalHref(item.href),
+    })),
+    { key: 'faq', label: t('store.footer.faq'), href: href('/faq'), icon: 'about' },
+  ];
+  if (quickHelpLinks.length % 2 === 1) {
+    quickHelpLinks.push({
+      key: 'shipping',
+      label: 'Shipping',
+      href: href('/shipping-policy'),
+      icon: 'track',
+    });
+  }
 
   return (
     <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={t('header.mobileNavigation')}>
-      <button type="button" className="absolute inset-0 bg-black/50" onClick={onClose} aria-label={t('header.closeMenu')} />
-      <div className="absolute inset-y-0 left-0 flex w-[min(24rem,88vw)] flex-col overflow-y-auto border-r-2 border-[var(--site-ink)] bg-[var(--site-cream)]">
-        <div className="flex items-center justify-between border-b-2 border-[var(--site-ink)] bg-white px-4 py-3">
-          <Image src="/images/kavten-logo.png" alt="Kavten" width={120} height={63} className="h-9 w-auto" />
-          <button type="button" onClick={onClose} className="rounded-full border-2 border-[var(--site-ink)] p-1.5" aria-label={t('header.closeMenu')}>
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/45 backdrop-blur-[2px] transition-opacity"
+        onClick={onClose}
+        aria-label={t('header.closeMenu')}
+      />
+      <div className="absolute inset-y-0 left-0 flex w-[min(23rem,88vw)] flex-col bg-[#faf5ec] shadow-2xl">
+        {/* Sticky Drawer Header */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#ebe1d1] bg-white/95 px-4 py-3 backdrop-blur">
+          <Link href={href('/')} onClick={onClose} aria-label="Kavten">
+            <Image src="/images/kavten-logo.png" alt="Kavten" width={120} height={63} className="h-9 w-auto" />
+          </Link>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfd2be] bg-[#faf5ec] text-[var(--site-ink)] transition-colors active:scale-95 hover:border-[var(--site-ink)]"
+            aria-label={t('header.closeMenu')}
+          >
             <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-4">
-          <SearchBox onDone={onClose} />
-        </div>
-        <p className="px-4 pb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--site-muted)]">{t('store.browseCategories')}</p>
-        <ul className="space-y-2 px-4">
-          <li>
-            <Link href={href('/products')} onClick={onClose} className="flex items-center justify-between rounded-xl border-2 border-[var(--site-ink)]/85 bg-[var(--site-primary)] px-4 py-3 font-bold text-white">
-              {t('store.allProducts')} <ArrowRightIcon className="h-4 w-4" />
-            </Link>
-          </li>
-          {categories.map((category) => {
-            const isOpen = expanded === category.slug;
-            return (
-              <li key={category.slug} className="overflow-hidden rounded-xl border-2 border-[var(--site-ink)] bg-white">
-                <div className="flex items-center">
-                  <Link href={href(categoryHref(category.slug))} onClick={onClose} className="flex flex-1 items-center gap-3 px-4 py-3 font-bold">
-                    <CategoryIcon slug={category.slug} className="h-5 w-5 shrink-0 text-[var(--site-primary)]" />
-                    {category.name}
-                    {category.count ? <span className="text-xs font-semibold text-[var(--site-muted)]">{category.count}</span> : null}
-                  </Link>
-                  {category.children.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setExpanded(isOpen ? null : category.slug)}
-                      aria-expanded={isOpen}
-                      className="border-l-2 border-[var(--site-ink)] px-4 py-3"
-                      aria-label={category.name}
-                    >
-                      <ChevronDownIcon className={cn('h-5 w-5 transition-transform', isOpen && 'rotate-180')} />
-                    </button>
-                  ) : null}
-                </div>
-                {isOpen ? (
-                  <ul className="grid grid-cols-1 gap-1 border-t-2 border-[var(--site-ink)] bg-[var(--site-accent-soft)] p-2">
-                    {category.children.map((child) => (
-                      <li key={child.slug}>
-                        <Link
-                          href={href(categoryHref(category.slug, child.slug))}
-                          onClick={onClose}
-                          className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm font-semibold hover:bg-white"
-                        >
-                          <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-[var(--site-line)] bg-white">
-                            {child.image ? <Image src={child.image} alt="" fill sizes="36px" className="object-contain p-0.5" /> : null}
-                          </span>
-                          <span className="min-w-0 flex-1 truncate">{child.name}</span>
-                          {child.count ? <span className="shrink-0 text-xs font-bold text-[var(--site-muted)]">{child.count}</span> : null}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3.5">
+          {/* Search */}
+          <div className="mb-4">
+            <SearchBox onDone={onClose} />
+          </div>
+
+          {/* Primary Shop Shortcuts */}
+          <div className="space-y-2.5">
+            <Link
+              href={href('/products')}
+              onClick={onClose}
+              className="flex min-h-[50px] items-center justify-between rounded-[14px] bg-[var(--site-primary)] px-4 py-3 text-white shadow-[0_8px_18px_-10px_rgba(215,25,42,0.75)] transition-transform active:scale-[0.98]"
+            >
+              <span className="flex items-center gap-2.5 text-[15px] font-extrabold">
+                <Squares2X2Icon className="h-5 w-5 shrink-0 text-white/90" aria-hidden="true" />
+                <span>{t('store.allProducts')}</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-xs font-bold text-white/90">
+                {totalProducts > 0 ? (
+                  <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[11px]">
+                    {totalProducts.toLocaleString('en-US')}
+                  </span>
                 ) : null}
-              </li>
-            );
-          })}
-        </ul>
-        <div className="mt-6 grid grid-cols-2 gap-2 px-4 pb-8 text-sm font-semibold">
-          {siteNav.items.map((item) => {
-            const external = isExternalHref(item.href);
-            const resolvedHref = external ? item.href : href(item.href);
-            return (
+                <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </Link>
+
+            <div className="grid grid-cols-2 gap-2">
               <Link
-                key={item.key}
-                href={resolvedHref}
-                target={external ? '_blank' : undefined}
-                rel={external ? 'noopener noreferrer' : undefined}
+                href={href('/brands')}
                 onClick={onClose}
-                className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center"
+                className="flex min-h-[44px] items-center justify-between rounded-[12px] border border-[#e5d9c6] bg-white px-3.5 py-2.5 text-[13px] font-bold text-[var(--site-ink)] shadow-[0_2px_8px_-6px_rgba(31,27,24,0.18)] transition-all active:scale-[0.98] active:bg-[#f7f0e4]"
               >
-                <SiteNavIcon icon={item.icon} className="h-4 w-4 shrink-0 text-[var(--site-primary)]" />
-                <span className="truncate">{item.label}</span>
+                <span>Shop by Brand</span>
+                <ArrowRightIcon className="h-3.5 w-3.5 text-[var(--site-primary)]" aria-hidden="true" />
               </Link>
-            );
-          })}
-          <Link href={href('/faq')} onClick={onClose} className="flex items-center justify-center rounded-xl border-2 border-[var(--site-ink)] bg-white px-3 py-2.5 text-center">{t('store.footer.faq')}</Link>
+              <Link
+                href={href('/deals')}
+                onClick={onClose}
+                className="flex min-h-[44px] items-center justify-between rounded-[12px] border border-[#f0d8a8] bg-[#fff9eb] px-3.5 py-2.5 text-[13px] font-bold text-[var(--site-ink)] shadow-[0_2px_8px_-6px_rgba(31,27,24,0.18)] transition-all active:scale-[0.98]"
+              >
+                <span>Deals &amp; Sale</span>
+                <span className="rounded-full bg-[var(--site-primary)] px-1.5 py-0.5 text-[10px] font-extrabold text-white">HOT</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Categories — Clean Unified Grouped List */}
+          <div className="mt-5">
+            <p className="mb-2 px-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--site-muted)]">
+              {t('store.browseCategories')}
+            </p>
+            <ul className="divide-y divide-[#f1e8d9] overflow-hidden rounded-[16px] border border-[#e5d9c6] bg-white shadow-[0_6px_18px_-14px_rgba(31,27,24,0.22)]">
+              {categories.map((category) => {
+                const isOpen = expanded === category.slug;
+                return (
+                  <li key={category.slug}>
+                    <div className="flex min-h-[54px] items-stretch">
+                      <Link
+                        href={href(categoryHref(category.slug))}
+                        onClick={onClose}
+                        className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 transition-colors active:bg-[#faf5ec]"
+                      >
+                        <span
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+                          style={{ backgroundColor: category.tone || '#fbf5ea' }}
+                        >
+                          <CategoryIcon slug={category.slug} className="h-[18px] w-[18px] text-[var(--site-primary)]" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[14.5px] font-bold text-[var(--site-ink)]">
+                          {category.name}
+                        </span>
+                        {category.count ? (
+                          <span className="shrink-0 rounded-full bg-[#f5eee2] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--site-muted)]">
+                            {category.count}
+                          </span>
+                        ) : null}
+                      </Link>
+                      {category.children.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setExpanded(isOpen ? null : category.slug)}
+                          aria-expanded={isOpen}
+                          aria-label={category.name}
+                          className={cn(
+                            'flex w-12 shrink-0 items-center justify-center border-l border-[#f1e8d9] text-[var(--site-muted)] transition-colors active:bg-[#f2e8d8]',
+                            isOpen && 'bg-[#faf5ec] text-[var(--site-primary)]',
+                          )}
+                        >
+                          <ChevronDownIcon className={cn('h-4 w-4 transition-transform duration-200', isOpen && 'rotate-180')} />
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {isOpen ? (
+                      <div className="border-t border-[#eee4d2] bg-[#faf5ec] px-3 py-2.5">
+                        <ul className="space-y-1">
+                          {category.children.map((child) => (
+                            <li key={child.slug}>
+                              <Link
+                                href={href(categoryHref(category.slug, child.slug))}
+                                onClick={onClose}
+                                className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] bg-white/80 px-2.5 py-1.5 text-[13.5px] font-semibold text-[var(--site-ink)] transition-colors hover:bg-white active:bg-white"
+                              >
+                                <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[8px] border border-[#ebe1d1] bg-white">
+                                  {child.image ? <Image src={child.image} alt="" fill sizes="32px" className="object-contain p-0.5" /> : null}
+                                </span>
+                                <span className="min-w-0 flex-1 truncate">{child.name}</span>
+                                {child.count ? (
+                                  <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--site-muted)]">{child.count}</span>
+                                ) : null}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                        <Link
+                          href={href(categoryHref(category.slug))}
+                          onClick={onClose}
+                          className="mt-2 flex items-center justify-center gap-1 rounded-[10px] py-2 text-xs font-extrabold text-[var(--site-primary)] hover:bg-white/70"
+                        >
+                          <span>View all {category.name}</span>
+                          <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Community & Support Grid */}
+          <div className="mt-5">
+            <p className="mb-2 px-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--site-muted)]">
+              Community &amp; Help
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {quickHelpLinks.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  target={item.external ? '_blank' : undefined}
+                  rel={item.external ? 'noopener noreferrer' : undefined}
+                  onClick={onClose}
+                  className="flex min-h-[46px] items-center gap-2.5 rounded-[12px] border border-[#e5d9c6] bg-white px-3 py-2.5 text-[13px] font-bold text-[var(--site-ink)] shadow-[0_2px_8px_-6px_rgba(31,27,24,0.16)] transition-all active:scale-[0.98] active:bg-[#faf5ec]"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#fdf1ee] text-[var(--site-primary)]">
+                    <SiteNavIcon icon={item.icon} className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0 truncate">{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky Bottom Account & Cart Utility Bar */}
+        <div className="grid grid-cols-2 gap-2 border-t border-[#e8decb] bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+          <Link
+            href={href(isAuthenticated ? '/account' : '/login')}
+            onClick={onClose}
+            className="flex min-h-[42px] items-center justify-center gap-2 rounded-[12px] border border-[#dfd2be] bg-[#faf5ec] px-3 py-2 text-xs font-extrabold text-[var(--site-ink)] active:scale-[0.98]"
+          >
+            <UserIcon className="h-4 w-4 text-[var(--site-ink)]" aria-hidden="true" />
+            <span>{isAuthenticated ? t('header.myAccount') : t('header.login')}</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenCart();
+            }}
+            className="flex min-h-[42px] items-center justify-center gap-2 rounded-[12px] bg-[var(--site-yellow)] px-3 py-2 text-xs font-extrabold text-[var(--site-ink)] active:scale-[0.98]"
+          >
+            <ShoppingBagIcon className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {t('store.cart')}
+              {itemCount > 0 ? ` (${itemCount})` : ''}
+            </span>
+          </button>
         </div>
       </div>
     </div>
@@ -1185,7 +1349,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="rounded-full border-2 border-[var(--site-ink)]/80 p-2 lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d9ccb7] bg-[#faf5ec] text-[var(--site-ink)] shadow-[0_2px_6px_-4px_rgba(31,27,24,0.3)] transition-all active:scale-95 hover:border-[var(--site-ink)] lg:hidden"
             aria-label={t('header.openMenu')}
           >
             <Bars3Icon className="h-5 w-5" />
@@ -1253,7 +1417,16 @@ export function Header() {
       {/* Reserves the category bar height so page content starts below it. */}
       <div aria-hidden="true" className="h-12 shrink-0 bg-[var(--site-primary)]" />
 
-      {drawerOpen ? <MobileDrawer onClose={() => setDrawerOpen(false)} categories={navCategories} siteNav={siteNav} /> : null}
+      {drawerOpen ? (
+        <MobileDrawer
+          onClose={() => setDrawerOpen(false)}
+          categories={navCategories}
+          siteNav={siteNav}
+          isAuthenticated={isAuthenticated}
+          itemCount={mounted ? itemCount : 0}
+          onOpenCart={toggleCart}
+        />
+      ) : null}
     </>
   );
 }

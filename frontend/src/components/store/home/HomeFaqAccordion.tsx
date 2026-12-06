@@ -69,6 +69,7 @@ function HomeFaqRow({
       <div
         id={answerId}
         aria-hidden={!open}
+        inert={!open || undefined}
         className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
           open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
         }`}
@@ -80,6 +81,7 @@ function HomeFaqRow({
               {item.linkHref && item.linkLabel && (
                 <Link
                   href={item.linkHref}
+                  tabIndex={open ? 0 : -1}
                   className="mt-2 inline-flex items-center text-xs font-extrabold text-[var(--site-primary)] hover:underline"
                 >
                   {item.linkLabel}

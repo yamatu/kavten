@@ -883,6 +883,7 @@ function CategoryBar({
       <div
         className={cn('kv-mega-shell absolute left-0 right-0 top-full z-40', panelOpen && 'is-open')}
         aria-hidden={panelOpen ? undefined : true}
+        inert={!panelOpen || undefined}
         onMouseEnter={clearTimer}
       >
         {showHubPanel ? (
@@ -1381,9 +1382,10 @@ export function Header() {
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link
               href={href(mounted && isAuthenticated ? '/account' : '/login')}
+              aria-label={mounted && isAuthenticated ? t('header.myAccount') : t('header.login')}
               className="flex items-center gap-2 rounded-full border-2 border-[var(--site-ink)]/80 bg-white px-3 py-2 text-sm font-bold hover:bg-[var(--site-accent-soft)]"
             >
-              <UserIcon className="h-5 w-5" />
+              <UserIcon className="h-5 w-5" aria-hidden="true" />
               <span className="hidden xl:inline">{mounted && isAuthenticated ? t('header.myAccount') : t('header.login')}</span>
             </Link>
             <button

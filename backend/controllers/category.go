@@ -545,7 +545,15 @@ func (cc *CategoryController) ReorderCategories(c *gin.Context) {
 
 // GetCategory returns a single category by ID
 func (cc *CategoryController) GetCategory(c *gin.Context) {
-	id := c.Param("id")
+	categoryID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid category ID",
+			Error:   "invalid_category_id",
+		})
+		return
+	}
 
 	var category models.Category
 	db := config.GetDB()
@@ -553,7 +561,7 @@ func (cc *CategoryController) GetCategory(c *gin.Context) {
 	if err := db.Preload("Translations").
 		Preload("Children", "is_active = ?", true).
 		Preload("Children.Translations").
-		First(&category, id).Error; err != nil {
+		First(&category, categoryID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -565,7 +573,7 @@ func (cc *CategoryController) GetCategory(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
 			Success: false,
 			Message: "Database error",
-			Error:   err.Error(),
+			Error:   utils.PublicError(err, "database_error"),
 		})
 		return
 	}

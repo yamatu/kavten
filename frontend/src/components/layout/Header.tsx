@@ -1380,11 +1380,11 @@ export function Header() {
           </div>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link
-              href={href(isAuthenticated ? '/account' : '/login')}
+              href={href(mounted && isAuthenticated ? '/account' : '/login')}
               className="flex items-center gap-2 rounded-full border-2 border-[var(--site-ink)]/80 bg-white px-3 py-2 text-sm font-bold hover:bg-[var(--site-accent-soft)]"
             >
               <UserIcon className="h-5 w-5" />
-              <span className="hidden xl:inline">{isAuthenticated ? t('header.myAccount') : t('header.login')}</span>
+              <span className="hidden xl:inline">{mounted && isAuthenticated ? t('header.myAccount') : t('header.login')}</span>
             </Link>
             <button
               type="button"

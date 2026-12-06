@@ -3,6 +3,7 @@ package controllers
 import (
 	"kavten-backend/config"
 	"kavten-backend/models"
+	"kavten-backend/utils"
 	"math"
 	"net/http"
 	"strconv"
@@ -86,10 +87,14 @@ func (cc *CouponController) GetCoupons(c *gin.Context) {
 // GetCoupon returns a single coupon by ID
 func (cc *CouponController) GetCoupon(c *gin.Context) {
 	db := config.GetDB()
-	id := c.Param("id")
+	couponID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Error: "Invalid coupon ID"})
+		return
+	}
 
 	var coupon models.Coupon
-	err := db.First(&coupon, id).Error
+	err := db.First(&coupon, couponID).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
@@ -177,10 +182,14 @@ func (cc *CouponController) CreateCoupon(c *gin.Context) {
 // UpdateCoupon updates an existing coupon
 func (cc *CouponController) UpdateCoupon(c *gin.Context) {
 	db := config.GetDB()
-	id := c.Param("id")
+	couponID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Error: "Invalid coupon ID"})
+		return
+	}
 
 	var coupon models.Coupon
-	if err := db.First(&coupon, id).Error; err != nil {
+	if err := db.First(&coupon, couponID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -257,10 +266,14 @@ func (cc *CouponController) UpdateCoupon(c *gin.Context) {
 // DeleteCoupon deletes a coupon
 func (cc *CouponController) DeleteCoupon(c *gin.Context) {
 	db := config.GetDB()
-	id := c.Param("id")
+	couponID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Error: "Invalid coupon ID"})
+		return
+	}
 
 	var coupon models.Coupon
-	if err := db.First(&coupon, id).Error; err != nil {
+	if err := db.First(&coupon, couponID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -527,9 +540,14 @@ func (cc *CouponController) ConsumeCoupon(tx *gorm.DB, couponCode string, orderI
 func (cc *CouponController) GetCouponUsage(c *gin.Context) {
 	db := config.GetDB()
 	id := c.Param("id")
+	couponID, ok := utils.ParsePositiveUint(id)
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Error: "Invalid coupon ID"})
+		return
+	}
 
 	var coupon models.Coupon
-	if err := db.First(&coupon, id).Error; err != nil {
+	if err := db.First(&coupon, couponID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,

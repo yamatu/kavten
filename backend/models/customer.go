@@ -17,7 +17,7 @@ type Customer struct {
 	Address    string `json:"address" gorm:"type:text"`
 	City       string `json:"city" gorm:"size:100"`
 	State      string `json:"state" gorm:"size:100"`
-	Country    string `json:"country" gorm:"size:100;default:'China'"`
+	Country    string `json:"country" gorm:"size:100"`
 	PostalCode string `json:"postal_code" gorm:"size:20"`
 
 	// Public community identity. DisplayName is unique (NULL allowed for legacy rows).

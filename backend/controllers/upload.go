@@ -28,12 +28,21 @@ func (uc *UploadController) BatchUploadImages(c *gin.Context) {
 		})
 		return
 	}
+	parsedProductID, ok := utils.ParsePositiveUint(productID)
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid product ID",
+			Error:   "invalid_product_id",
+		})
+		return
+	}
 
 	db := config.GetDB()
 
 	// Check if product exists
 	var product models.Product
-	if err := db.First(&product, productID).Error; err != nil {
+	if err := db.First(&product, parsedProductID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,

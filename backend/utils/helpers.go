@@ -174,3 +174,19 @@ func RemoveEmpty(slice []string) []string {
 	}
 	return result
 }
+
+
+// ParsePositiveUint strictly parses a base-10 positive integer ID from a URL or form parameter.
+// Passing raw strings directly into GORM First/Delete/Take treats non-numeric values as raw SQL
+// conditions; always parse to uint first.
+func ParsePositiveUint(raw string) (uint, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(trimmed, 10, 64)
+	if err != nil || v == 0 {
+		return 0, false
+	}
+	return uint(v), true
+}

@@ -591,6 +591,7 @@ export interface Order {
   notes: string;
   items?: OrderItem[];
   refunds?: Refund[];
+  manuals?: ProductManualSummary[];
   created_at: string;
   updated_at: string;
 }

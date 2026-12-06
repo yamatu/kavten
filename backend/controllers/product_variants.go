@@ -15,6 +15,7 @@ import (
 	"kavten-backend/config"
 	"kavten-backend/models"
 	"kavten-backend/services"
+	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -71,9 +72,14 @@ func (pc *ProductMediaController) GetVariants(c *gin.Context) {
 // The product's base price is synced to the default (or cheapest) variant so
 // listings, feeds and structured data stay consistent with checkout.
 func (pc *ProductMediaController) SaveVariants(c *gin.Context) {
+	productID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid product ID")
+		return
+	}
 	db := config.GetDB()
 	var product models.Product
-	if err := db.Select("id", "sku", "price").First(&product, c.Param("id")).Error; err != nil {
+	if err := db.Select("id", "sku", "price").First(&product, productID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Product not found"})
 		return
 	}
@@ -244,8 +250,13 @@ func normalizeVideo(v ProductVideo) (ProductVideo, string) {
 
 // GET /admin/products/:id/videos
 func (pc *ProductMediaController) GetVideos(c *gin.Context) {
+	productID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid product ID")
+		return
+	}
 	var p models.Product
-	if err := config.GetDB().Select("id", "video_urls").First(&p, c.Param("id")).Error; err != nil {
+	if err := config.GetDB().Select("id", "video_urls").First(&p, productID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Product not found"})
 		return
 	}
@@ -276,9 +287,14 @@ func ParseProductVideos(raw string) []ProductVideo {
 
 // PUT /admin/products/:id/videos {videos:[{url,title,thumbnail}]}
 func (pc *ProductMediaController) SaveVideos(c *gin.Context) {
+	productID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid product ID")
+		return
+	}
 	db := config.GetDB()
 	var p models.Product
-	if err := db.Select("id").First(&p, c.Param("id")).Error; err != nil {
+	if err := db.Select("id").First(&p, productID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Product not found"})
 		return
 	}

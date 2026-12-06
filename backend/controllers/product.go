@@ -556,7 +556,11 @@ func preferExistingDescription(current, imported string) string {
 // Body (JSON): { "source_base_url": "https://fanucworld.com", "apply": false }
 // If apply=true, it will update meta_title, meta_description, meta_keywords, description; category is suggested only.
 func (pc *ProductController) AutoImportSEO(c *gin.Context) {
-	productID := c.Param("id")
+	parsedProductID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid product ID", Error: "invalid_product_id"})
+		return
+	}
 	var req struct {
 		SourceBaseURL string `json:"source_base_url"`
 		Apply         bool   `json:"apply"`
@@ -578,7 +582,7 @@ func (pc *ProductController) AutoImportSEO(c *gin.Context) {
 
 	db := config.GetDB()
 	var product models.Product
-	if err := db.Preload("Category").First(&product, productID).Error; err != nil {
+	if err := db.Preload("Category").First(&product, parsedProductID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Product not found", Error: "product_not_found"})
 			return
@@ -749,12 +753,20 @@ func buildCandidates(source string, sku string) ([]string, []string) {
 
 // GetProduct returns a single product by ID
 func (pc *ProductController) GetProduct(c *gin.Context) {
-	id := c.Param("id")
+	productID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid product ID",
+			Error:   "invalid_product_id",
+		})
+		return
+	}
 
 	var product models.Product
 	db := config.GetDB()
 
-	if err := withProductPreloads(db).First(&product, id).Error; err != nil {
+	if err := withProductPreloads(db).First(&product, productID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -766,7 +778,7 @@ func (pc *ProductController) GetProduct(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
 			Success: false,
 			Message: "Database error",
-			Error:   err.Error(),
+			Error:   utils.PublicError(err, "database_error"),
 		})
 		return
 	}
@@ -1384,13 +1396,21 @@ func (pc *ProductController) UpdateProduct(c *gin.Context) {
 
 // DeleteProduct deletes a product
 func (pc *ProductController) DeleteProduct(c *gin.Context) {
-	id := c.Param("id")
+	parsedID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid product ID",
+			Error:   "invalid_product_id",
+		})
+		return
+	}
 
 	db := config.GetDB()
 
 	// Check if product exists
 	var product models.Product
-	if err := db.First(&product, id).Error; err != nil {
+	if err := db.First(&product, parsedID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -1412,7 +1432,7 @@ func (pc *ProductController) DeleteProduct(c *gin.Context) {
 	// explicit external-image trust are cleaned separately where applicable.
 
 	// Delete product attributes
-	if err := db.Where("product_id = ?", id).Delete(&models.ProductAttribute{}).Error; err != nil {
+	if err := db.Where("product_id = ?", parsedID).Delete(&models.ProductAttribute{}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
 			Success: false,
 			Message: "Failed to delete product attributes",
@@ -1422,7 +1442,7 @@ func (pc *ProductController) DeleteProduct(c *gin.Context) {
 	}
 
 	// Delete product translations
-	if err := db.Where("product_id = ?", id).Delete(&models.ProductTranslation{}).Error; err != nil {
+	if err := db.Where("product_id = ?", parsedID).Delete(&models.ProductTranslation{}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
 			Success: false,
 			Message: "Failed to delete product translations",
@@ -1432,7 +1452,7 @@ func (pc *ProductController) DeleteProduct(c *gin.Context) {
 	}
 
 	// Delete purchase links
-	if err := db.Where("product_id = ?", id).Delete(&models.PurchaseLink{}).Error; err != nil {
+	if err := db.Where("product_id = ?", parsedID).Delete(&models.PurchaseLink{}).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{
 			Success: false,
 			Message: "Failed to delete purchase links",
@@ -1496,7 +1516,15 @@ func (pc *ProductController) DeleteProduct(c *gin.Context) {
 
 // AddImage adds an image URL to a product
 func (pc *ProductController) AddImage(c *gin.Context) {
-	productID := c.Param("id")
+	parsedProductID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid product ID",
+			Error:   "invalid_product_id",
+		})
+		return
+	}
 
 	var req models.ImageReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1512,7 +1540,7 @@ func (pc *ProductController) AddImage(c *gin.Context) {
 
 	// Check if product exists
 	var product models.Product
-	if err := db.First(&product, productID).Error; err != nil {
+	if err := db.First(&product, parsedProductID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -1599,13 +1627,21 @@ func (pc *ProductController) AddImage(c *gin.Context) {
 
 // GetProductImages returns all images for a product (from JSON field)
 func (pc *ProductController) GetProductImages(c *gin.Context) {
-	productID := c.Param("id")
+	parsedProductID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid product ID",
+			Error:   "invalid_product_id",
+		})
+		return
+	}
 
 	db := config.GetDB()
 
 	// Get product
 	var product models.Product
-	if err := db.First(&product, productID).Error; err != nil {
+	if err := db.First(&product, parsedProductID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,
@@ -1650,14 +1686,22 @@ func (pc *ProductController) GetProductImages(c *gin.Context) {
 
 // DeleteImage deletes a specific image from a product (by URL or index)
 func (pc *ProductController) DeleteImage(c *gin.Context) {
-	productID := c.Param("id")
+	parsedProductID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid product ID",
+			Error:   "invalid_product_id",
+		})
+		return
+	}
 	imageIndex := c.Param("imageIndex") // Changed from imageId to imageIndex
 
 	db := config.GetDB()
 
 	// Get product
 	var product models.Product
-	if err := db.First(&product, productID).Error; err != nil {
+	if err := db.First(&product, parsedProductID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, models.APIResponse{
 				Success: false,

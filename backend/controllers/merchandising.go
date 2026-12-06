@@ -15,6 +15,7 @@ import (
 	"kavten-backend/config"
 	"kavten-backend/models"
 	"kavten-backend/services"
+	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -885,9 +886,14 @@ func (mc *MerchandisingController) CreatePromotion(c *gin.Context) {
 
 // UpdatePromotion PUT /api/v1/admin/promotions/:id
 func (mc *MerchandisingController) UpdatePromotion(c *gin.Context) {
+	promoID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid promotion ID", Error: "invalid_id"})
+		return
+	}
 	db := config.GetDB()
 	var existing models.Promotion
-	if err := db.First(&existing, c.Param("id")).Error; err != nil {
+	if err := db.First(&existing, promoID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Promotion not found", Error: "not_found"})
 		return
 	}
@@ -913,7 +919,12 @@ func (mc *MerchandisingController) UpdatePromotion(c *gin.Context) {
 
 // DeletePromotion DELETE /api/v1/admin/promotions/:id
 func (mc *MerchandisingController) DeletePromotion(c *gin.Context) {
-	res := config.GetDB().Delete(&models.Promotion{}, c.Param("id"))
+	promoID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid promotion ID", Error: "invalid_id"})
+		return
+	}
+	res := config.GetDB().Delete(&models.Promotion{}, promoID)
 	if res.Error != nil {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to delete promotion", Error: res.Error.Error()})
 		return
@@ -1231,9 +1242,14 @@ func (mc *MerchandisingController) BoardAction(c *gin.Context) {
 // ProductPricing GET /api/v1/admin/merchandising/products/:id/pricing
 // Shows every promotion that targets the product and the resulting prices.
 func (mc *MerchandisingController) ProductPricing(c *gin.Context) {
+	productID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid product ID", Error: "invalid_id"})
+		return
+	}
 	db := config.GetDB()
 	var p models.Product
-	if err := db.Preload("Variants", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order ASC, id ASC") }).First(&p, c.Param("id")).Error; err != nil {
+	if err := db.Preload("Variants", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order ASC, id ASC") }).First(&p, productID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Product not found", Error: "not_found"})
 		return
 	}

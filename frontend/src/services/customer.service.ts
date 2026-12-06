@@ -1,5 +1,23 @@
 import { apiClient } from '@/lib/api';
-import { APIResponse, Order } from '@/types';
+import { APIResponse, Order, ProductManualSummary } from '@/types';
+
+export interface CustomerAccountStats {
+  total_orders: number;
+  active_orders: number;
+  delivered_orders: number;
+  total_spent: number;
+  purchased_manuals_count: number;
+  total_tickets: number;
+  open_tickets: number;
+  forum_posts_count: number;
+  reviews_count: number;
+}
+
+export interface CustomerAccountOverview {
+  stats: CustomerAccountStats;
+  recent_orders: Order[];
+  purchased_manuals: ProductManualSummary[];
+}
 
 export interface Customer {
   id: number;
@@ -173,6 +191,38 @@ export class CustomerService {
     if (!response.data.success) {
       throw new Error(response.data.message || 'Failed to change password');
     }
+  }
+
+  // 获取个人中心总览（统计 + 近期订单 + 已购官方说明书）
+  static async getOverview(): Promise<CustomerAccountOverview> {
+    const response = await apiClient.get<APIResponse<CustomerAccountOverview>>('/customer/overview');
+    if (response.data.success && response.data.data) {
+      return response.data.data;
+    }
+    return {
+      stats: {
+        total_orders: 0,
+        active_orders: 0,
+        delivered_orders: 0,
+        total_spent: 0,
+        purchased_manuals_count: 0,
+        total_tickets: 0,
+        open_tickets: 0,
+        forum_posts_count: 0,
+        reviews_count: 0,
+      },
+      recent_orders: [],
+      purchased_manuals: [],
+    };
+  }
+
+  // 安全取消本人未支付待付款订单
+  static async cancelOrder(orderId: number): Promise<Order> {
+    const response = await apiClient.post<APIResponse<Order>>(`/customer/orders/${orderId}/cancel`, {});
+    if (response.data.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data.message || 'Failed to cancel order');
   }
 
   // 获取我的订单

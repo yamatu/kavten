@@ -16,6 +16,7 @@ import (
 	"kavten-backend/config"
 	"kavten-backend/models"
 	"kavten-backend/services"
+	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -464,11 +465,18 @@ func (oc *OrderController) GetOrders(c *gin.Context) {
 
 // GetOrder gets a single order
 func (oc *OrderController) GetOrder(c *gin.Context) {
-	orderID := c.Param("id")
+	parsedOrderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid order ID",
+		})
+		return
+	}
 
 	var order models.Order
 	if err := config.DB.Preload("Items.Product").Preload("Refunds").Preload("User").
-		First(&order, orderID).Error; err != nil {
+		First(&order, parsedOrderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
 			"message": "Order not found",
@@ -485,7 +493,14 @@ func (oc *OrderController) GetOrder(c *gin.Context) {
 
 // UpdateOrderStatus updates order status (admin only)
 func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
-	orderID := c.Param("id")
+	parsedOrderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid order ID",
+		})
+		return
+	}
 
 	var req struct {
 		Status string `json:"status" binding:"required"`
@@ -520,7 +535,7 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 	}
 
 	var order models.Order
-	if err := config.DB.First(&order, orderID).Error; err != nil {
+	if err := config.DB.First(&order, parsedOrderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
 			"message": "Order not found",
@@ -689,10 +704,17 @@ func generateOrderNumber() (string, error) {
 
 // DeleteOrder deletes an order (admin only)
 func (oc *OrderController) DeleteOrder(c *gin.Context) {
-	orderID := c.Param("id")
+	parsedOrderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid order ID",
+		})
+		return
+	}
 
 	var order models.Order
-	if err := config.DB.Preload("Items").Preload("Refunds").First(&order, orderID).Error; err != nil {
+	if err := config.DB.Preload("Items").Preload("Refunds").First(&order, parsedOrderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
 			"message": "Order not found",
@@ -753,7 +775,14 @@ func (oc *OrderController) DeleteOrder(c *gin.Context) {
 
 // UpdateOrder updates an order (admin only)
 func (oc *OrderController) UpdateOrder(c *gin.Context) {
-	orderID := c.Param("id")
+	parsedOrderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid order ID",
+		})
+		return
+	}
 
 	var req struct {
 		CustomerEmail   string `json:"customer_email"`
@@ -779,7 +808,7 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	}
 
 	var order models.Order
-	if err := config.DB.First(&order, orderID).Error; err != nil {
+	if err := config.DB.First(&order, parsedOrderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
 			"message": "Order not found",

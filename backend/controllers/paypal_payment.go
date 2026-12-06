@@ -56,8 +56,14 @@ func (pc *PayPalPaymentController) CreatePayPalOrder(c *gin.Context) {
 	}
 	req.OrderNumber = strings.TrimSpace(req.OrderNumber)
 
+	orderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid order ID"})
+		return
+	}
+
 	var order models.Order
-	if err := db.First(&order, c.Param("id")).Error; err != nil {
+	if err := db.First(&order, orderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Order not found"})
 		return
 	}
@@ -183,8 +189,14 @@ func (pc *PayPalPaymentController) CapturePayPalOrder(c *gin.Context) {
 	}
 	req.PayPalOrderID = strings.TrimSpace(req.PayPalOrderID)
 
+	orderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid order ID"})
+		return
+	}
+
 	var order models.Order
-	if err := db.First(&order, c.Param("id")).Error; err != nil {
+	if err := db.First(&order, orderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Order not found"})
 		return
 	}

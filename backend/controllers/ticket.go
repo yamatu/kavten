@@ -1,12 +1,13 @@
 package controllers
 
 import (
+	"fmt"
 	"kavten-backend/config"
 	"kavten-backend/models"
 	"kavten-backend/utils"
-	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,24 @@ import (
 )
 
 type TicketController struct{}
+
+func normalizeTicketCategory(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "order", "product", "shipping", "warranty", "technical", "general":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "general"
+	}
+}
+
+func normalizeTicketPriority(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "low", "normal", "high", "urgent":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return "normal"
+	}
+}
 
 // CreateTicket creates a new support ticket (customer only)
 func (tc *TicketController) CreateTicket(c *gin.Context) {
@@ -31,9 +50,30 @@ func (tc *TicketController) CreateTicket(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, models.APIResponse{
 			Success: false,
 			Message: "Invalid request data",
-			Error:   err.Error(),
+			Error:   "invalid_request",
 		})
 		return
+	}
+
+	subject := strings.TrimSpace(req.Subject)
+	message := strings.TrimSpace(req.Message)
+	if subject == "" || len([]rune(subject)) > 180 {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Subject must be between 1 and 180 characters",
+		})
+		return
+	}
+	if message == "" || len([]rune(message)) > 5000 {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Message must be between 1 and 5000 characters",
+		})
+		return
+	}
+	orderNumber := strings.TrimSpace(req.OrderNumber)
+	if len(orderNumber) > 100 {
+		orderNumber = orderNumber[:100]
 	}
 
 	db := config.GetDB()
@@ -41,23 +81,15 @@ func (tc *TicketController) CreateTicket(c *gin.Context) {
 	// Generate unique ticket number
 	ticketNumber := fmt.Sprintf("TKT-%d-%d", time.Now().Unix(), customerID)
 
-	// Set defaults
-	if req.Category == "" {
-		req.Category = "general"
-	}
-	if req.Priority == "" {
-		req.Priority = "normal"
-	}
-
 	ticket := models.Ticket{
 		TicketNumber: ticketNumber,
 		CustomerID:   customerID.(uint),
-		Subject:      req.Subject,
-		Message:      req.Message,
-		Category:     req.Category,
-		Priority:     req.Priority,
+		Subject:      subject,
+		Message:      message,
+		Category:     normalizeTicketCategory(req.Category),
+		Priority:     normalizeTicketPriority(req.Priority),
 		Status:       "open",
-		OrderNumber:  req.OrderNumber,
+		OrderNumber:  orderNumber,
 	}
 
 	if err := db.Create(&ticket).Error; err != nil {
@@ -93,9 +125,12 @@ func (tc *TicketController) GetMyTickets(c *gin.Context) {
 	db := config.GetDB()
 	var tickets []models.Ticket
 
+	// Never expose internal staff notes (is_internal = true) in customer list responses.
 	query := db.Where("customer_id = ?", customerID).
 		Preload("Customer").
-		Preload("Replies").
+		Preload("Replies", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_internal = ?", false).Order("created_at ASC")
+		}).
 		Order("created_at DESC")
 
 	// Optional filters
@@ -189,7 +224,15 @@ func (tc *TicketController) ReplyToTicket(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, models.APIResponse{
 			Success: false,
 			Message: "Invalid request data",
-			Error:   err.Error(),
+			Error:   "invalid_request",
+		})
+		return
+	}
+	replyMessage := strings.TrimSpace(req.Message)
+	if replyMessage == "" || len([]rune(replyMessage)) > 5000 {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Reply message must be between 1 and 5000 characters",
 		})
 		return
 	}
@@ -220,7 +263,7 @@ func (tc *TicketController) ReplyToTicket(c *gin.Context) {
 	reply := models.TicketReply{
 		TicketID:   uint(ticketID),
 		CustomerID: &custID,
-		Message:    req.Message,
+		Message:    replyMessage,
 		IsStaff:    false, // Customer reply
 		IsInternal: false, // Customer replies are never internal
 	}
@@ -234,8 +277,8 @@ func (tc *TicketController) ReplyToTicket(c *gin.Context) {
 		return
 	}
 
-	// Update ticket status to waiting for response if it was resolved
-	if ticket.Status == "resolved" {
+	// Reopen waiting/resolved tickets so staff sees the customer's reply immediately.
+	if ticket.Status == "resolved" || ticket.Status == "waiting_customer" {
 		ticket.Status = "open"
 		db.Save(&ticket)
 	}
@@ -284,7 +327,14 @@ func (tc *TicketController) GetAllTickets(c *gin.Context) {
 
 // UpdateTicketStatus updates ticket status/priority (admin only)
 func (tc *TicketController) UpdateTicketStatus(c *gin.Context) {
-	ticketID := c.Param("id")
+	parsedTicketID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid ticket ID",
+		})
+		return
+	}
 
 	var req models.TicketUpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -299,7 +349,7 @@ func (tc *TicketController) UpdateTicketStatus(c *gin.Context) {
 	db := config.GetDB()
 	var ticket models.Ticket
 
-	if err := db.First(&ticket, ticketID).Error; err != nil {
+	if err := db.First(&ticket, parsedTicketID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{
 			Success: false,
 			Message: "Ticket not found",
@@ -419,7 +469,14 @@ func (tc *TicketController) AdminReplyToTicket(c *gin.Context) {
 
 // GetAdminTicketDetails returns a specific ticket (admin only)
 func (tc *TicketController) GetAdminTicketDetails(c *gin.Context) {
-	ticketID := c.Param("id")
+	parsedTicketID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{
+			Success: false,
+			Message: "Invalid ticket ID",
+		})
+		return
+	}
 
 	db := config.GetDB()
 	var ticket models.Ticket
@@ -429,7 +486,7 @@ func (tc *TicketController) GetAdminTicketDetails(c *gin.Context) {
 		Preload("Replies.Customer").
 		Preload("Replies.AdminUser").
 		Preload("AssignedTo").
-		First(&ticket, ticketID).Error; err != nil {
+		First(&ticket, parsedTicketID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{
 			Success: false,
 			Message: "Ticket not found",

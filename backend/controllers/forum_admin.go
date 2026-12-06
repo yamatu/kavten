@@ -9,6 +9,7 @@ import (
 
 	"kavten-backend/config"
 	"kavten-backend/models"
+	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -134,7 +135,12 @@ func (ac *ForumAdminController) SaveCategory(c *gin.Context) {
 	}
 	var cat models.ForumCategory
 	if idStr := c.Param("id"); idStr != "" {
-		if err := db.First(&cat, idStr).Error; err != nil {
+		catID, ok := utils.ParsePositiveUint(idStr)
+		if !ok {
+			forumBadRequest(c, "Invalid category ID")
+			return
+		}
+		if err := db.First(&cat, catID).Error; err != nil {
 			c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Category not found"})
 			return
 		}
@@ -159,14 +165,19 @@ func (ac *ForumAdminController) SaveCategory(c *gin.Context) {
 }
 
 func (ac *ForumAdminController) DeleteCategory(c *gin.Context) {
+	catID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid category ID")
+		return
+	}
 	db := config.GetDB()
 	var n int64
-	db.Model(&models.ForumPost{}).Where("category_id = ?", c.Param("id")).Count(&n)
+	db.Model(&models.ForumPost{}).Where("category_id = ?", catID).Count(&n)
 	if n > 0 {
 		forumBadRequest(c, "This category still has topics. Move or delete them first, or simply disable the category.")
 		return
 	}
-	db.Delete(&models.ForumCategory{}, c.Param("id"))
+	db.Delete(&models.ForumCategory{}, catID)
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Category deleted"})
 }
 
@@ -266,9 +277,14 @@ type adminReplyView struct {
 
 // GET /admin/forum/posts/:id — full thread including every reply state.
 func (ac *ForumAdminController) GetPost(c *gin.Context) {
+	postID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid topic ID")
+		return
+	}
 	db := config.GetDB()
 	var post models.ForumPost
-	if err := db.Preload("Category").First(&post, c.Param("id")).Error; err != nil {
+	if err := db.Preload("Category").First(&post, postID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Topic not found"})
 		return
 	}
@@ -400,9 +416,14 @@ func (ac *ForumAdminController) CreatePost(c *gin.Context) {
 
 // PUT /admin/forum/posts/:id — edit anything, including moderation state.
 func (ac *ForumAdminController) UpdatePost(c *gin.Context) {
+	postID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid topic ID")
+		return
+	}
 	db := config.GetDB()
 	var post models.ForumPost
-	if err := db.First(&post, c.Param("id")).Error; err != nil {
+	if err := db.First(&post, postID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Topic not found"})
 		return
 	}
@@ -577,9 +598,14 @@ func (ac *ForumAdminController) ListReplies(c *gin.Context) {
 
 // POST /admin/forum/posts/:id/replies — official answer.
 func (ac *ForumAdminController) CreateReply(c *gin.Context) {
+	postID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid topic ID")
+		return
+	}
 	db := config.GetDB()
 	var post models.ForumPost
-	if err := db.First(&post, c.Param("id")).Error; err != nil {
+	if err := db.First(&post, postID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Topic not found"})
 		return
 	}
@@ -602,9 +628,14 @@ func (ac *ForumAdminController) CreateReply(c *gin.Context) {
 
 // PUT /admin/forum/replies/:id {content?, status?, reject_reason?}
 func (ac *ForumAdminController) UpdateReply(c *gin.Context) {
+	replyID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid reply ID")
+		return
+	}
 	db := config.GetDB()
 	var reply models.ForumReply
-	if err := db.First(&reply, c.Param("id")).Error; err != nil {
+	if err := db.First(&reply, replyID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Reply not found"})
 		return
 	}
@@ -673,9 +704,14 @@ func (ac *ForumAdminController) BulkReplyStatus(c *gin.Context) {
 }
 
 func (ac *ForumAdminController) DeleteReply(c *gin.Context) {
+	replyID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid reply ID")
+		return
+	}
 	db := config.GetDB()
 	var reply models.ForumReply
-	if err := db.First(&reply, c.Param("id")).Error; err != nil {
+	if err := db.First(&reply, replyID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Reply not found"})
 		return
 	}
@@ -796,9 +832,14 @@ func (ac *ForumAdminController) UpdateSettings(c *gin.Context) {
 
 // PUT /admin/forum/members/:id {forum_banned, display_name?, clear_avatar?}
 func (ac *ForumAdminController) UpdateMember(c *gin.Context) {
+	memberID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		forumBadRequest(c, "Invalid member ID")
+		return
+	}
 	db := config.GetDB()
 	var cu models.Customer
-	if err := db.First(&cu, c.Param("id")).Error; err != nil {
+	if err := db.First(&cu, memberID).Error; err != nil {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "Member not found"})
 		return
 	}

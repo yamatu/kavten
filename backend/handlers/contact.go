@@ -13,6 +13,7 @@ import (
 
 	"kavten-backend/models"
 	"kavten-backend/services"
+	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -159,9 +160,13 @@ func (h *ContactHandler) SubmitContact(c *gin.Context) {
 
 // RetryContactNotification retries delivery without changing the customer message status.
 func (h *ContactHandler) RetryContactNotification(c *gin.Context) {
-	id := c.Param("id")
+	contactID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid contact message ID"})
+		return
+	}
 	var message models.ContactMessage
-	if err := h.db.First(&message, id).Error; err != nil {
+	if err := h.db.First(&message, contactID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Contact message not found"})
 		return
 	}
@@ -259,10 +264,14 @@ func (h *ContactHandler) GetContacts(c *gin.Context) {
 
 // GetContact 获取单个联系消息（管理员）
 func (h *ContactHandler) GetContact(c *gin.Context) {
-	id := c.Param("id")
+	contactID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid contact message ID"})
+		return
+	}
 	var message models.ContactMessage
 
-	if err := h.db.First(&message, id).Error; err != nil {
+	if err := h.db.First(&message, contactID).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, gin.H{
 				"error": "Contact message not found",
@@ -288,7 +297,11 @@ func (h *ContactHandler) GetContact(c *gin.Context) {
 
 // UpdateContactStatus 更新联系消息状态（管理员）
 func (h *ContactHandler) UpdateContactStatus(c *gin.Context) {
-	id := c.Param("id")
+	contactID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid contact message ID"})
+		return
+	}
 	var req struct {
 		Status     string `json:"status" binding:"required"`
 		Priority   string `json:"priority"`
@@ -303,7 +316,7 @@ func (h *ContactHandler) UpdateContactStatus(c *gin.Context) {
 	}
 
 	var message models.ContactMessage
-	if err := h.db.First(&message, id).Error; err != nil {
+	if err := h.db.First(&message, contactID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"error": "Contact message not found",
 		})
@@ -344,9 +357,13 @@ func (h *ContactHandler) UpdateContactStatus(c *gin.Context) {
 
 // DeleteContact 删除联系消息（管理员）
 func (h *ContactHandler) DeleteContact(c *gin.Context) {
-	id := c.Param("id")
+	contactID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid contact message ID"})
+		return
+	}
 
-	if err := h.db.Delete(&models.ContactMessage{}, id).Error; err != nil {
+	if err := h.db.Delete(&models.ContactMessage{}, contactID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "Failed to delete contact message",
 		})

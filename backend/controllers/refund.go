@@ -47,10 +47,16 @@ func (oc *OrderController) RefundOrder(c *gin.Context) {
 		return
 	}
 
+	orderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid order ID"})
+		return
+	}
+
 	var refund models.Refund
 	var order models.Order
 	err = db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload("Items").First(&order, c.Param("id")).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload("Items").First(&order, orderID).Error; err != nil {
 			return err
 		}
 		if !strings.EqualFold(order.PaymentMethod, "paypal") {

@@ -939,9 +939,11 @@ func SetupRoutes(r *gin.Engine) {
 				customerProtected.POST("/forum/images", middleware.IPRateLimit("forum_image", 60, time.Hour), forumController.UploadImage)
 				customerProtected.POST("/forum/video-preview", middleware.IPRateLimit("forum_video_preview", 30, time.Minute), forumController.VideoPreview)
 
-				// Customer orders
+				// Customer account overview & orders
+				customerProtected.GET("/overview", orderController.GetAccountOverview)
 				customerProtected.GET("/orders", orderController.GetMyOrders)
 				customerProtected.GET("/orders/:id", orderController.GetMyOrderDetails)
+				customerProtected.POST("/orders/:id/cancel", middleware.IPRateLimit("customer_order_cancel", 15, time.Hour), orderController.CancelMyOrder)
 
 				// Product reviews (verified buyers only, moderated before publishing)
 				customerProtected.GET("/reviews", reviewController.GetMyReviews)
@@ -950,10 +952,10 @@ func SetupRoutes(r *gin.Engine) {
 				customerProtected.POST("/reviews", middleware.IPRateLimit("review_create", 10, time.Hour), reviewController.CreateReview)
 
 				// Ticket/Support system
-				customerProtected.POST("/tickets", ticketController.CreateTicket)
+				customerProtected.POST("/tickets", middleware.IPRateLimit("customer_ticket_create", 10, time.Hour), ticketController.CreateTicket)
 				customerProtected.GET("/tickets", ticketController.GetMyTickets)
 				customerProtected.GET("/tickets/:id", ticketController.GetTicketDetails)
-				customerProtected.POST("/tickets/:id/reply", ticketController.ReplyToTicket)
+				customerProtected.POST("/tickets/:id/reply", middleware.IPRateLimit("customer_ticket_reply", 30, time.Hour), ticketController.ReplyToTicket)
 			}
 		}
 

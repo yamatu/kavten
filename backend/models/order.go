@@ -46,10 +46,11 @@ type Order struct {
 	Coupon             *Coupon     `json:"coupon,omitempty" gorm:"foreignKey:CouponID"` // Applied coupon details
 	Currency           string      `json:"currency" gorm:"type:varchar(10);default:'USD'"`
 	Notes              string      `json:"notes" gorm:"type:text"`
-	Items              []OrderItem `json:"items,omitempty" gorm:"foreignKey:OrderID"`
-	Refunds            []Refund    `json:"refunds,omitempty" gorm:"foreignKey:OrderID"`
-	CreatedAt          time.Time   `json:"created_at"`
-	UpdatedAt          time.Time   `json:"updated_at"`
+	Items              []OrderItem            `json:"items,omitempty" gorm:"foreignKey:OrderID"`
+	Refunds            []Refund               `json:"refunds,omitempty" gorm:"foreignKey:OrderID"`
+	Manuals            []ProductManualSummary `json:"manuals,omitempty" gorm:"-"`
+	CreatedAt          time.Time              `json:"created_at"`
+	UpdatedAt          time.Time              `json:"updated_at"`
 }
 
 // Refund records each provider refund attempt and its final state.

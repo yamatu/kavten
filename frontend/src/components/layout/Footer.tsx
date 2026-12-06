@@ -117,7 +117,7 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
 
       <div className="border-t border-[#e0d5c3] bg-[#ebe2d4]">
         <div className="kv-container flex flex-col items-center justify-between gap-3 py-5 text-xs text-[var(--site-muted)] sm:flex-row">
-          <p>© {new Date().getFullYear()} Kavten. {t('store.footer.rights')}</p>
+          <p suppressHydrationWarning>© {new Date().getFullYear()} Kavten. {t('store.footer.rights')}</p>
           <div className="flex items-center gap-2">
             <span>{t('footer.weAccept')}</span>
             <span className="flex items-center gap-1 rounded-md border border-[#d8cbb8] bg-white px-2 py-1 font-bold text-[#003087]"><FaPaypal className="h-3.5 w-3.5" /> PayPal</span>

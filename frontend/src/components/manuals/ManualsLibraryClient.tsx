@@ -39,17 +39,17 @@ interface ModelGroupCard {
 
 const POPULAR_MODELS = [
   'FS-V800WGPC',
-  'FS-V800W',
+  'LS-52',
+  'GS-V8 PRO',
   'L6-210',
-  'FS-L400BGC',
-  'FS-L400W',
-  'FS-B400AC',
-  'FS-L200GC',
-  'FS-L200AC',
-  'FS-S100AC',
+  'DM119',
+  'HM-01',
+  'V12-180',
+  'ST-NF2',
+  'Trent 900',
+  'Hoglet',
   'RS-L200',
   'Wiring',
-  'Sand Cruiser',
 ];
 
 const DOC_TYPE_OPTIONS = [
@@ -61,10 +61,13 @@ const DOC_TYPE_OPTIONS = [
 ];
 
 const FUEL_TYPE_OPTIONS = [
-  { id: 'all', label: 'All Engines' },
+  { id: 'all', label: 'All Power Types' },
   { id: 'gasoline', label: 'Gasoline (CDI)' },
   { id: 'nitro', label: 'Nitro / Methanol' },
   { id: 'rotary', label: 'Wankel Rotary' },
+  { id: 'electric', label: 'Electric Metal / Jet' },
+  { id: 'steam', label: 'Live Steam & Boilers' },
+  { id: 'stirling', label: 'Stirling / Vacuum' },
   { id: 'accessory', label: 'Bases & RC Kits' },
 ];
 
@@ -72,6 +75,9 @@ const LANG_OPTIONS = [
   { id: 'ALL', label: 'All Languages' },
   { id: 'EN', label: 'English (EN)' },
   { id: 'CN', label: '中文 (CN)' },
+  { id: 'DE', label: 'Deutsch (DE)' },
+  { id: 'ES', label: 'Español (ES)' },
+  { id: 'JP', label: '日本語 (JP)' },
 ];
 
 function formatBytes(bytes: number): string {
@@ -89,6 +95,12 @@ function fuelBadge(fuelType: string): { label: string; cls: string } {
       return { label: 'Nitro / Glow', cls: 'bg-rose-50 text-rose-900 border-rose-200' };
     case 'rotary':
       return { label: 'Wankel Rotary', cls: 'bg-purple-50 text-purple-900 border-purple-200' };
+    case 'electric':
+      return { label: 'Electric / Jet Kit', cls: 'bg-sky-50 text-sky-900 border-sky-200' };
+    case 'steam':
+      return { label: 'Live Steam', cls: 'bg-orange-50 text-orange-900 border-orange-200' };
+    case 'stirling':
+      return { label: 'Stirling / Vacuum', cls: 'bg-teal-50 text-teal-900 border-teal-200' };
     default:
       return { label: 'Base / Kit', cls: 'bg-emerald-50 text-emerald-900 border-emerald-200' };
   }
@@ -113,9 +125,21 @@ export default function ManualsLibraryClient({
 }: ManualsLibraryClientProps) {
   const { href } = usePublicI18n();
   const [query, setQuery] = useState(initialQuery);
+  const [brandFilter, setBrandFilter] = useState('ALL');
   const [docType, setDocType] = useState('all');
   const [fuelType, setFuelType] = useState('all');
   const [language, setLanguage] = useState('ALL');
+
+  const brandOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of initialManuals) {
+      const b = (m.brand || '').trim();
+      if (b) counts.set(b, (counts.get(b) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name, count]) => ({ name, count }));
+  }, [initialManuals]);
 
   const filteredManuals = useMemo(() => {
     const tokens = query
@@ -125,6 +149,7 @@ export default function ManualsLibraryClient({
       .filter(Boolean);
 
     return initialManuals.filter((m) => {
+      if (brandFilter !== 'ALL' && m.brand !== brandFilter) return false;
       if (docType !== 'all' && m.doc_type !== docType) return false;
       if (fuelType !== 'all' && m.fuel_type !== fuelType) return false;
       if (language !== 'ALL' && m.language !== language) return false;
@@ -153,7 +178,7 @@ export default function ManualsLibraryClient({
       }
       return true;
     });
-  }, [initialManuals, query, docType, fuelType, language]);
+  }, [initialManuals, query, brandFilter, docType, fuelType, language]);
 
   const groupedModels = useMemo<ModelGroupCard[]>(() => {
     const map = new Map<string, ModelGroupCard>();
@@ -216,10 +241,13 @@ export default function ManualsLibraryClient({
   }, [filteredManuals]);
 
   const totalModels = useMemo(() => new Set(initialManuals.map((m) => m.model_group)).size, [initialManuals]);
-  const hasFilters = Boolean(query.trim() || docType !== 'all' || fuelType !== 'all' || language !== 'ALL');
+  const hasFilters = Boolean(
+    query.trim() || brandFilter !== 'ALL' || docType !== 'all' || fuelType !== 'all' || language !== 'ALL',
+  );
 
   const clearAll = () => {
     setQuery('');
+    setBrandFilter('ALL');
     setDocType('all');
     setFuelType('all');
     setLanguage('ALL');
@@ -254,7 +282,10 @@ export default function ManualsLibraryClient({
                 {totalModels} Engine Models &amp; Kits
               </span>
               <span className="rounded-full border border-[#dfd2be] bg-white px-3 py-1">
-                English &amp; Chinese Editions
+                {brandOptions.length} Engine Brands
+              </span>
+              <span className="rounded-full border border-[#dfd2be] bg-white px-3 py-1">
+                Multi-Language Editions
               </span>
             </div>
 
@@ -341,6 +372,20 @@ export default function ManualsLibraryClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={brandFilter}
+                  onChange={(e) => setBrandFilter(e.target.value)}
+                  aria-label="Filter by engine brand"
+                  className="rounded-xl border border-[#dfd2be] bg-[#fbf7f0] px-3 py-1.5 text-xs font-bold text-[var(--site-ink)] focus:border-[var(--site-ink)] focus:outline-none"
+                >
+                  <option value="ALL">All Brands ({initialManuals.length})</option>
+                  {brandOptions.map((b) => (
+                    <option key={b.name} value={b.name}>
+                      {b.name} ({b.count})
+                    </option>
+                  ))}
+                </select>
+
                 <select
                   value={fuelType}
                   onChange={(e) => setFuelType(e.target.value)}

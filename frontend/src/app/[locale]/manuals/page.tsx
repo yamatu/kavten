@@ -12,12 +12,12 @@ export async function generateMetadata({ params }: { params: LocaleRouteParams }
   const { canonical, languages } = await getLocalizedMetadataPaths(await resolveRouteLocale(params), '/manuals');
   const title = 'Engine Manuals & Wiring Diagrams (PDF) | Kavten Model Engines';
   const description =
-    'Search by model number and download official TOYAN & HOWIN model engine PDF operating manuals, starter kit wiring diagrams, exploded views, and parts lists.';
+    'Search by model code or brand to download 125+ official PDF engine manuals & wiring diagrams for TOYAN, CISON, ENJOMOR, OKMO, TECHING, RETROL, RUIFEIYA, SKYMECH, HOWIN & SEMTO.';
   return {
     title: { absolute: title },
     description,
     keywords:
-      'TOYAN manual PDF, FS-V800WGPC manual, FS-L400BGC manual, FS-L200GC wiring diagram, FS-L200AC ST-NF2 manual, RS-L200 rotary manual, HOWIN L6-210 manual, model engine PDF download',
+      'model engine manual PDF, TOYAN manual, CISON LS-52 manual, ENJOMOR GS-V8 manual, OKMO manual, TECHING DM119 DM118 manual, RETROL HM-01 manual, RUIFEIYA V12-180 manual, SKYMECH Trent 900 manual, SEMTO ST-NF2 manual, HOWIN L6-210 manual',
     alternates: { canonical, languages },
     openGraph: {
       title,
@@ -56,7 +56,7 @@ export default async function ManualsPage({
         url: `${baseUrl}/manuals`,
         name: 'Official Model Engine PDF Manuals & Wiring Diagrams',
         description:
-          'Download official TOYAN and HOWIN working model engine PDF operating manuals, CDI & glow plug wiring diagrams, exploded views, and parts lists.',
+          'Download 125+ official working model engine PDF operating manuals, assembly guides, CDI & glow plug wiring diagrams, exploded views, and parts lists across 11 brands.',
         isPartOf: { '@id': `${baseUrl}/#website` },
         mainEntity: {
           '@type': 'ItemList',

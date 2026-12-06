@@ -70,7 +70,7 @@ export default function AccountManualsPage() {
           href={href('/manuals')}
           className="inline-flex items-center gap-1.5 rounded-[11px] border border-[#dfd2be] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--site-ink)] hover:border-[var(--site-ink)]"
         >
-          <span>Full 45-PDF Library</span>
+          <span>Full PDF Manuals Library</span>
           <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       }

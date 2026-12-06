@@ -51,6 +51,12 @@ function fuelTypeLabel(fuelType: string): string {
       return 'Nitro / Methanol (20–25%)';
     case 'rotary':
       return 'Wankel Rotary';
+    case 'electric':
+      return 'Electric Metal / Jet Kit';
+    case 'steam':
+      return 'Live Steam & Boiler';
+    case 'stirling':
+      return 'Stirling / Vacuum Engine';
     case 'accessory':
       return 'Starter / Wiring / Base';
     default:
@@ -523,7 +529,7 @@ export default async function ManualDetailPage({
               className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--site-ink)] hover:text-[var(--site-primary)]"
             >
               <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-              <span>Back to all 45 PDF manuals</span>
+              <span>Back to full PDF manuals library</span>
             </Link>
             <Link
               href={href('/forum')}

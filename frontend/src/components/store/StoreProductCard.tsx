@@ -101,24 +101,33 @@ export default function StoreProductCard({
         ) : null}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-2 p-3.5">
+      <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:gap-2 sm:p-3.5">
         {product.brand ? (
-          <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--site-primary)]">{product.brand}</span>
+          <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.11em] text-[var(--site-primary)] sm:text-[11px]">{product.brand}</span>
         ) : null}
-        <h3 className="line-clamp-2 min-h-[2.6rem] text-[0.92rem] font-semibold leading-snug text-[var(--site-ink)]">
+        <h3 className="line-clamp-2 min-h-[2.35rem] text-[0.84rem] font-semibold leading-snug text-[var(--site-ink)] sm:min-h-[2.6rem] sm:text-[0.92rem]">
           <Link href={link} className="hover:text-[var(--site-primary)]">{product.name}</Link>
         </h3>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
+        <div className="mt-auto flex flex-col gap-2 pt-1.5 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
           <div className="min-w-0">
             {priced ? (
-              <>
-                <div className="kv-display text-xl font-extrabold leading-none text-[var(--site-ink)]">{formatCurrency(product.price)}</div>
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 sm:flex-col sm:items-start sm:gap-0">
+                <div
+                  className={cn(
+                    'kv-display whitespace-nowrap text-[1.02rem] font-extrabold leading-tight tracking-tight tabular-nums sm:text-[1.12rem] lg:text-[1.2rem]',
+                    onSale ? 'text-[var(--site-primary)]' : 'text-[var(--site-ink)]',
+                  )}
+                >
+                  {formatCurrency(product.price)}
+                </div>
                 {onSale ? (
-                  <div className="mt-1 text-xs text-[var(--site-muted)] line-through">{formatCurrency(product.compare_price as number)}</div>
+                  <div className="whitespace-nowrap text-[11px] font-medium tabular-nums text-[var(--site-muted)] line-through sm:mt-0.5 sm:text-xs">
+                    {formatCurrency(product.compare_price as number)}
+                  </div>
                 ) : null}
-              </>
+              </div>
             ) : (
-              <Link href={link} className="text-sm font-bold text-[var(--site-primary)]">{t('products.contactForQuote')}</Link>
+              <Link href={link} className="text-xs font-bold text-[var(--site-primary)] sm:text-sm">{t('products.contactForQuote')}</Link>
             )}
           </div>
           {priced && !soldOut ? (
@@ -128,14 +137,21 @@ export default function StoreProductCard({
               aria-label={`${t('store.card.add')}: ${product.name}`}
               title={t('store.card.add')}
               className={cn(
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--site-ink)]/85 shadow-[2px_2px_0_rgba(31,27,24,0.16)] transition-all active:translate-x-0.5 active:translate-y-0.5 active:shadow-none',
+                'flex h-9 w-full shrink-0 items-center justify-center gap-1 rounded-full border-[1.5px] border-[var(--site-ink)]/85 px-3 text-xs font-extrabold shadow-[2px_2px_0_rgba(31,27,24,0.14)] transition-all active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:h-10 sm:w-10 sm:border-2 sm:px-0',
                 added ? 'bg-emerald-400 text-[var(--site-ink)]' : 'bg-[var(--site-primary)] text-white hover:bg-[var(--site-primary-strong)]',
               )}
             >
-              {added ? <CheckIcon className="h-5 w-5" /> : <PlusIcon className="h-5 w-5" />}
+              {added ? <CheckIcon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" /> : <PlusIcon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />}
+              <span className="sm:hidden">{added ? 'Added' : t('store.card.add')}</span>
             </button>
           ) : (
-            <Link href={link} className="kv-btn kv-btn-white kv-btn-sm">{t('store.card.view')}</Link>
+            <Link
+              href={link}
+              aria-label={`${t('store.card.view')}: ${product.name}`}
+              className="kv-btn kv-btn-white kv-btn-sm h-9 w-full justify-center px-3 text-xs sm:h-auto sm:w-auto sm:shrink-0 sm:px-3.5"
+            >
+              {t('store.card.view')}
+            </Link>
           )}
         </div>
       </div>

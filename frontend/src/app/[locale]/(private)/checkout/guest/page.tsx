@@ -41,7 +41,7 @@ interface GuestCheckoutForm {
   customer_phone: string;
   company?: string;
   shipping_address: string;
-  shipping_address2?: string;
+  shipping_address2: string;
   shipping_city: string;
   shipping_state: string;
   shipping_zip: string;
@@ -606,13 +606,20 @@ export default function GuestCheckoutPage() {
                       </div>
 
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1.5">Apartment, Suite, Unit, Building (Optional)</label>
+                        <label className="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">
+                          Apartment, Suite, Unit, Building / Room # *
+                        </label>
                         <input
-                          {...register('shipping_address2')}
-                          placeholder="Apt / Suite / Floor (optional)"
+                          {...register('shipping_address2', {
+                            required: 'Please enter your apartment, suite, building/unit, or "House" if a standalone home',
+                          })}
+                          placeholder='Building, Apt, Suite, Floor, or Unit (enter "House" if standalone home)'
                           autoComplete="address-line2"
                           className="site-input w-full px-3.5 py-2.5 text-sm"
                         />
+                        {errors.shipping_address2 && (
+                          <p className="mt-1 text-xs font-medium text-red-600">{errors.shipping_address2.message}</p>
+                        )}
                       </div>
 
                       <div>
@@ -751,7 +758,7 @@ export default function GuestCheckoutPage() {
                               </span>
                             </div>
                             <p className="mt-0.5 text-xs text-slate-600">
-                              Free door-to-door tracked shipping worldwide (7–15 business days, foam-cushioned export packing).
+                              Free door-to-door tracked shipping worldwide with protective foam export packing.
                             </p>
                           </div>
                         </label>
@@ -772,7 +779,7 @@ export default function GuestCheckoutPage() {
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-sm font-extrabold text-slate-950">DHL Express (3–5 Business Days)</span>
+                              <span className="text-sm font-extrabold text-slate-950">DHL Express (Fast Shipping)</span>
                               <span className="rounded-full border border-amber-500 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
                                 Contact for Quote
                               </span>
@@ -1113,7 +1120,7 @@ Thank you!`)}`}
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
                     {[
                       { n: '1', title: 'Confirmed', desc: 'Receipt & PDF manuals emailed', done: true },
-                      { n: '2', title: 'Bench QC & Pack', desc: 'Parts check & foam protection (1–3 days)', done: false },
+                      { n: '2', title: 'Bench QC & Pack', desc: 'Parts check & export-grade foam protection', done: false },
                       { n: '3', title: 'Tracked Dispatch', desc: 'Tracking # emailed automatically', done: false },
                       { n: '4', title: 'Delivery & Setup', desc: 'Workshop support via service@kavten.com', done: false },
                     ].map((st) => (

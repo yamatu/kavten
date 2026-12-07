@@ -288,7 +288,7 @@ func BuildCustomerOrderPaidEmail(siteURL string, order models.Order, manuals []O
 
 	_ = itemsHTML
 	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p>", escapeHTML(customerName)) +
-		fmt.Sprintf("<p style=\"margin:0 0 14px 0\">Thank you for your order! Your payment of <strong>%s</strong> for order <strong>%s</strong> has been confirmed. Our workshop technicians will complete bench inspection and export packing within 1–3 business days.</p>", escapeHTML(formatMoney(order.TotalAmount)), escapeHTML(orderNo)) +
+		fmt.Sprintf("<p style=\"margin:0 0 14px 0\">Thank you for your order! Your payment of <strong>%s</strong> for order <strong>%s</strong> has been confirmed. Our workshop technicians will complete bench inspection and export packing promptly after bench inspection and protective export packing.</p>", escapeHTML(formatMoney(order.TotalAmount)), escapeHTML(orderNo)) +
 		renderEmailOrderProgressBar(1) +
 		renderShippingDestinationBox(order) +
 		renderEmailOrderItemsTable(order, siteURL) +

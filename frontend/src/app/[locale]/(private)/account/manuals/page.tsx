@@ -166,7 +166,7 @@ export default function AccountManualsPage() {
               href={href('/manuals')}
               className="inline-flex items-center gap-1.5 rounded-[11px] bg-[var(--site-primary)] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[var(--site-primary-strong)]"
             >
-              <span>Search All 45 Free Manuals</span>
+              <span>Search Official Manuals Library</span>
               <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
@@ -188,7 +188,7 @@ export default function AccountManualsPage() {
         >
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--site-primary)]">Public Library</p>
-            <h3 className="mt-1 text-sm font-extrabold text-[var(--site-ink)]">Browse All 45 Model Manuals</h3>
+            <h3 className="mt-1 text-sm font-extrabold text-[var(--site-ink)]">Browse All Model Manuals</h3>
             <p className="mt-0.5 text-xs text-[var(--site-muted)]">Search by model code (V800, L400, L200, S100, L6-210…)</p>
           </div>
           <ArrowRightIcon className="h-4 w-4 shrink-0 text-[var(--site-muted)] group-hover:translate-x-0.5 group-hover:text-[var(--site-primary)]" />

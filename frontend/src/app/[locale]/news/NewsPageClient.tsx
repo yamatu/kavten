@@ -121,7 +121,7 @@ export default function NewsPageClient({ initialData, contentType = 'news' }: Ne
                 </span>
                 <div>
                   <span className="inline-block rounded-full border border-[#e2c675] bg-[var(--site-yellow)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--site-ink)]">
-                    45 Official PDFs
+                    Official PDF Library
                   </span>
                   <h2 className="mt-1 text-base font-extrabold text-[var(--site-ink)] sm:text-lg">
                     Looking for a specific model&rsquo;s PDF manual or wiring diagram?

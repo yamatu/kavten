@@ -899,7 +899,7 @@ export default function ProductDetailClient({
                 </p>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-[#fffbeb] px-3 py-2 text-xs text-amber-950">
                   <span>
-                    <strong>Need DHL Express (3–5 days)?</strong> Extra shipping fee calculated separately —{' '}
+                    <strong>Need DHL Express (Fast Shipping)?</strong> Extra shipping fee calculated separately —{' '}
                     <a href="mailto:service@kavten.com" className="font-bold underline">service@kavten.com</a> or request at checkout.
                   </span>
                   <button

@@ -31,11 +31,11 @@ import type { Order } from '@/types';
 import { cn, formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, productPathSegment } from '@/lib/utils';
 
 const PROGRESS_STEPS = [
-  { key: 'pending', label: 'Placed' },
-  { key: 'confirmed', label: 'Confirmed' },
-  { key: 'processing', label: 'Processing' },
-  { key: 'shipped', label: 'Shipped' },
-  { key: 'delivered', label: 'Delivered' },
+  { key: 'pending', label: 'Placed', caption: 'Order received', desc: 'Your order has been created and is awaiting payment confirmation.' },
+  { key: 'confirmed', label: 'Confirmed', caption: 'Payment locked', desc: 'Payment confirmed — your engine kit is reserved and queued for workshop inspection.' },
+  { key: 'processing', label: 'Bench QC & Pack', caption: 'Inspect & pack', desc: 'Technicians are completing quality inspection and protective foam export packing.' },
+  { key: 'shipped', label: 'Shipped', caption: 'In transit', desc: 'Handed to the carrier — track live parcel milestones using your tracking number.' },
+  { key: 'delivered', label: 'Delivered', caption: 'At your door', desc: 'Delivered! Reach service@kavten.com anytime for setup or first-start support.' },
 ];
 
 export default function OrderDetailPage() {
@@ -172,37 +172,164 @@ export default function OrderDetailPage() {
           </div>
         </div>
 
-        {/* Visual Order Progress Stepper */}
+        {/* Visual Order Progress Stepper — Connected Rail + Clear Color-Coded Current Stage */}
         {isCancelled ? (
-          <div className="mt-5 flex items-center gap-2.5 rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
-            <XCircleIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>This order has been cancelled.</span>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border-2 border-rose-200 bg-rose-50/90 px-4 py-3.5 text-rose-900">
+            <div className="flex items-center gap-2.5">
+              <XCircleIcon className="h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+              <div>
+                <p className="text-xs font-extrabold">Order Cancelled</p>
+                <p className="text-[11px] text-rose-800/90">
+                  {refundedAmount > 0
+                    ? `Refunded ${formatCurrency(refundedAmount)} to your original payment method.`
+                    : 'This order was cancelled and will not be shipped.'}
+                </p>
+              </div>
+            </div>
+            <Link
+              href={href('/products')}
+              className="rounded-full border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-100"
+            >
+              Shop Again →
+            </Link>
           </div>
         ) : (
-          <div className="mt-5 border-t border-[#f1e8d9] pt-5">
-            <ol className="grid grid-cols-5 gap-1.5 sm:gap-3">
+          <div className="mt-5 border-t border-[#f1e8d9] pt-5 space-y-4">
+            {/* Stage Summary Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e7dcc9] bg-[#fbf7f0] px-4 py-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white',
+                      currentStepIndex === PROGRESS_STEPS.length - 1 ? 'bg-emerald-600' : 'bg-[var(--site-primary)]',
+                    )}
+                  >
+                    Step {currentStepIndex + 1} of {PROGRESS_STEPS.length} · {PROGRESS_STEPS[currentStepIndex]?.label}
+                  </span>
+                  <span className="text-[11px] font-bold text-[var(--site-muted)]">
+                    {Math.round(((currentStepIndex + 1) / PROGRESS_STEPS.length) * 100)}% complete
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-700 leading-relaxed">
+                  {PROGRESS_STEPS[currentStepIndex]?.desc}
+                </p>
+              </div>
+              {order.tracking_number ? (
+                <Link
+                  href={href(`/orders/track/${encodeURIComponent(order.order_number)}`)}
+                  className="shrink-0 rounded-full border border-[#1f1b18] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#1f1b18] hover:bg-[#1f1b18] hover:text-white transition-colors"
+                >
+                  Live Tracking →
+                </Link>
+              ) : null}
+            </div>
+
+            {/* Desktop Connected Horizontal Rail */}
+            <div className="hidden sm:block relative px-2 pt-1 pb-1">
+              <div className="absolute left-[10%] right-[10%] top-[18px] h-1.5 rounded-full bg-[#ebe1cf]" />
+              <div
+                className="absolute left-[10%] top-[18px] h-1.5 rounded-full bg-emerald-500 transition-all duration-500"
+                style={{ width: `${(currentStepIndex / (PROGRESS_STEPS.length - 1)) * 80}%` }}
+              />
+              <ol className="relative grid grid-cols-5 gap-2">
+                {PROGRESS_STEPS.map((step, idx) => {
+                  const isPast = idx < currentStepIndex;
+                  const isCurrent = idx === currentStepIndex;
+                  const isFinalDelivered = isCurrent && idx === PROGRESS_STEPS.length - 1;
+                  return (
+                    <li key={step.key} className="flex flex-col items-center text-center">
+                      <span
+                        className={cn(
+                          'flex h-9 w-9 items-center justify-center rounded-full border-2 text-xs font-black transition-all',
+                          isPast || isFinalDelivered
+                            ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                            : isCurrent
+                            ? 'border-[#1f1b18] bg-[var(--site-primary)] text-white ring-4 ring-red-100 shadow-sm'
+                            : 'border-[#dfd2be] bg-[#faf5ec] text-[#9b8f80]',
+                        )}
+                      >
+                        {isPast || isFinalDelivered ? (
+                          <CheckCircleIcon className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                          idx + 1
+                        )}
+                      </span>
+                      <span
+                        className={cn(
+                          'mt-2 text-xs font-extrabold leading-tight',
+                          isFinalDelivered
+                            ? 'text-emerald-700'
+                            : isCurrent
+                            ? 'text-[var(--site-primary)]'
+                            : isPast
+                            ? 'text-[var(--site-ink)]'
+                            : 'text-[#9b8f80]',
+                        )}
+                      >
+                        {step.label}
+                      </span>
+                      <span className="mt-0.5 text-[10px] font-medium text-[var(--site-muted)]">
+                        {isCurrent && !isFinalDelivered ? 'Current stage' : step.caption}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            {/* Mobile Connected Vertical Timeline */}
+            <ol className="sm:hidden space-y-0 pl-1">
               {PROGRESS_STEPS.map((step, idx) => {
-                const done = idx <= currentStepIndex;
+                const isPast = idx < currentStepIndex;
+                const isCurrent = idx === currentStepIndex;
+                const isFinalDelivered = isCurrent && idx === PROGRESS_STEPS.length - 1;
+                const isLast = idx === PROGRESS_STEPS.length - 1;
                 return (
-                  <li key={step.key} className="flex flex-col items-center text-center">
+                  <li key={step.key} className="relative flex items-start gap-3 pb-4 last:pb-0">
+                    {!isLast ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'absolute left-[13px] top-7 bottom-0 w-0.5',
+                          isPast ? 'bg-emerald-500' : 'bg-[#e6dac6]',
+                        )}
+                      />
+                    ) : null}
                     <span
                       className={cn(
-                        'flex h-7 w-7 items-center justify-center rounded-full border text-xs font-extrabold transition-colors',
-                        done
-                          ? 'border-[var(--site-ink)] bg-[var(--site-ink)] text-white'
-                          : 'border-[#e2d5c1] bg-[#faf5ec] text-[var(--site-muted)]',
+                        'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-black',
+                        isPast || isFinalDelivered
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
+                          : isCurrent
+                          ? 'border-[#1f1b18] bg-[var(--site-primary)] text-white ring-4 ring-red-100'
+                          : 'border-[#dfd2be] bg-[#faf5ec] text-[#9b8f80]',
                       )}
                     >
-                      {done ? <CheckCircleIcon className="h-4 w-4" aria-hidden="true" /> : idx + 1}
+                      {isPast || isFinalDelivered ? <CheckCircleIcon className="h-4 w-4" /> : idx + 1}
                     </span>
-                    <span
-                      className={cn(
-                        'mt-1.5 text-[10px] font-bold sm:text-xs',
-                        done ? 'text-[var(--site-ink)]' : 'text-[var(--site-muted)]',
-                      )}
-                    >
-                      {step.label}
-                    </span>
+                    <div className="pt-0.5">
+                      <p
+                        className={cn(
+                          'text-xs font-extrabold',
+                          isFinalDelivered
+                            ? 'text-emerald-700'
+                            : isCurrent
+                            ? 'text-[var(--site-primary)]'
+                            : isPast
+                            ? 'text-[var(--site-ink)]'
+                            : 'text-[#9b8f80]',
+                        )}
+                      >
+                        {step.label}
+                        {isCurrent && !isFinalDelivered ? (
+                          <span className="ml-2 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-[var(--site-primary)]">
+                            Current
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-[11px] text-[var(--site-muted)]">{step.caption}</p>
+                    </div>
                   </li>
                 );
               })}
@@ -218,8 +345,13 @@ export default function OrderDetailPage() {
             <div>
               <h3 className="text-sm font-extrabold text-amber-950">Payment Pending</h3>
               <p className="mt-0.5 text-xs text-amber-900/80">
-                Complete payment with PayPal to confirm your order and lock in stock, or cancel if you no longer need it.
+                Complete payment with PayPal or Credit / Debit Card to confirm your order, or cancel if you no longer need it.
               </p>
+              {(order as any).shipping_quote_note ? (
+                <p className="mt-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-950">
+                  Updated Shipping Quote ({order.shipping_carrier || 'Express'} · {shippingFee > 0 ? formatCurrency(shippingFee) : 'FREE'}): {(order as any).shipping_quote_note}
+                </p>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -423,7 +555,13 @@ export default function OrderDetailPage() {
             <div className="flex items-center justify-between">
               <dt className="text-[var(--site-muted)]">Shipping</dt>
               <dd className="font-mono font-semibold text-[var(--site-ink)]">
-                {shippingFee > 0 ? formatCurrency(shippingFee) : 'Free'}
+                {shippingFee > 0 ? (
+                  <span>{formatCurrency(shippingFee)}</span>
+                ) : (
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">
+                    FREE
+                  </span>
+                )}
               </dd>
             </div>
             {order.discount_amount > 0 ? (

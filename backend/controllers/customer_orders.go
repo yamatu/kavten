@@ -31,6 +31,16 @@ type customerAccountOverviewResponse struct {
 	PurchasedManuals []models.ProductManualSummary `json:"purchased_manuals"`
 }
 
+
+// customerOrderWhere restricts order queries to customer_id only for unverified accounts,
+// and also matches prior guest orders by exact email ONLY when customer.IsVerified is true.
+func customerOrderWhere(db *gorm.DB, customer models.Customer) *gorm.DB {
+	if customer.IsVerified && strings.TrimSpace(customer.Email) != "" {
+		return db.Where("customer_id = ? OR LOWER(customer_email) = LOWER(?)", customer.ID, customer.Email)
+	}
+	return db.Where("customer_id = ?", customer.ID)
+}
+
 func loadManualsForProductIDs(db *gorm.DB, productIDs []uint) []models.ProductManualSummary {
 	if db == nil || len(productIDs) == 0 {
 		return nil
@@ -92,7 +102,7 @@ func (oc *OrderController) GetAccountOverview(c *gin.Context) {
 	}
 
 	var orders []models.Order
-	if err := db.Where("customer_id = ? OR LOWER(customer_email) = LOWER(?)", customerID, customer.Email).
+	if err := customerOrderWhere(db, customer).
 		Preload("Items").
 		Preload("Items.Product").
 		Preload("Items.Product.Images").
@@ -194,7 +204,7 @@ func (oc *OrderController) GetMyOrders(c *gin.Context) {
 	var orders []models.Order
 
 	// Match orders by customer_id OR customer_email (for orders placed before registration)
-	query := db.Where("customer_id = ? OR LOWER(customer_email) = LOWER(?)", customerID, customer.Email).
+	query := customerOrderWhere(db, customer).
 		Preload("Items").
 		Preload("Items.Product").
 		Preload("Items.Product.Images").
@@ -256,7 +266,7 @@ func (oc *OrderController) GetMyOrderDetails(c *gin.Context) {
 	var order models.Order
 
 	// Find order and verify ownership (by customer_id OR customer_email)
-	if err := db.Where("id = ? AND (customer_id = ? OR LOWER(customer_email) = LOWER(?))", orderID, customerID, customer.Email).
+	if err := customerOrderWhere(db.Where("id = ?", orderID), customer).
 		Preload("Items").
 		Preload("Items.Product").
 		Preload("Items.Product.Images").
@@ -321,7 +331,7 @@ func (oc *OrderController) CancelMyOrder(c *gin.Context) {
 	err = db.Transaction(func(tx *gorm.DB) error {
 		var order models.Order
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("id = ? AND (customer_id = ? OR LOWER(customer_email) = LOWER(?))", orderID, customerID, customer.Email).
+			Where("id = ?", orderID).Scopes(func(q *gorm.DB) *gorm.DB { return customerOrderWhere(q, customer) }).
 			First(&order).Error; err != nil {
 			return err
 		}

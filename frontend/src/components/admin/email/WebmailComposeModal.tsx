@@ -33,7 +33,7 @@ const CANNED_REPLIES = [
   {
     label: '排单确认（Sales）',
     role: 'sales',
-    text: `Hi there,\n\nThank you for your order with Kavten Model Engines! We have received your order and queued it for our workshop bench inspection and protective foam packing. As soon as your parcel is handed to the carrier (typically 1–3 business days), we will email your live tracking number.\n\nIf you have any questions about your order, feel free to reply directly to this email.`,
+    text: `Hi there,\n\nThank you for your order with Kavten Model Engines! We have received your order and queued it for our workshop bench inspection and protective foam packing. As soon as bench inspection is complete and your parcel is handed to the carrier, we will email your live tracking number.\n\nIf you have any questions about your order, feel free to reply directly to this email.`,
   },
   {
     label: '发货跟进（Service）',

@@ -554,7 +554,7 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
                   type="text"
                   value={adjNote}
                   onChange={(e) => setAdjNote(e.target.value)}
-                  placeholder="例如：DHL Express 3-5 business days door-to-door shipping added as requested."
+                  placeholder="例如：DHL Express fast door-to-door shipping added as requested."
                   className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs focus:border-amber-600 focus:outline-none"
                 />
               </div>

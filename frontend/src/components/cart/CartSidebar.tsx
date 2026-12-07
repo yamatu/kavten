@@ -6,6 +6,7 @@ import { XMarkIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/o
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCart, cartItemUnitPrice, useRefreshCartPrices } from '@/store/cart.store';
+import { useCustomer } from '@/store/customer.store';
 import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl, productPathSegment } from '@/lib/utils';
 
 export function CartSidebar() {
@@ -19,6 +20,7 @@ export function CartSidebar() {
     removeItem,
     clearCart,
   } = useCart();
+  const { isAuthenticated } = useCustomer();
   const hasSoldOut = items.some((item) => Number(item.product.stock_quantity) <= 0);
   useRefreshCartPrices(isOpen);
 
@@ -39,7 +41,7 @@ export function CartSidebar() {
 
         <div className="fixed inset-0 overflow-hidden">
           <div className="absolute inset-0 overflow-hidden">
-            <div className="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+            <div className="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-6 sm:pl-10">
               <Transition.Child
                 as={Fragment}
                 enter="transform transition ease-in-out duration-500 sm:duration-700"
@@ -49,7 +51,7 @@ export function CartSidebar() {
                 leaveFrom="translate-x-0"
                 leaveTo="translate-x-full"
               >
-                <Dialog.Panel className="pointer-events-auto w-screen max-w-md">
+                <Dialog.Panel className="pointer-events-auto w-[calc(100vw-1.5rem)] max-w-md sm:w-screen">
                   <div className="flex h-full flex-col overflow-y-scroll bg-white shadow-xl">
                     {/* Header */}
                     <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
@@ -214,15 +216,17 @@ export function CartSidebar() {
                             className="site-primary-action site-buy-action px-6 py-3 text-base"
                             onClick={closeCart}
                           >
-                            Buy Now
+                            {isAuthenticated ? 'Proceed to Checkout' : 'Buy Now (Express Checkout)'}
                           </Link>
-                          <Link
-                            href="/checkout"
-                            className="flex items-center justify-center rounded-md border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
-                            onClick={closeCart}
-                          >
-                            Checkout with Account
-                          </Link>
+                          {!isAuthenticated && (
+                            <Link
+                              href="/login?returnUrl=/checkout/guest"
+                              className="flex items-center justify-center rounded-md border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
+                              onClick={closeCart}
+                            >
+                              Sign In &amp; Checkout
+                            </Link>
+                          )}
                         </div>
                         <div className="mt-6 flex justify-center text-center text-sm text-gray-500">
                           <p>

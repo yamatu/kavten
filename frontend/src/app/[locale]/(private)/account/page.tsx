@@ -368,7 +368,7 @@ export default function AccountPage() {
             Official PDF Library
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-[var(--site-muted)]">
-            Search 45 factory manuals, CDI wiring diagrams &amp; exploded views by model code.
+            Search official factory manuals, CDI wiring diagrams &amp; exploded views by model code.
           </p>
         </Link>
 

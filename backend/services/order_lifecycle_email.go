@@ -445,7 +445,7 @@ func BuildOrderLifecycleEmail(siteURL string, order models.Order, stage string, 
 		accent = "#15803d"
 		stageIndex = 1
 		subject = fmt.Sprintf("Order Confirmed: %s — Kavten Model Engines", orderNo)
-		introHTML = fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p><p style=\"margin:0 0 14px 0\">Great news — your order <strong>%s</strong> has been confirmed and scheduled into our workshop queue. Our technicians will inspect your model engine components and pack everything securely within 1–3 business days.</p>", escapeHTML(name), escapeHTML(orderNo))
+		introHTML = fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p><p style=\"margin:0 0 14px 0\">Great news — your order <strong>%s</strong> has been confirmed and scheduled into our workshop queue. Our technicians will inspect your model engine components and pack everything securely promptly after bench inspection and protective export packing.</p>", escapeHTML(name), escapeHTML(orderNo))
 	case "processing":
 		badge = "BENCH QC & PACKING"
 		headline = fmt.Sprintf("We're Preparing Order %s", orderNo)
@@ -473,7 +473,7 @@ func BuildOrderLifecycleEmail(siteURL string, order models.Order, stage string, 
 		accent = "#57534e"
 		showBar = false
 		subject = fmt.Sprintf("Order Cancelled: %s — Kavten Model Engines", orderNo)
-		introHTML = fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p><p style=\"margin:0 0 14px 0\">This email confirms that order <strong>%s</strong> has been cancelled. If a payment was captured, your refund will be returned to your original payment method within 3–5 business days. Questions? Reply anytime to <a href=\"mailto:service@kavten.com\" style=\"color:#1d4ed8;font-weight:700;text-decoration:none\">service@kavten.com</a>.</p>", escapeHTML(name), escapeHTML(orderNo))
+		introHTML = fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p><p style=\"margin:0 0 14px 0\">This email confirms that order <strong>%s</strong> has been cancelled. If a payment was captured, your refund will be returned to your original payment method according to PayPal / your card issuer processing schedule. Questions? Reply anytime to <a href=\"mailto:service@kavten.com\" style=\"color:#1d4ed8;font-weight:700;text-decoration:none\">service@kavten.com</a>.</p>", escapeHTML(name), escapeHTML(orderNo))
 	default:
 		badge = "ORDER UPDATE"
 		headline = fmt.Sprintf("Update on Order %s", orderNo)

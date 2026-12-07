@@ -50,7 +50,7 @@ export default function WhatsAppButton({
   return (
     <>
       {/* 浮动按钮 */}
-      <div className={`kv-whatsapp-fab fixed ${sideClasses} z-50 transition-[bottom] duration-200 ease-out`}>
+      <div className={`kv-whatsapp-fab fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem+var(--kv-floating-bottom-offset,0px))] lg:bottom-6 ${sideClasses} z-40 transition-[bottom] duration-200 ease-out`}>
         <button
           onClick={handleClick}
           onMouseEnter={() => setIsHovered(true)}

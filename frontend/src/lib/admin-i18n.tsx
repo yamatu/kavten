@@ -72,6 +72,10 @@ function readSavedLocale(): AdminLocale | null {
 const DICT: Record<AdminLocale, Record<string, string>> = {
   en: {
     'nav.dashboard': 'Dashboard',
+    'nav.finance': 'Finance & Profit',
+    'nav.analytics': 'Visitor Analytics',
+    'nav.manuals': 'PDF Manuals',
+    'nav.ebayDrafts': 'eBay Drafts',
     'nav.products': 'Products',
     'nav.categories': 'Categories',
     'nav.orders': 'Orders',
@@ -442,6 +446,10 @@ const DICT: Record<AdminLocale, Record<string, string>> = {
   },
   zh: {
     'nav.dashboard': '仪表盘',
+    'nav.finance': '财务与利润',
+    'nav.analytics': '访客分析',
+    'nav.manuals': 'PDF 说明书库',
+    'nav.ebayDrafts': 'eBay 导入草稿',
     'nav.products': '产品管理',
     'nav.categories': '分类管理',
     'nav.orders': '订单管理',

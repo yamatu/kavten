@@ -36,6 +36,9 @@ import {
   ShieldCheckIcon,
   MegaphoneIcon,
   Squares2X2Icon,
+  BanknotesIcon,
+  BookOpenIcon,
+  ChevronDownIcon,
 } from '@heroicons/react/24/outline';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useLogout } from '@/hooks/useAuth';
@@ -48,50 +51,60 @@ import { formatCurrency } from '@/lib/utils';
 import AIAgentAssistant from '@/components/admin/AIAgentAssistant';
 import { ForumAdminService } from '@/services/forum.service';
 
-type NavGroup = 'overview' | 'catalog' | 'sales' | 'marketing' | 'content' | 'settings';
+type NavGroup = 'overview' | 'catalog' | 'sales' | 'content' | 'marketing' | 'store' | 'advanced';
 
-const NAV_GROUPS: Array<{ key: NavGroup; en: string; zh: string }> = [
-  { key: 'overview', en: 'Overview', zh: '概览' },
-  { key: 'catalog', en: 'Catalogue', zh: '商品' },
-  { key: 'sales', en: 'Orders & customers', zh: '订单与客户' },
-  { key: 'marketing', en: 'Marketing', zh: '营销' },
-  { key: 'content', en: 'Content & community', zh: '内容与社区' },
-  { key: 'settings', en: 'Settings & tools', zh: '设置与工具' },
+const NAV_GROUPS: Array<{ key: NavGroup; en: string; zh: string; collapsible?: boolean }> = [
+  { key: 'overview', en: 'Overview & Finance', zh: '经营概览' },
+  { key: 'catalog', en: 'Products & Manuals', zh: '商品与资料' },
+  { key: 'sales', en: 'Orders & Support', zh: '订单与售后' },
+  { key: 'content', en: 'Content & Community', zh: '内容与社区' },
+  { key: 'marketing', en: 'Marketing & Email', zh: '营销与邮件' },
+  { key: 'store', en: 'Store Settings', zh: '店铺设置' },
+  { key: 'advanced', en: 'Advanced & Ops Tools', zh: '运维与高级工具', collapsible: true },
 ];
 
 const navigation: Array<{ key: string; name: string; href: string; icon: typeof HomeIcon; group: NavGroup }> = [
+  // 经营概览
   { key: 'nav.dashboard', name: 'Dashboard', href: '/admin', icon: HomeIcon, group: 'overview' },
+  { key: 'nav.finance', name: 'Finance & Profit', href: '/admin/finance', icon: BanknotesIcon, group: 'overview' },
   { key: 'nav.analytics', name: 'Visitor Analytics', href: '/admin/analytics', icon: ChartBarIcon, group: 'overview' },
+  // 商品与资料
   { key: 'nav.products', name: 'Products', href: '/admin/products', icon: CubeIcon, group: 'catalog' },
-  { key: 'nav.catalogBoard', name: 'Category Board', href: '/admin/catalog-board', icon: Squares2X2Icon, group: 'catalog' },
+  { key: 'nav.manuals', name: 'PDF Manuals', href: '/admin/manuals', icon: BookOpenIcon, group: 'catalog' },
   { key: 'nav.categories', name: 'Categories', href: '/admin/categories', icon: TagIcon, group: 'catalog' },
+  { key: 'nav.catalogBoard', name: 'Category Board', href: '/admin/catalog-board', icon: Squares2X2Icon, group: 'catalog' },
   { key: 'nav.reviews', name: 'Product Reviews', href: '/admin/reviews', icon: StarIcon, group: 'catalog' },
+  // 订单与售后
   { key: 'nav.orders', name: 'Orders', href: '/admin/orders', icon: ShoppingBagIcon, group: 'sales' },
   { key: 'nav.customers', name: 'Customers', href: '/admin/customers', icon: UserCircleIcon, group: 'sales' },
   { key: 'nav.tickets', name: 'Support Tickets', href: '/admin/tickets', icon: ChatBubbleLeftRightIcon, group: 'sales' },
   { key: 'nav.contacts', name: 'Contact Messages', href: '/admin/contacts', icon: EnvelopeIcon, group: 'sales' },
   { key: 'nav.stockNotifications', name: 'Back-in-stock Alerts', href: '/admin/stock-notifications', icon: BellAlertIcon, group: 'sales' },
-  { key: 'nav.marketing', name: 'Marketing Center', href: '/admin/marketing', icon: MegaphoneIcon, group: 'marketing' },
-  { key: 'nav.coupons', name: 'Coupon Management', href: '/admin/coupons', icon: TicketIcon, group: 'marketing' },
-  { key: 'nav.homepage', name: 'Homepage Content', href: '/admin/homepage', icon: DocumentTextIcon, group: 'marketing' },
-  { key: 'nav.email', name: 'Email', href: '/admin/email', icon: PaperAirplaneIcon, group: 'marketing' },
-  { key: 'nav.socialMedia', name: 'Social Media', href: '/admin/social-media', icon: ShareIcon, group: 'marketing' },
+  // 内容与社区
   { key: 'nav.forum', name: 'Community Forum', href: '/admin/forum', icon: ChatBubbleLeftRightIcon, group: 'content' },
-  { key: 'nav.news', name: 'News & Articles', href: '/admin/news', icon: NewspaperIcon, group: 'content' },
+  { key: 'nav.news', name: 'News & Blog', href: '/admin/news', icon: NewspaperIcon, group: 'content' },
+  { key: 'nav.homepage', name: 'Homepage Content', href: '/admin/homepage', icon: DocumentTextIcon, group: 'content' },
   { key: 'nav.sitePages', name: 'Site Pages', href: '/admin/site-pages', icon: DocumentTextIcon, group: 'content' },
   { key: 'nav.navigation', name: 'Header Navigation', href: '/admin/navigation', icon: Bars3Icon, group: 'content' },
   { key: 'nav.media', name: 'Media Library', href: '/admin/media', icon: PhotoIcon, group: 'content' },
-  { key: 'nav.shipping', name: 'Shipping Rates', href: '/admin/shipping-rates', icon: TruckIcon, group: 'settings' },
-  { key: 'nav.commercePolicy', name: 'Commerce Policy', href: '/admin/commerce-policy', icon: ScaleIcon, group: 'settings' },
-  { key: 'nav.paypal', name: 'PayPal', href: '/admin/paypal', icon: CreditCardIcon, group: 'settings' },
-  { key: 'nav.users', name: 'All Users', href: '/admin/users', icon: UsersIcon, group: 'settings' },
-  { key: 'nav.indexnow', name: 'IndexNow / Bing', href: '/admin/indexnow', icon: BellIcon, group: 'settings' },
-  { key: 'nav.aiSeo', name: 'AI SEO Records', href: '/admin/ai-seo', icon: SparklesIcon, group: 'settings' },
-  { key: 'nav.aiAssistant', name: 'AI Assistant', href: '/admin/ai-assistant', icon: SparklesIcon, group: 'settings' },
-  { key: 'nav.turnstile', name: 'Human Verification', href: '/admin/turnstile', icon: ShieldCheckIcon, group: 'settings' },
-  { key: 'nav.cache', name: 'Cache & CDN', href: '/admin/cache', icon: ArrowPathIcon, group: 'settings' },
-  { key: 'nav.backup', name: 'Backup & Restore', href: '/admin/backup', icon: ArrowDownTrayIcon, group: 'settings' },
-  { key: 'nav.ebayDrafts', name: 'eBay Drafts', href: '/admin/ebay-import-drafts', icon: ClipboardDocumentListIcon, group: 'settings' },
+  // 营销与邮件
+  { key: 'nav.marketing', name: 'Marketing Center', href: '/admin/marketing', icon: MegaphoneIcon, group: 'marketing' },
+  { key: 'nav.coupons', name: 'Coupon Management', href: '/admin/coupons', icon: TicketIcon, group: 'marketing' },
+  { key: 'nav.email', name: 'Email', href: '/admin/email', icon: PaperAirplaneIcon, group: 'marketing' },
+  { key: 'nav.socialMedia', name: 'Social Media', href: '/admin/social-media', icon: ShareIcon, group: 'marketing' },
+  // 店铺设置
+  { key: 'nav.paypal', name: 'Payment & PayPal', href: '/admin/paypal', icon: CreditCardIcon, group: 'store' },
+  { key: 'nav.shipping', name: 'Shipping Rates', href: '/admin/shipping-rates', icon: TruckIcon, group: 'store' },
+  { key: 'nav.commercePolicy', name: 'Commerce Policy', href: '/admin/commerce-policy', icon: ScaleIcon, group: 'store' },
+  // 运维与高级工具 (默认折叠，访问时自动展开)
+  { key: 'nav.aiAssistant', name: 'AI Assistant', href: '/admin/ai-assistant', icon: SparklesIcon, group: 'advanced' },
+  { key: 'nav.aiSeo', name: 'AI SEO / Category Jobs', href: '/admin/ai-seo', icon: SparklesIcon, group: 'advanced' },
+  { key: 'nav.indexnow', name: 'IndexNow / Bing', href: '/admin/indexnow', icon: BellIcon, group: 'advanced' },
+  { key: 'nav.cache', name: 'Cache Settings', href: '/admin/cache', icon: ArrowPathIcon, group: 'advanced' },
+  { key: 'nav.turnstile', name: 'Human Verification', href: '/admin/turnstile', icon: ShieldCheckIcon, group: 'advanced' },
+  { key: 'nav.users', name: 'All Users', href: '/admin/users', icon: UsersIcon, group: 'advanced' },
+  { key: 'nav.backup', name: 'Backup & Restore', href: '/admin/backup', icon: ArrowDownTrayIcon, group: 'advanced' },
+  { key: 'nav.ebayDrafts', name: 'eBay Drafts', href: '/admin/ebay-import-drafts', icon: ClipboardDocumentListIcon, group: 'advanced' },
 ];
 
 interface AdminLayoutProps {
@@ -102,6 +115,7 @@ const LAST_SEEN_ORDER_ID_KEY = 'fanuc_admin_last_seen_order_id';
 
 function AdminLayoutInner({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [lastSeenOrderId, setLastSeenOrderId] = useState<number | null>(null);
   const [notificationStateReady, setNotificationStateReady] = useState(false);
@@ -339,47 +353,66 @@ function AdminLayoutInner({ children }: AdminLayoutProps) {
             </button>
           </div>
 
-          <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-6 admin-sidebar-scroll">
+          <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-5 admin-sidebar-scroll">
             <div className="space-y-4">
-              {NAV_GROUPS.map((group) => (
-              <div key={group.key}>
-              <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{locale === 'zh' ? group.zh : group.en}</p>
-              <div className="space-y-0.5">
-              {navigation.filter((item) => item.group === group.key).map((item) => {
-                // Nested routes (/admin/products/12/edit) highlight their parent item.
-                const isActive = activeNav?.href === item.href;
+              {NAV_GROUPS.map((group) => {
+                const items = navigation.filter((item) => item.group === group.key);
+                const isGroupActive = items.some((it) => activeNav?.href === it.href);
+                const isOpen = !group.collapsible || advancedOpen || isGroupActive;
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    prefetch={false}
-                    className={`group flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                      isActive
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
-                    }`}
-                    onClick={() => setSidebarOpen(false)}
-                  >
-                    <item.icon
-                      className={`mr-3 h-5 w-5 ${
-                        isActive ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'
-                      }`}
-                    />
-                    <span className="flex-1">{t(item.key, item.name)}</span>
-                    {item.href === '/admin/forum' && forumQueueCount > 0 && (
-                      <span
-                        className="ml-2 min-w-5 rounded-full bg-red-500 px-1.5 text-center text-[11px] font-semibold leading-5 text-white"
-                        title={locale === 'zh' ? '待审核帖子/回复 + 未处理举报' : 'Pending posts/replies + open reports'}
+                  <div key={group.key} className={group.collapsible ? 'pt-2 border-t border-gray-100' : ''}>
+                    {group.collapsible ? (
+                      <button
+                        type="button"
+                        onClick={() => setAdvancedOpen((prev) => !prev)}
+                        className="mb-1 flex w-full items-center justify-between px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400 hover:text-gray-600"
                       >
-                        {forumQueueCount > 99 ? '99+' : forumQueueCount}
-                      </span>
+                        <span>{locale === 'zh' ? group.zh : group.en} ({items.length})</span>
+                        <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                    ) : (
+                      <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                        {locale === 'zh' ? group.zh : group.en}
+                      </p>
                     )}
-                  </Link>
+                    {isOpen && (
+                      <div className="space-y-0.5">
+                        {items.map((item) => {
+                          const isActive = activeNav?.href === item.href;
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              prefetch={false}
+                              className={`group flex items-center px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                                isActive
+                                  ? 'bg-red-50 text-red-700 font-semibold'
+                                  : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                              }`}
+                              onClick={() => setSidebarOpen(false)}
+                            >
+                              <item.icon
+                                className={`mr-3 h-4 w-4 shrink-0 ${
+                                  isActive ? 'text-red-600' : 'text-gray-400 group-hover:text-gray-600'
+                                }`}
+                              />
+                              <span className="flex-1 truncate">{t(item.key, item.name)}</span>
+                              {item.href === '/admin/forum' && forumQueueCount > 0 && (
+                                <span
+                                  className="ml-2 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-semibold leading-5 text-white"
+                                  title={locale === 'zh' ? '待审核帖子/回复 + 未处理举报' : 'Pending posts/replies + open reports'}
+                                >
+                                  {forumQueueCount > 99 ? '99+' : forumQueueCount}
+                                </span>
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
-              </div>
-              </div>
-              ))}
             </div>
           </nav>
 

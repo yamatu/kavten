@@ -1312,10 +1312,14 @@ function AdminProductsContent() {
                       className="w-full sm:w-48 px-3 py-2 border border-gray-300 rounded-md text-sm"
                     >
                       <option value="">{locale === 'zh' ? '自动 / 通用' : 'Auto / Generic'}</option>
-                      <option value="fanuc">FANUC</option>
-                      <option value="mitsubishi">Mitsubishi</option>
-                      <option value="siemens">Siemens</option>
-                      <option value="abb">ABB</option>
+                      <option value="TOYAN">TOYAN</option>
+                      <option value="TECHING">TECHING</option>
+                      <option value="CISON">CISON</option>
+                      <option value="ENJOMOR">ENJOMOR</option>
+                      <option value="RETROL">RETROL</option>
+                      <option value="KAVTEN">KAVTEN</option>
+                      <option value="SEMTO">SEMTO</option>
+                      <option value="MUSA">MUSA</option>
                     </select>
 					<p className="mt-1 text-xs text-gray-500">{t('products.import.brandHint', locale === 'zh' ? '建议选择品牌；留空时只会接受型号本身能确认品牌和类型的产品，其余产品保持未启用。' : 'Choose a brand when possible. Blank uses model evidence only; products without verified brand and type stay inactive.')}</p>
                   </div>
@@ -1895,10 +1899,14 @@ function AdminProductsContent() {
                   className="px-3 py-2 text-sm border border-gray-300 rounded-md"
                 >
                   <option value="">{locale === 'zh' ? '自动 / 当前筛选' : 'Auto / Current Filters'}</option>
-                  <option value="fanuc">FANUC</option>
-                  <option value="mitsubishi">Mitsubishi</option>
-                  <option value="siemens">Siemens</option>
-                  <option value="abb">ABB</option>
+                  <option value="TOYAN">TOYAN</option>
+                  <option value="TECHING">TECHING</option>
+                  <option value="CISON">CISON</option>
+                  <option value="ENJOMOR">ENJOMOR</option>
+                  <option value="RETROL">RETROL</option>
+                  <option value="KAVTEN">KAVTEN</option>
+                  <option value="SEMTO">SEMTO</option>
+                  <option value="MUSA">MUSA</option>
                 </select>
               </div>
               {selectedBrand && (

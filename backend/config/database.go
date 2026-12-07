@@ -1148,6 +1148,12 @@ func MigratedModels() []interface{} {
 		&models.ForumSetting{},
 		&models.ProductVariant{},
 		&models.Promotion{},
+		// Finance, Startup Cost & Profit Ledger
+		&models.FinanceSetting{},
+		&models.FinanceExpense{},
+		&models.FinanceSampleItem{},
+		&models.FinanceFundFlow{},
+		&models.FinanceReimbursement{},
 		&models.SiteMerchandising{},
 		// "Notify me when back in stock" requests
 		&models.StockNotification{},

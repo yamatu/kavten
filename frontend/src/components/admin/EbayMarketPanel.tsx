@@ -273,7 +273,7 @@ export default function EbayMarketPanel() {
               <input
                 value={identifyBrand}
                 onChange={(event) => setIdentifyBrand(event.target.value)}
-                placeholder="FANUC"
+                placeholder="TOYAN"
                 className="w-40 rounded border border-gray-300 px-3 py-2"
               />
             </label>

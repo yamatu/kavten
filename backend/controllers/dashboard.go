@@ -31,7 +31,15 @@ type DashboardStats struct {
 	TotalUsers         int64   `json:"total_users"`
 	ActiveUsers        int64   `json:"active_users"`
 	TotalBanners       int64   `json:"total_banners"`
-	TotalPurchaseLinks int64   `json:"total_purchase_links"`
+	TotalPurchaseLinks   int64   `json:"total_purchase_links"`
+	TotalManuals         int64   `json:"total_manuals"`
+	ManualLinkedProducts int64   `json:"manual_linked_products"`
+	PublishedBlogs       int64   `json:"published_blogs"`
+	OpenTickets          int64   `json:"open_tickets"`
+	UnreadContacts       int64   `json:"unread_contacts"`
+	LowStockProducts     int64   `json:"low_stock_products"`
+	ProductsWithCost     int64   `json:"products_with_cost"`
+	TotalCustomers       int64   `json:"total_customers"`
 }
 
 type RecentOrder struct {
@@ -252,8 +260,26 @@ func (c *DashboardController) GetDashboardStats(ctx *gin.Context) {
 		return
 	}
 
+	var totalManuals, manualLinkedProducts, publishedBlogs, openTickets, unreadContacts, lowStockProducts, productsWithCost, totalCustomers int64
+	db.Model(&models.ProductManual{}).Where("is_active = ?", true).Count(&totalManuals)
+	db.Model(&models.ProductManualLink{}).Distinct("product_id").Count(&manualLinkedProducts)
+	db.Model(&models.Article{}).Where("content_type = ? AND is_published = ?", "blog", true).Count(&publishedBlogs)
+	db.Model(&models.Ticket{}).Where("status IN ?", []string{"open", "in_progress"}).Count(&openTickets)
+	db.Model(&models.ContactMessage{}).Where("status = ?", "new").Count(&unreadContacts)
+	db.Model(&models.Product{}).Where("is_active = ? AND stock_quantity <= 0", true).Count(&lowStockProducts)
+	db.Model(&models.Product{}).Where("is_active = ? AND cost_price IS NOT NULL AND cost_price > 0", true).Count(&productsWithCost)
+	db.Model(&models.Customer{}).Count(&totalCustomers)
+
 	stats := DashboardStats{
-		TotalProducts:      totalProducts,
+		TotalManuals:         totalManuals,
+		ManualLinkedProducts: manualLinkedProducts,
+		PublishedBlogs:       publishedBlogs,
+		OpenTickets:          openTickets,
+		UnreadContacts:       unreadContacts,
+		LowStockProducts:     lowStockProducts,
+		ProductsWithCost:     productsWithCost,
+		TotalCustomers:       totalCustomers,
+		TotalProducts:        totalProducts,
 		ActiveProducts:     activeProducts,
 		FeaturedProducts:   featuredProducts,
 		TotalCategories:    totalCategories,

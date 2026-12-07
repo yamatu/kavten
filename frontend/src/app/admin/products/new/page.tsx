@@ -98,7 +98,7 @@ function buildDefaultSeoValues(input: {
     normalizeWhitespace(input.name),
     [brand, categoryName].filter(Boolean).join(' '),
     brand ? `${brand} parts` : 'model engine parts',
-    'CNC replacement parts',
+    'miniature model engines',
     'Kavten',
   ]
     .map(normalizeWhitespace)
@@ -330,7 +330,7 @@ export default function NewProductPage() {
                       {...register('name', { required: t('products.validation.nameRequired', locale === 'zh' ? '请输入产品名称' : 'Product name is required') })}
                       type="text"
                       className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      placeholder={t('products.placeholder.name', locale === 'zh' ? '例如：Mitsubishi MR-J2S-200B' : 'e.g., Mitsubishi MR-J2S-200B')}
+                      placeholder={t('products.placeholder.name', locale === 'zh' ? '例如：TOYAN FS-V800G 1/10 V8 汽油发动机模型' : 'e.g., TOYAN FS-V800G 1/10 V8 Gasoline Engine Model')}
                     />
                     {errors.name && (
                       <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
@@ -345,7 +345,7 @@ export default function NewProductPage() {
                       {...register('sku', { required: t('products.validation.skuRequired', locale === 'zh' ? '请输入 SKU' : 'SKU is required') })}
                       type="text"
                       className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      placeholder={t('products.placeholder.sku', locale === 'zh' ? '例如：A02B-0120-C041' : 'e.g., A02B-0120-C041')}
+                      placeholder={t('products.placeholder.sku', locale === 'zh' ? '例如：KAV-TOYAN-V800G' : 'e.g., KAV-TOYAN-V800G')}
                     />
                     {errors.sku && (
                       <p className="mt-1 text-sm text-red-600">{errors.sku.message}</p>

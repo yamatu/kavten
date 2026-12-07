@@ -194,6 +194,10 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 			totalWeightKg += float64(item.Quantity) * float64(*product.Weight)
 		}
 
+		var unitCostCNY float64
+		if product.CostPrice != nil && *product.CostPrice > 0 {
+			unitCostCNY = *product.CostPrice
+		}
 		orderItems = append(orderItems, models.OrderItem{
 			ProductID:     item.ProductID,
 			VariantID:     variantID,
@@ -202,6 +206,7 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 			Quantity:      item.Quantity,
 			UnitPrice:     unitPrice,
 			TotalPrice:    itemTotal,
+			UnitCostCNY:   unitCostCNY,
 		})
 	}
 

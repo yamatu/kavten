@@ -28,6 +28,8 @@ import EbayImportDraftServiceDefault from './ebay-import-draft.service';
 import AIAgentServiceDefault from './ai-agent.service';
 import { CommercePolicyService as CommercePolicyServiceDefault } from './commerce-policy.service';
 import { ProductSpecService as ProductSpecServiceDefault } from './product-spec.service';
+import { FinanceService as FinanceServiceDefault } from './finance.service';
+import { ManualAdminService as ManualAdminServiceDefault } from './manual.admin.service';
 
 // Export all services
 export const AuthService = AuthServiceDefault;
@@ -59,6 +61,8 @@ export const EbayImportDraftService = EbayImportDraftServiceDefault;
 export const AIAgentService = AIAgentServiceDefault;
 export const CommercePolicyService = CommercePolicyServiceDefault;
 export const ProductSpecService = ProductSpecServiceDefault;
+export const FinanceService = FinanceServiceDefault;
+export const ManualAdminService = ManualAdminServiceDefault;
 
 // Export types
 export type {

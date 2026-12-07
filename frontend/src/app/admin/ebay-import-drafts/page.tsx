@@ -1099,10 +1099,12 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
               >
                 <option value="">{locale === 'zh' ? '全部品牌' : 'All brands'}</option>
-                <option value="fanuc">FANUC</option>
-                <option value="mitsubishi">Mitsubishi</option>
-                <option value="siemens">Siemens</option>
-                <option value="abb">ABB</option>
+                <option value="TOYAN">TOYAN</option>
+                <option value="TECHING">TECHING</option>
+                <option value="CISON">CISON</option>
+                <option value="ENJOMOR">ENJOMOR</option>
+                <option value="RETROL">RETROL</option>
+                <option value="KAVTEN">KAVTEN</option>
               </select>
             </div>
           </div>

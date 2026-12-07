@@ -291,8 +291,8 @@ export default function CategoryAIToolsPanel() {
           </h3>
           <p className="mt-1 flex-1 text-xs leading-5 text-gray-500">
             {zh
-              ? '将产品标题统一为「品牌 型号 类型」，例如 “FANUC A06B-6114-H105 Servo Amplifier”。仅重命名品牌与类型均核验通过的产品，URL 保持不变。'
-              : 'Renames products to "Brand Model Type", e.g. "FANUC A06B-6114-H105 Servo Amplifier". Only verified products are renamed; URLs are unchanged.'}
+              ? '将产品标题统一为「品牌 型号 类型」，例如 “TOYAN FS-L200AC 4-Stroke Nitro Engine”。仅重命名品牌与类型均核验通过的产品，URL 保持不变。'
+              : 'Renames products to "Brand Model Type", e.g. "TOYAN FS-L200AC 4-Stroke Nitro Engine". Only verified products are renamed; URLs are unchanged.'}
           </p>
           {titleProgress && (
             <p className="mt-2 text-xs font-medium text-blue-700">

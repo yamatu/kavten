@@ -3,6 +3,9 @@ package controllers
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"regexp"
+	"time"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -526,4 +529,87 @@ func defaultStr(v, fb string) string {
 		return fb
 	}
 	return s
+}
+
+var safeManualFileRe = regexp.MustCompile(`[^a-z0-9-]+`)
+
+// AdminUploadManualPDF accepts a multipart PDF upload ("file"), validates %PDF- magic bytes,
+// saves it under /uploads/manuals/, and returns file_url + file_size_bytes.
+func (mc *ManualController) AdminUploadManualPDF(c *gin.Context) {
+	fh, err := c.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "PDF file is required", Error: err.Error()})
+		return
+	}
+	if fh.Size <= 0 || fh.Size > 35*1024*1024 {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "PDF size must be between 1 byte and 35 MB"})
+		return
+	}
+	ext := strings.ToLower(filepath.Ext(fh.Filename))
+	if ext != ".pdf" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Only .pdf files are supported"})
+		return
+	}
+	src, err := fh.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to read uploaded file"})
+		return
+	}
+	defer src.Close()
+
+	head := make([]byte, 5)
+	if _, err := io.ReadFull(src, head); err != nil || string(head) != "%PDF-" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid PDF file header"})
+		return
+	}
+	base := strings.TrimSuffix(filepath.Base(fh.Filename), filepath.Ext(fh.Filename))
+	clean := safeManualFileRe.ReplaceAllString(strings.ToLower(base), "-")
+	clean = strings.Trim(clean, "-")
+	if clean == "" {
+		clean = fmt.Sprintf("manual-%d", time.Now().Unix())
+	}
+	if len(clean) > 80 {
+		clean = clean[:80]
+	}
+	fileName := fmt.Sprintf("%s-%d.pdf", clean, time.Now().Unix()%100000)
+
+	uploadDir := filepath.Join(resolveManualsUploadDir())
+	if err := os.MkdirAll(uploadDir, 0o755); err != nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to prepare manuals directory"})
+		return
+	}
+	dstPath := filepath.Join(uploadDir, fileName)
+	dst, err := os.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to write PDF file"})
+		return
+	}
+	defer dst.Close()
+	if _, err := dst.Write(head); err != nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to save PDF header"})
+		return
+	}
+	writtenRest, err := io.Copy(dst, src)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to save PDF body"})
+		return
+	}
+	totalBytes := int64(len(head)) + writtenRest
+	c.JSON(http.StatusOK, models.APIResponse{
+		Success: true,
+		Data: gin.H{
+			"file_url":        "/uploads/manuals/" + fileName,
+			"file_name":       fileName,
+			"file_size_bytes": totalBytes,
+		},
+	})
+}
+
+func resolveManualsUploadDir() string {
+	for _, cand := range []string{"/app/uploads/manuals", "./uploads/manuals", "uploads/manuals"} {
+		if st, err := os.Stat(cand); err == nil && st.IsDir() {
+			return cand
+		}
+	}
+	return "./uploads/manuals"
 }

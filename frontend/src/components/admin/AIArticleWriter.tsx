@@ -76,7 +76,7 @@ export default function AIArticleWriter({ contentType, onApply }: Props) {
       <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <label className="block lg:col-span-2">
           <span className="mb-1 block text-xs font-semibold text-gray-700">{zh ? '主题' : 'Topic'} *</span>
-          <input value={topic} onChange={(event) => setTopic(event.target.value)} maxLength={500} className="w-full rounded-md border border-violet-200 bg-white px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200" placeholder={zh ? '例如：如何判断 FANUC 伺服放大器是否需要维修' : 'For example: How to assess a FANUC servo amplifier for repair'} />
+          <input value={topic} onChange={(event) => setTopic(event.target.value)} maxLength={500} className="w-full rounded-md border border-violet-200 bg-white px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200" placeholder={zh ? '例如：TOYAN FS-V800G 四冲程 V8 发动机首次磨合与调油指南' : 'For example: First break-in and needle tuning guide for the TOYAN FS-V800G V8 engine'} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-gray-700">{zh ? '关键词' : 'Keywords'}</span>

@@ -63,10 +63,10 @@ function readStoredAssistantSession(): StoredAssistantSession | null {
 }
 
 const SUGGESTED_PROMPTS = [
-  '批量入库（把型号列表贴在下面，每个型号一行）：\nA06B-XXXX\nA06B-YYYY',
-  '检查 SKU A06B-XXXX 的分类是否正确，并给出 SEO 优化建议',
-  '为 FANUC 伺服驱动分类生成中文、德语 SEO 内容',
-  '列出未分类的商品，并启动分类任务把缺失的分类按核验结果自动创建',
+  '检查 TOYAN FS-V800G 系列的分类与关联说明书是否完整，并给出 SEO 优化建议',
+  '为 Stirling Engines / Steam Engines 分类生成英文与德语 SEO 描述',
+  '排查库存为 0 或缺少中文/英文卖点描述的热门发动机商品',
+  '列出未分类的商品，并按发动机品牌与动力类型整理归类',
 ];
 
 // Shell-style input recall. The list is mirrored into localStorage so a pasted

@@ -74,6 +74,7 @@ func SetupRoutes(r *gin.Engine) {
 	aiAgentController := &controllers.AIAgentController{}
 	reviewController := &controllers.ReviewController{}
 	manualController := &controllers.ManualController{}
+	financeController := &controllers.FinanceController{}
 	homepageDraftController := &controllers.HomepageDraftController{}
 	turnstileController := &controllers.TurnstileController{}
 	// eBay drafts are never auto-imported. AI optimization queues a proposal;
@@ -630,8 +631,39 @@ func SetupRoutes(r *gin.Engine) {
 			{
 				manualsAdmin.GET("", manualController.AdminListManuals)
 				manualsAdmin.POST("", manualController.AdminCreateManual)
+				manualsAdmin.POST("/upload", manualController.AdminUploadManualPDF)
 				manualsAdmin.PUT("/:id", manualController.AdminUpdateManual)
 				manualsAdmin.DELETE("/:id", manualController.AdminDeleteManual)
+			}
+
+			// Finance, Startup Cost & Profit Center (admin only)
+			financeAdmin := admin.Group("/finance")
+			financeAdmin.Use(middleware.AdminOnly())
+			{
+				financeAdmin.GET("/summary", financeController.GetSummary)
+				financeAdmin.GET("/settings", financeController.GetSettings)
+				financeAdmin.PUT("/settings", financeController.UpdateSettings)
+				financeAdmin.POST("/lock-startup", financeController.ToggleStartupLock)
+				financeAdmin.GET("/expenses", financeController.ListExpenses)
+				financeAdmin.POST("/expenses", financeController.CreateExpense)
+				financeAdmin.PUT("/expenses/:id", financeController.UpdateExpense)
+				financeAdmin.DELETE("/expenses/:id", financeController.DeleteExpense)
+				financeAdmin.GET("/samples", financeController.ListSamples)
+				financeAdmin.POST("/samples", financeController.CreateSample)
+				financeAdmin.PUT("/samples/:id", financeController.UpdateSample)
+				financeAdmin.DELETE("/samples/:id", financeController.DeleteSample)
+				financeAdmin.GET("/fund-flows", financeController.ListFundFlows)
+				financeAdmin.POST("/fund-flows", financeController.CreateFundFlow)
+				financeAdmin.DELETE("/fund-flows/:id", financeController.DeleteFundFlow)
+				financeAdmin.GET("/reimbursements", financeController.ListReimbursements)
+				financeAdmin.POST("/reimbursements", financeController.CreateReimbursement)
+				financeAdmin.DELETE("/reimbursements/:id", financeController.DeleteReimbursement)
+				financeAdmin.GET("/orders", financeController.ListOrderProfits)
+				financeAdmin.PUT("/orders/:id/costs", financeController.UpdateOrderCosts)
+				financeAdmin.GET("/product-costs", financeController.ListProductCosts)
+				financeAdmin.PUT("/product-costs", financeController.BatchUpdateProductCosts)
+				financeAdmin.POST("/batch-import", financeController.BatchImport)
+				financeAdmin.GET("/export", financeController.ExportSnapshot)
 			}
 
 			// Storefront header navigation links (editor or admin)

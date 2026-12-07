@@ -101,7 +101,7 @@ function buildDefaultSeoValues(input: {
     normalizeWhitespace(input.name),
     [brand, categoryName].filter(Boolean).join(' '),
     brand ? `${brand} parts` : 'model engine parts',
-    'CNC replacement parts',
+    'miniature model engines',
     'Kavten',
   ]
     .map(normalizeWhitespace)
@@ -601,7 +601,7 @@ export default function EditProductPage() {
 						{...register('brand')}
 						type="text"
 						className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-						placeholder={locale === 'zh' ? '例如：FANUC、Allen-Bradley、Siemens' : 'e.g., FANUC, Allen-Bradley, Siemens'}
+						placeholder={locale === 'zh' ? '例如：TOYAN、TECHING、CISON、ENJOMOR、RETROL' : 'e.g., TOYAN, TECHING, CISON, ENJOMOR, RETROL'}
 					/>
 				  </div>
 

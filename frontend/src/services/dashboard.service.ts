@@ -18,6 +18,14 @@ export interface DashboardStats {
   active_users: number;
   total_banners: number;
   total_purchase_links: number;
+  total_manuals?: number;
+  manual_linked_products?: number;
+  published_blogs?: number;
+  open_tickets?: number;
+  unread_contacts?: number;
+  low_stock_products?: number;
+  products_with_cost?: number;
+  total_customers?: number;
 }
 
 export interface RevenueData {

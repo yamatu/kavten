@@ -46,6 +46,12 @@ type Order struct {
 	Coupon             *Coupon     `json:"coupon,omitempty" gorm:"foreignKey:CouponID"` // Applied coupon details
 	Currency           string      `json:"currency" gorm:"type:varchar(10);default:'USD'"`
 	Notes              string      `json:"notes" gorm:"type:text"`
+	// Financial cost tracking (admin P&L)
+	ActualShippingCostCNY float64 `json:"actual_shipping_cost_cny" gorm:"type:decimal(10,2);default:0"`
+	ExtraCostCNY          float64 `json:"extra_cost_cny" gorm:"type:decimal(10,2);default:0"`
+	PaymentFeeUSD         float64 `json:"payment_fee_usd" gorm:"type:decimal(10,2);default:0"`
+	FxRateToCNY           float64 `json:"fx_rate_to_cny" gorm:"type:decimal(10,4);default:0"`
+	CostNotes             string  `json:"cost_notes" gorm:"type:text"`
 	Items              []OrderItem            `json:"items,omitempty" gorm:"foreignKey:OrderID"`
 	Refunds            []Refund               `json:"refunds,omitempty" gorm:"foreignKey:OrderID"`
 	Manuals            []ProductManualSummary `json:"manuals,omitempty" gorm:"-"`
@@ -85,6 +91,7 @@ type OrderItem struct {
 	Quantity      int       `json:"quantity" gorm:"not null"`
 	UnitPrice     float64   `json:"unit_price" gorm:"not null"`
 	TotalPrice    float64   `json:"total_price" gorm:"not null"`
+	UnitCostCNY   float64   `json:"unit_cost_cny" gorm:"type:decimal(10,2);default:0"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }

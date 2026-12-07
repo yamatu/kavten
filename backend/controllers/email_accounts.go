@@ -434,7 +434,7 @@ func (ac *EmailAccountController) WebmailFolders(c *gin.Context) {
 	defer cancel()
 	folders, err := services.ListAccountFolders(ctx, acct)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Failed to list folders", Error: err.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: fmt.Sprintf("读取文件夹失败 (%s): %s", acct.Email, err.Error()), Error: err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: folders})
@@ -499,7 +499,7 @@ func (ac *EmailAccountController) WebmailMessages(c *gin.Context) {
 	}
 	msgs, total, err := services.ListAccountMessages(ctx, acct, folder, page, pageSize, query, unreadOnly)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Failed to fetch messages", Error: err.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: fmt.Sprintf("拉取邮件失败 (%s): %s", acct.Email, err.Error()), Error: err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: gin.H{
@@ -527,7 +527,7 @@ func (ac *EmailAccountController) WebmailMessageDetail(c *gin.Context) {
 	defer cancel()
 	detail, _, err := services.GetAccountMessageDetail(ctx, acct, folder, msgID)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Failed to load message", Error: err.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: fmt.Sprintf("读取邮件详情失败 (%s): %s", acct.Email, err.Error()), Error: err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: detail})
@@ -728,7 +728,7 @@ func (ac *EmailAccountController) WebmailSend(c *gin.Context) {
 		Attachments:     attachments,
 	})
 	if sendErr != nil {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Failed to send email", Error: sendErr.Error()})
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: fmt.Sprintf("发送失败 (%s): %s", acct.Email, sendErr.Error()), Error: sendErr.Error()})
 		return
 	}
 

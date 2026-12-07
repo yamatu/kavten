@@ -249,9 +249,9 @@ export default function TrackOrderPage() {
                   Send your Order Number to our support team and we will check carrier status manually for you.
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-4 text-xs font-bold text-[var(--site-ink)]">
-                  <a href="mailto:sales@kavten.com" className="inline-flex items-center gap-1.5 hover:text-[var(--site-primary)]">
+                  <a href="mailto:service@kavten.com" className="inline-flex items-center gap-1.5 hover:text-[var(--site-primary)]">
                     <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" />
-                    sales@kavten.com
+                    service@kavten.com
                   </a>
                   <a
                     href="https://wa.me/8619306210855"

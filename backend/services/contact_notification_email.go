@@ -49,7 +49,7 @@ func BuildContactNotificationEmail(siteURL string, message models.ContactMessage
 
 	html = "<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;line-height:1.6;color:#111827\">" +
 		"<div style=\"padding:18px 20px;background:linear-gradient(135deg,#0ea5e9,#f97316);border-radius:14px 14px 0 0;color:#fff\">" +
-		"<div style=\"font-size:18px;font-weight:800\">Kavten Spare Parts</div>" +
+		"<div style=\"font-size:18px;font-weight:800\">Kavten Model Engines · 客服消息</div>" +
 		"<div style=\"font-size:13px;opacity:0.9;margin-top:4px\">New contact message</div>" +
 		"</div>" +
 		"<div style=\"border:1px solid #e5e7eb;border-top:none;border-radius:0 0 14px 14px;padding:18px 20px;background:#fff\">" +
@@ -105,7 +105,7 @@ func NotifyAdminContactMessage(db *gorm.DB, siteURL string, messageID uint) erro
 	if err != nil {
 		return err
 	}
-	if !s.Enabled || !s.ContactNotificationsEnabled {
+	if !IsEmailDeliveryReady(db) || !s.ContactNotificationsEnabled {
 		return nil
 	}
 
@@ -124,8 +124,9 @@ func NotifyAdminContactMessage(db *gorm.DB, siteURL string, messageID uint) erro
 
 	fails := 0
 	var lastErr error
+	adminSubj := "[Kavten 客服/联系消息] " + subj
 	for _, to := range recipients {
-		if e := SendEmail(db, EmailSendOptions{To: to, Subject: subj, Text: txt, HTML: html, Headers: map[string]string{"X-Entity-Ref-ID": headerID}}); e != nil {
+		if e := SendEmail(db, EmailSendOptions{To: to, Subject: adminSubj, Text: txt, HTML: html, ReplyTo: strings.TrimSpace(message.Email), AccountRole: "service", Headers: map[string]string{"X-Entity-Ref-ID": headerID}}); e != nil {
 			fails++
 			lastErr = e
 		}

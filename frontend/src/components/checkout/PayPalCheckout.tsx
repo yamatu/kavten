@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
+import { PayPalScriptProvider, PayPalButtons, usePayPalScriptReducer } from '@paypal/react-paypal-js';
 import type { PayPalScriptOptions } from '@paypal/paypal-js';
 import { toast } from 'react-hot-toast';
+import { ShieldCheckIcon, LockClosedIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 import { PayPalService } from '@/services/paypal.service';
 import { OrderService } from '@/services/order.service';
 import type { Order } from '@/types';
@@ -28,8 +29,49 @@ type PayPalPublicConfig = {
   currency: string;
 };
 
-function PayPalButtonsWrapper({ orderId, orderNumber, currency = 'USD', onSuccess, onError, disabled }: PayPalCheckoutProps) {
+function PayPalButtonsWrapper({
+  orderId,
+  orderNumber,
+  currency = 'USD',
+  onSuccess,
+  onError,
+  disabled,
+  onRetry,
+}: PayPalCheckoutProps & { onRetry: () => void }) {
   const creatingRef = useRef(false);
+  const [{ isPending, isRejected }] = usePayPalScriptReducer();
+
+  if (isPending) {
+    return (
+      <div className="space-y-3 py-2">
+        <div className="h-12 w-full rounded-xl bg-amber-100/70 animate-pulse flex items-center justify-center text-xs font-semibold text-amber-900">
+          Loading secure PayPal buttons...
+        </div>
+        <div className="h-11 w-full rounded-xl bg-slate-100 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (isRejected) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center space-y-3">
+        <p className="text-sm font-semibold text-red-800">
+          Could not load the PayPal payment SDK.
+        </p>
+        <p className="text-xs text-red-700">
+          Please check your network connection or disable ad-blockers for paypal.com, then retry.
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+        >
+          <ArrowPathIcon className="h-4 w-4" />
+          Retry Loading PayPal
+        </button>
+      </div>
+    );
+  }
 
   return (
     <PayPalButtons
@@ -41,7 +83,6 @@ function PayPalButtonsWrapper({ orderId, orderNumber, currency = 'USD', onSucces
         }
         creatingRef.current = true;
         try {
-          // Server-side creation: the backend sets the amount and reference.
           const session = await OrderService.createPayPalOrder(orderId, orderNumber);
           return session.paypal_order_id;
         } catch (error) {
@@ -57,7 +98,6 @@ function PayPalButtonsWrapper({ orderId, orderNumber, currency = 'USD', onSucces
           if (!data.orderID) {
             throw new Error('PayPal did not return an order id');
           }
-          // Server-side capture + verification. Never capture in the browser.
           const order = await OrderService.capturePayPalOrder(orderId, data.orderID);
           onSuccess(order);
         } catch (error) {
@@ -72,14 +112,14 @@ function PayPalButtonsWrapper({ orderId, orderNumber, currency = 'USD', onSucces
         toast.error('PayPal error occurred. Please try again.');
       }}
       onCancel={() => {
-        toast('Payment was cancelled');
+        toast('Payment window closed — you can try again anytime.');
       }}
       style={{
         layout: 'vertical',
         color: 'gold',
-        shape: 'rect',
+        shape: 'pill',
         label: 'paypal',
-        height: 45,
+        height: 46,
       }}
     />
   );
@@ -90,6 +130,7 @@ export default function PayPalCheckout(props: PayPalCheckoutProps) {
 
   const [config, setConfig] = useState<PayPalPublicConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -109,27 +150,26 @@ export default function PayPalCheckout(props: PayPalCheckoutProps) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [retryNonce]);
 
   const options = useMemo(() => {
     const clientId = config?.client_id || '';
     const cur = (currency || config?.currency || 'USD').toUpperCase();
-    const options: PayPalScriptOptions = {
+    const opts: PayPalScriptOptions = {
       clientId,
       currency: cur,
       intent: 'capture',
       components: 'buttons',
-      enableFunding: 'venmo,paylater',
-      disableFunding: 'credit,card',
+      enableFunding: 'venmo,paylater,card',
+      disableFunding: 'credit',
     };
-    return options;
+    return opts;
   }, [config?.client_id, config?.currency, currency]);
 
-  // Keep hooks unconditional when the amount changes during checkout.
   if (!amount || amount <= 0) {
     return (
-      <div className="p-4 bg-red-50 border border-red-200 rounded-md">
-        <div className="text-red-800 text-sm">
+      <div className="p-4 bg-red-50 border border-red-200 rounded-xl">
+        <div className="text-red-800 text-sm font-medium">
           Invalid payment amount. Please refresh and try again.
         </div>
       </div>
@@ -138,20 +178,22 @@ export default function PayPalCheckout(props: PayPalCheckoutProps) {
 
   if (loading) {
     return (
-      <div className="p-4 bg-gray-50 border border-gray-200 rounded-md">
-        <div className="text-gray-700 text-sm">Loading PayPal...</div>
+      <div className="space-y-3 py-2">
+        <div className="h-12 w-full rounded-xl bg-slate-100 animate-pulse flex items-center justify-center text-xs font-medium text-slate-500">
+          Initializing secure PayPal gateway...
+        </div>
       </div>
     );
   }
 
-  // Check if PayPal is configured
   if (!config?.enabled || !config.client_id) {
     return (
-      <div className="site-form-muted-box p-4">
-        <div className="text-slate-700 text-sm">
-          <strong>PayPal is not configured</strong>
-          <br />
-          Please configure PayPal in Admin → PayPal.
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center space-y-2">
+        <div className="text-amber-900 font-semibold text-sm">
+          Online Payment Temporarily Unavailable
+        </div>
+        <div className="text-amber-800 text-xs">
+          Please contact <a href="mailto:service@kavten.com" className="underline font-bold">service@kavten.com</a> to complete your order.
         </div>
       </div>
     );
@@ -159,25 +201,39 @@ export default function PayPalCheckout(props: PayPalCheckoutProps) {
 
   return (
     <div className="space-y-4">
-      <div className="text-center">
-        <p className="text-sm text-gray-600 mb-2">
-          Pay securely with PayPal
-        </p>
-        <p className="text-lg font-semibold text-gray-900">
-          ${amount.toFixed(2)} {currency}
-        </p>
+      {config.mode === 'sandbox' && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+          <span className="font-bold">PayPal Sandbox Test Mode</span>
+          <span className="text-amber-800">No real funds will be charged</span>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-[#e6dccd] bg-[#faf7f2] px-4 py-3 flex items-center justify-between">
+        <div>
+          <p className="text-xs font-medium text-slate-500">Amount Due</p>
+          <p className="text-xl font-extrabold text-[var(--site-ink)] tabular-nums">
+            ${amount.toFixed(2)} <span className="text-xs font-bold text-slate-500">{currency.toUpperCase()}</span>
+          </p>
+        </div>
+        <div className="text-right text-[11px] text-slate-500">
+          <p className="font-semibold text-slate-700">PayPal &amp; Credit / Debit Card</p>
+          <p>Instant confirmation</p>
+        </div>
       </div>
 
-      <PayPalScriptProvider options={options}>
-        <div className="paypal-button-container">
-          <PayPalButtonsWrapper {...props} />
-        </div>
+      <PayPalScriptProvider key={`${options.clientId}-${retryNonce}`} options={options}>
+        <PayPalButtonsWrapper {...props} onRetry={() => setRetryNonce((n) => n + 1)} />
       </PayPalScriptProvider>
 
-      <div className="text-xs text-gray-500 text-center space-y-1">
-        <p>✓ Secure encrypted payment</p>
-        <p>✓ Buyer protection included</p>
-        <p>✓ No account required</p>
+      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+        <div className="flex items-center gap-1.5">
+          <LockClosedIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span>256-bit TLS Encrypted</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <ShieldCheckIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+          <span>PayPal Buyer Protection</span>
+        </div>
       </div>
     </div>
   );

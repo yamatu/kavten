@@ -261,7 +261,7 @@ func BuildCustomerOrderPaidEmail(siteURL string, order models.Order, manuals []O
 	manualsText, manualsHTML := renderOrderManualsEmailBlock(base, manuals)
 
 	text = fmt.Sprintf(
-		"Hi %s,\n\nThank you for your order with Kavten Model Engines! Your payment for order %s has been confirmed, and our workshop team is preparing your parcel.\n\nOrder Summary:\n%s\n\nTotal Paid: %s\n%s\nTrack your order anytime: %s\n\nQuestions about setup, fuel, or spare parts? Reply to this email or reach us at sales@kavten.com.\n\n--\nKavten Model Engines\nhttps://kavten.com\n",
+		"Hi %s,\n\nThank you for your order with Kavten Model Engines! Your payment for order %s has been confirmed, and our workshop team is preparing your parcel.\n\nOrder Summary:\n%s\n\nTotal Paid: %s\n%s\nTrack your order anytime: %s\n\nQuestions about setup, shipping, or spare parts? Reply to this email or reach us at service@kavten.com.\nFor new orders or wholesale quotes: sales@kavten.com.\n\n--\nKavten Model Engines\nhttps://kavten.com\n",
 		customerName,
 		orderNo,
 		strings.Join(itemLines, "\n"),
@@ -286,20 +286,14 @@ func BuildCustomerOrderPaidEmail(siteURL string, order models.Order, manuals []O
 			"</div>"
 	}
 
-	html = "<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:660px;margin:0 auto;line-height:1.6;color:#1f1b18\">" +
-		"<div style=\"padding:20px 22px;background:#1f1b18;color:#ffffff;border-radius:14px 14px 0 0;\">" +
-		"<div style=\"font-size:18px;font-weight:800;letter-spacing:-0.01em\">Kavten Model Engines</div>" +
-		"<div style=\"font-size:13px;color:#f5d57a;margin-top:4px;font-weight:600\">Payment Confirmed · Order " + escapeHTML(orderNo) + "</div>" +
-		"</div>" +
-		"<div style=\"border:1px solid #e5dfd3;border-top:none;border-radius:0 0 14px 14px;padding:20px 22px;background:#ffffff\">" +
-		fmt.Sprintf("<p style=\"margin:0 0 10px 0\">Hi %s,</p>", escapeHTML(customerName)) +
-		fmt.Sprintf("<p style=\"margin:0 0 14px 0;color:#4b433b\">Thank you for your order! Your payment of <b>%s</b> has been confirmed, and our team is preparing your items for dispatch (typically 1–3 business days).</p>", escapeHTML(formatMoney(order.TotalAmount))) +
-		itemsHTML +
+	_ = itemsHTML
+	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0;font-size:14px;color:#27272a\">Hi <strong>%s</strong>,</p>", escapeHTML(customerName)) +
+		fmt.Sprintf("<p style=\"margin:0 0 14px 0;font-size:14px;color:#44403c\">Thank you for your order! Your payment of <strong>%s</strong> for order <strong>%s</strong> has been confirmed, and our workshop team is preparing your items for bench QC and dispatch (typically 1–3 business days).</p>", escapeHTML(formatMoney(order.TotalAmount)), escapeHTML(orderNo)) +
+		renderEmailOrderProgressBar(1) +
+		renderEmailOrderItemsTable(order) +
 		manualsHTML +
-		fmt.Sprintf("<p style=\"margin:18px 0 0 0\"><a href=\"%s\" style=\"display:inline-block;background:#1f1b18;color:#ffffff;text-decoration:none;font-weight:800;font-size:13px;padding:10px 16px;border-radius:10px\">Track Your Order</a></p>", escapeAttr(trackPage)) +
-		"<p style=\"margin:16px 0 0 0;font-size:12px;color:#6b6156\">Questions about setup, fuel mix, or spare parts? Reply to this email or write to <a href=\"mailto:sales@kavten.com\" style=\"color:#c41e2f;text-decoration:none\">sales@kavten.com</a>.</p>" +
-		"</div>" +
-		"</div>"
+		fmt.Sprintf("<div style=\"margin:20px 0 6px 0\"><a href=\"%s\" style=\"display:inline-block;background:#c41e2f;color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:11px 22px;border-radius:8px\">Track Your Order →</a></div>", escapeAttr(trackPage))
+	html = BuildKavtenEmailShell(siteURL, "PAYMENT CONFIRMED", "Order "+orderNo+" Confirmed", "#15803d", bodyHTML)
 
 	return subject, text, html
 }
@@ -310,9 +304,8 @@ func SendCustomerOrderPaidEmail(db *gorm.DB, siteURL string, orderID uint) error
 	if db == nil || orderID == 0 {
 		return nil
 	}
-	s, err := GetOrCreateEmailSetting(db)
-	if err != nil || !s.Enabled {
-		return err
+	if !IsEmailDeliveryReady(db) {
+		return nil
 	}
 
 	var order models.Order
@@ -337,11 +330,13 @@ func SendCustomerOrderPaidEmail(db *gorm.DB, siteURL string, orderID uint) error
 	subj, txt, html := BuildCustomerOrderPaidEmail(siteURL, order, manuals)
 	headerID := fmt.Sprintf("customer-order-paid:%s:%d", orderNoForHeader(order), order.ID)
 	if sendErr := SendEmail(db, EmailSendOptions{
-		To:      to,
-		Subject: subj,
-		Text:    txt,
-		HTML:    html,
-		Headers: map[string]string{"X-Entity-Ref-ID": headerID},
+		To:          to,
+		Subject:     subj,
+		Text:        txt,
+		HTML:        html,
+		ReplyTo:     "service@kavten.com",
+		AccountRole: "sales",
+		Headers:     map[string]string{"X-Entity-Ref-ID": headerID},
 	}); sendErr != nil {
 		// Release the lock on send failure so a retry can succeed later
 		_ = db.Model(&models.Order{}).Where("id = ?", order.ID).Update("customer_paid_email_sent_at", nil).Error

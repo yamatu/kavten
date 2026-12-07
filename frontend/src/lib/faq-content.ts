@@ -91,7 +91,7 @@ export function buildCategorizedFaqs(policy?: CommercePolicySetting): Categorize
       category: 'shipping',
       question: 'How do I track my package?',
       answer:
-        'As soon as your order ships, we email you a tracking number. You can check order status anytime on our Track Order page using your Order Number or Tracking Number, or follow carrier scans directly on 17TRACK. Need help checking a shipment? Email sales@kavten.com or WhatsApp +86 193 0621 0855.',
+        'As soon as your order ships, we email you a tracking number. You can check order status anytime on our Track Order page using your Order Number or Tracking Number, or follow carrier scans directly on 17TRACK. Need help checking a shipment? Email service@kavten.com or WhatsApp +86 193 0621 0855.',
       linkHref: '/track-order',
       linkLabel: 'Track your order now →',
     },
@@ -116,7 +116,7 @@ export function buildCategorizedFaqs(policy?: CommercePolicySetting): Categorize
       category: 'payment',
       question: 'Can I cancel or change my order?',
       answer:
-        'Yes—if your order has not shipped yet, email sales@kavten.com or message WhatsApp +86 193 0621 0855 immediately with your Order Number. We will cancel it and issue a full refund. Once a parcel has been dispatched, cancellation is no longer possible and our 30-day Return Policy applies.',
+        'Yes—if your order has not shipped yet, email service@kavten.com or message WhatsApp +86 193 0621 0855 immediately with your Order Number. We will cancel it and issue a full refund. Once a parcel has been dispatched, cancellation is no longer possible and our 30-day Return Policy applies.',
     },
     {
       id: 'pay-security',
@@ -149,7 +149,7 @@ export function buildCategorizedFaqs(policy?: CommercePolicySetting): Categorize
       category: 'returns',
       question: 'How do I start a return or warranty claim (RMA)?',
       answer:
-        'Email sales@kavten.com or message WhatsApp +86 193 0621 0855 with your Order Number, Product SKU, a brief explanation, and clear photos or a short video showing the issue. Our team responds within 24 hours on business days with either a replacement spare part solution or official RMA return instructions.',
+        'Email service@kavten.com or message WhatsApp +86 193 0621 0855 with your Order Number, Product SKU, a brief explanation, and clear photos or a short video showing the issue. Our team responds within 24 hours on business days with either a replacement spare part solution or official RMA return instructions.',
       linkHref: '/warranty-policy',
       linkLabel: 'Read Warranty Policy →',
     },
@@ -209,7 +209,7 @@ export function buildHomeFaqEntries(
       },
       {
         question: '退换货和质保政策是什么？',
-        answer: `收货后请于 7 天内检查商品成色与配件完整性；未使用且保持原包装完整的商品支持收货起 ${returnWindow} 内申请 RMA 退换货。质保及退货均需先联系 sales@kavten.com 或 WhatsApp +86 193 0621 0855 获取 RMA 授权。`,
+        answer: `收货后请于 7 天内检查商品成色与配件完整性；未使用且保持原包装完整的商品支持收货起 ${returnWindow} 内申请 RMA 退换货。质保及退货均需先联系 service@kavten.com 或 WhatsApp +86 193 0621 0855 获取 RMA 授权。`,
       },
       {
         question: '这些模型发动机真的能运转吗？会附带燃油吗？',

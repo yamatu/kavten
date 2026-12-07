@@ -175,15 +175,32 @@ func firstNonEmptyEmail(values ...string) string {
 }
 
 type EmailSendOptions struct {
-	To      string
-	Subject string
-	Text    string
-	HTML    string
-	ReplyTo string
-	Headers map[string]string
+	To          string
+	CC          []string
+	BCC         []string
+	Subject     string
+	Text        string
+	HTML        string
+	ReplyTo     string
+	Headers     map[string]string
+	AccountID   uint
+	AccountRole string // "sales" | "service" | ""
 }
 
 func SendEmail(db *gorm.DB, opts EmailSendOptions) error {
+	// First try configured multi-account mailbox (sales@kavten.com / service@kavten.com / custom)
+	if acct := ResolveOutboundAccount(db, opts.AccountID, opts.AccountRole); acct != nil {
+		return SendAccountEmail(acct, AccountSendRequest{
+			To:      []string{strings.TrimSpace(opts.To)},
+			CC:      opts.CC,
+			BCC:     opts.BCC,
+			ReplyTo: firstNonEmptyEmail(opts.ReplyTo, acct.ReplyTo, acct.Email),
+			Subject: opts.Subject,
+			Text:    opts.Text,
+			HTML:    opts.HTML,
+			Headers: opts.Headers,
+		})
+	}
 	s, err := GetOrCreateEmailSetting(db)
 	if err != nil {
 		return err
@@ -579,25 +596,20 @@ func BuildReviewInviteEmail(siteURL string, order models.Order, inviteURL string
 		strings.TrimRight(siteURL, "/"),
 	)
 
-	html := fmt.Sprintf(
-		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:580px;margin:0 auto;line-height:1.6;color:#1f1b18;background:#fbf7f0;border:2px solid #1f1b18;border-radius:16px;padding:24px\">"+
-			"<div style=\"font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#d11b2b;margin-bottom:8px\">Kavten Verified Buyer Review</div>"+
-			"<h2 style=\"margin:0 0 12px 0;font-size:22px;color:#1f1b18\">How is your build going, %s?</h2>"+
-			"<p style=\"margin:0 0 14px 0;font-size:14px;color:#575049\">Thanks for your Kavten order <strong>%s</strong>! Your honest feedback helps fellow makers choose the right engine kit and tuning setup.</p>"+
-			"<div style=\"background:#ffffff;border:1.5px solid #e6dccd;border-radius:12px;padding:14px 18px;margin:16px 0\">"+
-			"<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#665d54;margin-bottom:6px\">Items in your order</div>"+
+	bodyHTML := fmt.Sprintf(
+		"<p style=\"margin:0 0 14px 0;font-size:14px;color:#27272a\">Hi <strong>%s</strong>, thanks for your Kavten order <strong>%s</strong>! Your honest build review helps fellow enthusiasts pick the right model engine and tuning setup.</p>"+
+			"<div style=\"background:#faf7f2;border:1px solid #e5ddd0;border-radius:12px;padding:14px 18px;margin:16px 0\">"+
+			"<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#78716c;margin-bottom:6px\">Purchased Engine / Kit</div>"+
 			"<ul style=\"margin:0;padding-left:18px\">%s</ul>"+
 			"</div>"+
-			"<p style=\"margin:20px 0\"><a href=\"%s\" style=\"display:inline-block;background:#d11b2b;color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:12px 24px;border-radius:999px;border:2px solid #1f1b18\">Rate Your Order (No Login Needed)</a></p>"+
-			"<p style=\"margin:14px 0 0 0;font-size:13px;color:#665d54\">Have assembly questions or want to share a cold-start video? Drop by our <a href=\"%s/forum\" style=\"color:#d11b2b;font-weight:700\">Model Engine Forum</a>.</p>"+
-			"<hr style=\"border:none;border-top:1px solid #e6dccd;margin:20px 0\"/>"+
-			"<div style=\"font-size:12px;color:#665d54\">Kavten — Working Model Engines &amp; Community</div>"+
-			"</div>",
+			"<div style=\"margin:22px 0;text-align:center\"><a href=\"%s\" style=\"display:inline-block;background:#c41e2f;color:#ffffff;text-decoration:none;font-weight:800;font-size:15px;padding:13px 28px;border-radius:10px\">★★★★★ &nbsp;Write Your Verified Review (No Login Needed)</a></div>"+
+			"<p style=\"margin:12px 0 0 0;font-size:13px;color:#57534e;text-align:center\">This one-click verified buyer link stays active for 60 days. Need tuning help first? Reply to <a href=\"mailto:service@kavten.com\" style=\"color:#1d4ed8;font-weight:700\">service@kavten.com</a> or visit our <a href=\"%s/forum\" style=\"color:#c41e2f;font-weight:700\">Model Engine Forum</a>.</p>",
 		esc(name),
 		esc(order.OrderNumber),
 		itemHTML.String(),
 		esc(inviteURL),
 		esc(strings.TrimRight(siteURL, "/")),
 	)
+	html := BuildKavtenEmailShell(siteURL, "VERIFIED REVIEW INVITE", fmt.Sprintf("How is your build going, %s?", name), "#c41e2f", bodyHTML)
 	return subject, text, html
 }

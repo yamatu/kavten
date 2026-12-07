@@ -147,6 +147,37 @@ export class OrderService {
     throw new Error(response.data.message || 'Order not found');
   }
 
+  // Admin: Pipeline counts for order fulfillment queue
+  static async getPipelineCounts(): Promise<{
+    all: number;
+    unpaid: number;
+    to_pack: number;
+    processing: number;
+    shipped: number;
+    delivered: number;
+    cancelled: number;
+    missing_shipping_cost: number;
+  }> {
+    const res = await apiClient.get<APIResponse<any>>('/admin/orders/pipeline-counts');
+    if (res.data.success && res.data.data) return res.data.data;
+    return { all: 0, unpaid: 0, to_pack: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0, missing_shipping_cost: 0 };
+  }
+
+  // Admin: Update order with email notification feedback + optional RMB actual shipping cost
+  static async updateOrderWithFeedback(
+    id: number,
+    orderData: Record<string, unknown>
+  ): Promise<{ order: Order; email_notification?: { attempted?: boolean; sent?: boolean; stage?: string; error?: string } }> {
+    const res = await apiClient.put<APIResponse<Order> & { email_notification?: any }>(
+      `/admin/orders/${id}?allow_clear=1`,
+      orderData
+    );
+    if (res.data.success && res.data.data) {
+      return { order: res.data.data, email_notification: (res.data as any).email_notification };
+    }
+    throw new Error(res.data.message || 'Failed to update order');
+  }
+
   // Admin: Update order status
   static async updateOrderStatus(id: number, status: string): Promise<Order> {
     const response = await apiClient.put<APIResponse<Order>>(

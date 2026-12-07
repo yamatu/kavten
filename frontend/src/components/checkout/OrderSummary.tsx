@@ -91,7 +91,7 @@ export default function OrderSummary({
       {/* Items List */}
       <div className="space-y-4 mb-6">
         {items.map((item) => (
-          <div key={item.product.id} className="site-form-muted-box flex items-center space-x-4 p-3">
+          <div key={item.product.id} className="site-form-muted-box flex items-center gap-3 p-3 min-w-0 overflow-hidden">
             <div className="flex-shrink-0">
               <div className="w-16 h-16 bg-gray-200 rounded-md overflow-hidden">
                 <Image

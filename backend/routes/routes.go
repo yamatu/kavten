@@ -41,6 +41,7 @@ func SetupRoutes(r *gin.Engine) {
 	forumAdminController := &controllers.ForumAdminController{}
 	productMediaController := &controllers.ProductMediaController{}
 	emailController := &controllers.EmailController{}
+	emailAccountController := &controllers.EmailAccountController{}
 	resendWebhookController := &controllers.ResendWebhookController{}
 	ticketController := &controllers.TicketController{}
 	mediaController := &controllers.MediaController{}
@@ -503,6 +504,7 @@ func SetupRoutes(r *gin.Engine) {
 			orders.Use(middleware.AdminOnly())
 			{
 				orders.GET("", orderController.GetOrders)
+				orders.GET("/pipeline-counts", orderController.GetOrderPipelineCounts)
 				orders.GET("/:id", orderController.GetOrder)
 				orders.PUT("/:id", orderController.UpdateOrder)
 				orders.PUT("/:id/status", orderController.UpdateOrderStatus)
@@ -769,6 +771,21 @@ func SetupRoutes(r *gin.Engine) {
 
 				email.POST("/test", emailController.SendTest)
 				email.POST("/send", emailController.Send)
+				// Multi-account Thunderbird-grade webmail & QQ auto-forwarder
+				email.GET("/accounts", emailAccountController.ListAccounts)
+				email.POST("/accounts", middleware.AdminOnly(), emailAccountController.CreateAccount)
+				email.PUT("/accounts/:id", middleware.AdminOnly(), emailAccountController.UpdateAccount)
+				email.DELETE("/accounts/:id", middleware.AdminOnly(), emailAccountController.DeleteAccount)
+				email.POST("/accounts/:id/test", middleware.AdminOnly(), emailAccountController.TestAccount)
+				email.POST("/accounts/:id/sync-forward", middleware.AdminOnly(), emailAccountController.SyncForwardAccount)
+				email.GET("/forward-logs", emailAccountController.ListForwardLogs)
+				email.GET("/webmail/folders", emailAccountController.WebmailFolders)
+				email.GET("/webmail/messages", emailAccountController.WebmailMessages)
+				email.GET("/webmail/messages/:id", emailAccountController.WebmailMessageDetail)
+				email.GET("/webmail/messages/:id/attachments/:attId", emailAccountController.WebmailAttachmentDownload)
+				email.PATCH("/webmail/messages/:id/flags", emailAccountController.WebmailUpdateFlags)
+				email.DELETE("/webmail/messages/:id", emailAccountController.WebmailDeleteMessage)
+				email.POST("/webmail/send", emailAccountController.WebmailSend)
 
 				email.GET("/settings", middleware.AdminOnly(), emailController.GetSettings)
 				email.PUT("/settings", middleware.AdminOnly(), emailController.UpdateSettings)

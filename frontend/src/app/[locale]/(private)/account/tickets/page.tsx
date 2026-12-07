@@ -453,14 +453,14 @@ function TicketsPageInner() {
       {/* Direct Support Channels Strip */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <a
-          href="mailto:sales@kavten.com"
+          href="mailto:service@kavten.com"
           className="rounded-[16px] border border-[#e5d9c6] bg-white p-4 transition-colors hover:border-[var(--site-primary)]/60"
         >
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#fdf1ee] text-[var(--site-primary)]">
             <EnvelopeIcon className="h-4 w-4" aria-hidden="true" />
           </span>
           <p className="mt-2.5 text-xs font-semibold text-[var(--site-muted)]">Direct Email</p>
-          <p className="mt-0.5 text-sm font-extrabold text-[var(--site-ink)]">sales@kavten.com</p>
+          <p className="mt-0.5 text-sm font-extrabold text-[var(--site-ink)]">service@kavten.com</p>
         </a>
 
         <a

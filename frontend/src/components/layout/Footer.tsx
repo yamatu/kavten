@@ -64,11 +64,16 @@ export function Footer({ initialSocialSettings }: { initialSocialSettings?: Soci
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-6 text-[var(--site-muted)]">{t('store.footer.tagline')}</p>
             <div className="mt-5 space-y-2 text-sm text-[var(--site-ink)]/85">
+              <a href="mailto:service@kavten.com" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
+                <EnvelopeIcon className="h-4 w-4 shrink-0 text-blue-700" />
+                <span><strong className="font-semibold text-[var(--site-ink)]">Support &amp; After-Sales:</strong> service@kavten.com</span>
+              </a>
               <a href="mailto:sales@kavten.com" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
-                <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" /> sales@kavten.com
+                <EnvelopeIcon className="h-4 w-4 shrink-0 text-[var(--site-primary)]" />
+                <span><strong className="font-semibold text-[var(--site-ink)]">Sales &amp; Wholesale:</strong> sales@kavten.com</span>
               </a>
               <a href="tel:+8619306210855" className="flex items-center gap-2 hover:text-[var(--site-primary)]">
-                <PhoneIcon className="h-4 w-4 text-[var(--site-primary)]" /> +86 193 0621 0855
+                <PhoneIcon className="h-4 w-4 shrink-0 text-[var(--site-primary)]" /> +86 193 0621 0855
               </a>
             </div>
             {socialLinks.length > 0 ? (

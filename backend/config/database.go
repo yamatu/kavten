@@ -1106,6 +1106,8 @@ func MigratedModels() []interface{} {
 		&models.HomepageContentDraft{},
 		&models.SocialLinkSetting{},
 		&models.EmailSetting{},
+		&models.EmailAccount{},
+		&models.EmailForwardLog{},
 		&models.IndexNowSetting{},
 		&models.EmailVerificationCode{},
 		// Shipping (new template-based)

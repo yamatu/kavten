@@ -214,15 +214,16 @@ func CreateAndSendOrderReviewInvite(db *gorm.DB, siteURL string, orderID uint) (
 	}
 
 	if strings.TrimSpace(order.CustomerEmail) != "" {
-		setting, sErr := services.GetOrCreateEmailSetting(db)
-		if sErr == nil && setting.Enabled {
+		if services.IsEmailDeliveryReady(db) {
 			subj, txt, html := services.BuildReviewInviteEmail(baseURL, order, inviteURL)
 			sendErr := services.SendEmail(db, services.EmailSendOptions{
-				To:      strings.TrimSpace(order.CustomerEmail),
-				Subject: subj,
-				Text:    txt,
-				HTML:    html,
-				Headers: map[string]string{"X-Entity-Ref-ID": fmt.Sprintf("review-invite:%s:%d", order.OrderNumber, invite.ID)},
+				To:          strings.TrimSpace(order.CustomerEmail),
+				Subject:     subj,
+				Text:        txt,
+				HTML:        html,
+				ReplyTo:     "service@kavten.com",
+				AccountRole: "service",
+				Headers:     map[string]string{"X-Entity-Ref-ID": fmt.Sprintf("review-invite:%s:%d", order.OrderNumber, invite.ID)},
 			})
 			if sendErr == nil {
 				res.EmailSent = true
@@ -231,8 +232,6 @@ func CreateAndSendOrderReviewInvite(db *gorm.DB, siteURL string, orderID uint) (
 			} else {
 				res.EmailError = sendErr.Error()
 			}
-		} else if sErr != nil {
-			res.EmailError = sErr.Error()
 		} else {
 			res.EmailError = "email delivery is currently disabled; share the verified link directly"
 		}

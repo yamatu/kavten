@@ -289,7 +289,7 @@ export function StoreFaq({ t, href = identityHref }: { t: T; href?: HrefFn }) {
       id: 'home-faq-5',
       question: 'Can I buy replacement parts or get tuning help after unboxing?',
       answer:
-        'Absolutely. We stock genuine spare parts, starters, glow plugs, and accessories in our Parts & Accessories section, and you can always reach our team at sales@kavten.com or post build questions in each model’s dedicated Forum discussion board.',
+        'Absolutely. We stock genuine spare parts, starters, glow plugs, and accessories in our Parts & Accessories section, and you can always reach our support team at service@kavten.com (or service@kavten.com for bulk quotes) or post build questions in each model’s dedicated Forum discussion board.',
       linkHref: href('/categories/parts-accessories'),
       linkLabel: 'Browse Parts & Accessories →',
     },
@@ -323,7 +323,7 @@ export function StoreFaq({ t, href = identityHref }: { t: T; href?: HrefFn }) {
             <p className="font-extrabold text-[var(--site-ink)]">Need a human answer?</p>
             <div className="mt-2.5 flex flex-col gap-2 font-semibold text-slate-700 sm:flex-row sm:flex-wrap sm:gap-x-5">
               <a
-                href="mailto:sales@kavten.com"
+                href="mailto:service@kavten.com"
                 className="inline-flex items-center gap-1.5 hover:text-[var(--site-primary)]"
               >
                 <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" />

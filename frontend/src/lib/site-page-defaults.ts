@@ -46,7 +46,7 @@ Delivery times below are realistic business-day estimates after dispatch. Peak h
 
 - Every working engine, Stirling model, and 3D metal kit is packed with **protective foam inserts and export-grade cartons** to survive international transit.
 - In compliance with international air-transport regulations, **flammable fuel (nitro, gasoline, methanol, alcohol) is never included** in engine shipments. Please source hobby fuel locally.
-- If a parcel arrives visibly damaged, photograph the outer carton and contents within **7 days of delivery** and email [sales@kavten.com](mailto:sales@kavten.com).
+- If a parcel arrives visibly damaged, photograph the outer carton and contents within **7 days of delivery** and email [service@kavten.com](mailto:service@kavten.com).
 
 ## Customs, Duties & Address Accuracy
 
@@ -55,7 +55,7 @@ Delivery times below are realistic business-day estimates after dispatch. Peak h
 
 ## Shipping Questions
 
-Contact our team anytime at [sales@kavten.com](mailto:sales@kavten.com) or WhatsApp [+86 193 0621 0855](https://wa.me/8619306210855).`,
+Contact our support team anytime at [service@kavten.com](mailto:service@kavten.com) or WhatsApp [+86 193 0621 0855](https://wa.me/8619306210855).`,
   },
   {
     pageKey: 'returns',
@@ -94,7 +94,7 @@ Products falling under the following conditions are **not eligible** for return 
 
 ## 3-Step RMA Return Process
 
-1. **Request RMA Authorization:** Email [sales@kavten.com](mailto:sales@kavten.com) (or message WhatsApp [+86 193 0621 0855](https://wa.me/8619306210855)) with your **Order Number, Product SKU, reason for return, clear photos or short video**, and whether you prefer a replacement or refund.
+1. **Request RMA Authorization:** Email [service@kavten.com](mailto:service@kavten.com) (or message WhatsApp [+86 193 0621 0855](https://wa.me/8619306210855)) with your **Order Number, Product SKU, reason for return, clear photos or short video**, and whether you prefer a replacement or refund.
 2. **Ship with Tracking:** Once our team approves your RMA and sends the designated return warehouse address, pack the item securely in its original box with all accessories. Send us the **return tracking number** as soon as you ship. Kavten cannot take responsibility for untracked or lost return shipments.
 3. **Inspection & Refund / Replacement:** Within **1–3 business days** of receiving and inspecting your return, we will dispatch your replacement or process your refund to the original payment method and notify you by email.
 
@@ -114,7 +114,7 @@ If a product you purchased from **Kavten.com** develops a verified manufacturing
 
 ## Warranty Claim Procedure
 
-1. **Send Evidence with Your Claim:** Contact [sales@kavten.com](mailto:sales@kavten.com) or WhatsApp [+86 193 0621 0855](https://wa.me/8619306210855) with your **Order Number, Product SKU, a short description of the problem, and clear photos or a short video** showing the issue.
+1. **Send Evidence with Your Claim:** Contact [service@kavten.com](mailto:service@kavten.com) or WhatsApp [+86 193 0621 0855](https://wa.me/8619306210855) with your **Order Number, Product SKU, a short description of the problem, and clear photos or a short video** showing the issue.
 2. **24-Hour Support Response:** Our technical support team will review your photos/video and reply within **24 hours** (business days) with troubleshooting steps, replacement part confirmation, or RMA instructions.
 3. **Resolution & Return Shipping:** For many mechanical kit issues (such as a missing screw, damaged gasket, or faulty accessory), we prioritize sending the **exact replacement spare part** so you don't have to ship the entire engine back. If a full unit return is required under warranty, return shipping fee responsibility depends on the actual condition and case verified during RMA review.
 
@@ -204,7 +204,7 @@ Welcome to **Kavten.com**. By accessing this website, creating an account, posti
 ## 4. Orders & Payments
 
 - All orders are subject to payment verification and inventory availability. We accept secure checkout via **PayPal** and supported **credit/debit cards** in USD (or the currency displayed at checkout).
-- If you need to cancel or modify an order before it ships, contact [sales@kavten.com](mailto:sales@kavten.com) immediately with your Order Number. Once a parcel has been handed to the carrier, cancellation is no longer possible and our standard [Returns & Refunds Policy](/returns) applies.
+- If you need to cancel or modify an order before it ships, contact [service@kavten.com](mailto:service@kavten.com) immediately with your Order Number. Once a parcel has been handed to the carrier, cancellation is no longer possible and our standard [Returns & Refunds Policy](/returns) applies.
 
 ## 5. Shipping, Delivery & Customs
 
@@ -251,7 +251,8 @@ To help us diagnose faster, please include your **Order Number (if applicable), 
 
 ## Support Channels
 
-- **Email:** [sales@kavten.com](mailto:sales@kavten.com) (replies within 24 hours on business days)
+- **After-Sales & Support Email:** [service@kavten.com](mailto:service@kavten.com) (shipping, warranty, RMA, technical help)
+- **Pre-Sales & Wholesale Email:** [sales@kavten.com](mailto:sales@kavten.com) (quotes, bulk/STEM orders)
 - **WhatsApp / Phone:** [+86 193 0621 0855](https://wa.me/8619306210855)
 - **Community Forum:** Post your build question in our [Model Engine Forum](/forum) to get advice from both Kavten staff and fellow builders.`,
   },

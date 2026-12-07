@@ -581,6 +581,11 @@ export interface Order {
   shipping_country?: string;
   shipping_fee?: number;
   shipped_at?: string;
+  shipped_email_sent_at?: string;
+  customer_paid_email_sent_at?: string;
+  review_invite_sent_at?: string;
+  actual_shipping_cost_cny?: number;
+  cost_notes?: string;
   subtotal_amount: number;
   discount_amount: number;
   total_amount: number;

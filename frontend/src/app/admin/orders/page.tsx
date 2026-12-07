@@ -1,139 +1,117 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import {
-  ShoppingBagIcon,
-  EyeIcon,
-  PencilIcon,
-  TrashIcon,
-  FunnelIcon,
   MagnifyingGlassIcon,
+  EyeIcon,
+  TruckIcon,
+  ClipboardDocumentIcon,
+  CurrencyDollarIcon,
   CheckCircleIcon,
   ClockIcon,
   XCircleIcon,
-  TruckIcon,
-  CurrencyDollarIcon,
-  ExclamationTriangleIcon
+  ShoppingBagIcon,
+  SparklesIcon,
+  ArrowPathIcon,
 } from '@heroicons/react/24/outline';
 import AdminLayout from '@/components/admin/AdminLayout';
+import OrderDispatchDrawer, { formatShippingCopyText } from '@/components/admin/orders/OrderDispatchDrawer';
 import { OrderService } from '@/services';
 import { queryKeys } from '@/lib/react-query';
 import { formatCurrency } from '@/lib/utils';
-import { useAdminI18n } from '@/lib/admin-i18n';
+import { Order } from '@/types';
 
-export default function AdminOrdersPage() {
-  const { locale, t } = useAdminI18n();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
-  const [deleteConfirmOrder, setDeleteConfirmOrder] = useState<any>(null);
+type PipelineTab = 'all' | 'to_pack' | 'processing' | 'shipped' | 'delivered' | 'unpaid' | 'cancelled';
 
+const STATUS_META: Record<string, { label: string; cls: string }> = {
+  pending: { label: '待付款/待确认', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  confirmed: { label: '已确认待排单', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
+  processing: { label: '质检打包中', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+  shipped: { label: '已发货运输中', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
+  delivered: { label: '已送达', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  cancelled: { label: '已取消', cls: 'bg-gray-100 text-gray-600 border-gray-200' },
+};
+
+const PAY_META: Record<string, { label: string; cls: string }> = {
+  paid: { label: '已付款', cls: 'bg-emerald-100 text-emerald-800' },
+  pending: { label: '待付款', cls: 'bg-amber-100 text-amber-800' },
+  failed: { label: '支付失败', cls: 'bg-red-100 text-red-800' },
+  refunded: { label: '已退款', cls: 'bg-gray-200 text-gray-700' },
+  partially_refunded: { label: '部分退款', cls: 'bg-orange-100 text-orange-800' },
+};
+
+export default function OrdersPage() {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<PipelineTab>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const pageSize = 20;
 
-  // Fetch orders from API
-  const { data: ordersData, isLoading, error } = useQuery({
+  const { data: counts, refetch: refetchCounts } = useQuery({
+    queryKey: ['admin-orders-pipeline-counts'],
+    queryFn: () => OrderService.getPipelineCounts(),
+  });
+
+  // Map pipeline tab to backend status filter
+  const statusParam =
+    activeTab === 'processing' || activeTab === 'shipped' || activeTab === 'delivered' || activeTab === 'cancelled'
+      ? activeTab
+      : '';
+
+  const { data: ordersData, isLoading, error, refetch } = useQuery({
     queryKey: queryKeys.orders.list({
+      page: currentPage,
+      page_size: pageSize,
       search: searchQuery,
-      status: statusFilter
+      status: statusParam,
+      tab: activeTab,
     }),
-    queryFn: () => OrderService.getOrders({
-      search: searchQuery || undefined,
-      status: statusFilter || undefined,
-    }),
+    queryFn: () =>
+      OrderService.getOrders({
+        page: currentPage,
+        page_size: pageSize,
+        search: searchQuery,
+        status: statusParam,
+      }),
   });
 
-  const orders = ordersData?.data || [];
-
-  // Update order status mutation
-  const updateOrderStatusMutation = useMutation({
-    mutationFn: ({ orderId, status }: { orderId: number; status: string }) =>
-      OrderService.updateOrderStatus(orderId, status),
-    onSuccess: () => {
-      toast.success(t('orders.toast.statusUpdated', locale === 'zh' ? '订单状态已更新！' : 'Order status updated successfully!'));
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.lists() });
-    },
-    onError: (error: any) => {
-      toast.error(error.message || t('orders.toast.statusUpdateFailed', locale === 'zh' ? '更新订单状态失败' : 'Failed to update order status'));
-    },
+  const rawOrders: Order[] = (ordersData as any)?.data || [];
+  const orders = rawOrders.filter((o) => {
+    if (activeTab === 'to_pack') return o.payment_status === 'paid' && (o.status === 'pending' || o.status === 'confirmed');
+    if (activeTab === 'unpaid') return o.payment_status === 'pending' && o.status !== 'cancelled';
+    return true;
   });
 
-  // Delete order mutation
-  const deleteOrderMutation = useMutation({
-    mutationFn: (orderId: number) => OrderService.deleteOrder(orderId),
-    onSuccess: () => {
-      toast.success(t('orders.toast.deleted', locale === 'zh' ? '订单已删除！' : 'Order deleted successfully!'));
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.lists() });
-      setDeleteConfirmOrder(null);
-    },
-    onError: (error: any) => {
-      toast.error(error.message || t('orders.toast.deleteFailed', locale === 'zh' ? '删除订单失败' : 'Failed to delete order'));
-    },
-  });
+  const totalItems = (ordersData as any)?.total || 0;
+  const totalPages = Math.max(1, (ordersData as any)?.total_pages || Math.ceil(totalItems / pageSize));
 
-  const handleStatusUpdate = (orderId: number, newStatus: string) => {
-    updateOrderStatusMutation.mutate({ orderId, status: newStatus });
-  };
+  const pipelineTabs: Array<{ key: PipelineTab; label: string; count?: number; urgent?: boolean }> = [
+    { key: 'all', label: '全部订单', count: counts?.all },
+    { key: 'to_pack', label: '待排单 (已付款)', count: counts?.to_pack, urgent: (counts?.to_pack || 0) > 0 },
+    { key: 'processing', label: '质检打包中', count: counts?.processing },
+    { key: 'shipped', label: '已发货', count: counts?.shipped },
+    { key: 'delivered', label: '已送达', count: counts?.delivered },
+    { key: 'unpaid', label: '待付款', count: counts?.unpaid },
+    { key: 'cancelled', label: '已取消', count: counts?.cancelled },
+  ];
 
-  const handleDeleteOrder = () => {
-    if (deleteConfirmOrder) {
-      deleteOrderMutation.mutate(deleteConfirmOrder.id);
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    const statusConfig = {
-      pending: { label: t('orders.status.pending', locale === 'zh' ? '待处理' : 'Pending'), color: 'bg-yellow-100 text-yellow-800', icon: ClockIcon },
-      processing: { label: t('orders.status.processing', locale === 'zh' ? '处理中' : 'Processing'), color: 'bg-blue-100 text-blue-800', icon: ClockIcon },
-      shipped: { label: t('orders.status.shipped', locale === 'zh' ? '已发货' : 'Shipped'), color: 'bg-purple-100 text-purple-800', icon: TruckIcon },
-      delivered: { label: t('orders.status.delivered', locale === 'zh' ? '已送达' : 'Delivered'), color: 'bg-green-100 text-green-800', icon: CheckCircleIcon },
-      cancelled: { label: t('orders.status.cancelled', locale === 'zh' ? '已取消' : 'Cancelled'), color: 'bg-red-100 text-red-800', icon: XCircleIcon },
-    };
-
-    const config = statusConfig[status as keyof typeof statusConfig] ||
-                   { label: status, color: 'bg-gray-100 text-gray-800', icon: ClockIcon };
-
-    const Icon = config.icon;
-
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.color}`}>
-        <Icon className="h-3 w-3 mr-1" />
-        {config.label}
-      </span>
-    );
-  };
-
-  const getPaymentStatusBadge = (status: string) => {
-    const statusConfig = {
-      pending: { label: t('orders.pay.pending', locale === 'zh' ? '待支付' : 'Pending'), color: 'bg-yellow-100 text-yellow-800' },
-      paid: { label: t('orders.pay.paid', locale === 'zh' ? '已支付' : 'Paid'), color: 'bg-green-100 text-green-800' },
-      failed: { label: t('orders.pay.failed', locale === 'zh' ? '失败' : 'Failed'), color: 'bg-red-100 text-red-800' },
-      refund_pending: { label: locale === 'zh' ? '退款处理中' : 'Refund pending', color: 'bg-yellow-100 text-yellow-800' },
-      partially_refunded: { label: locale === 'zh' ? '部分退款' : 'Partially refunded', color: 'bg-orange-100 text-orange-800' },
-      refunded: { label: t('orders.pay.refunded', locale === 'zh' ? '已退款' : 'Refunded'), color: 'bg-gray-100 text-gray-800' },
-    };
-
-    const config = statusConfig[status as keyof typeof statusConfig] ||
-                   { label: status, color: 'bg-gray-100 text-gray-800' };
-
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.color}`}>
-        {config.label}
-      </span>
-    );
+  const handleRefreshAll = () => {
+    refetch();
+    refetchCounts();
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders.lists() });
   };
 
   if (error) {
     return (
       <AdminLayout>
-        <div className="text-center py-12">
-          <div className="text-red-600 mb-4">
-            <XCircleIcon className="h-12 w-12 mx-auto" />
-          </div>
-          <h3 className="text-lg font-medium text-gray-900 mb-2">{t('orders.error.title', locale === 'zh' ? '订单加载失败' : 'Error Loading Orders')}</h3>
-          <p className="text-gray-500">{error.message}</p>
+        <div className="text-center py-16">
+          <XCircleIcon className="h-12 w-12 text-red-500 mx-auto mb-3" />
+          <h3 className="text-lg font-bold text-gray-900">订单加载失败</h3>
+          <p className="text-sm text-gray-500 mt-1">{(error as Error).message}</p>
         </div>
       </AdminLayout>
     );
@@ -141,281 +119,263 @@ export default function AdminOrdersPage() {
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Header */}
-	        <div className="flex items-center justify-between">
-	          <div>
-	            <h1 className="text-2xl font-bold text-gray-900">{t('nav.orders', 'Orders')}</h1>
-	            <p className="mt-1 text-sm text-gray-500">
-					{t('orders.page.subtitle', locale === 'zh' ? '管理客户订单并跟踪履约/发货' : 'Manage customer orders and track fulfillment')}
-	            </p>
-	          </div>
-          <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <ShoppingBagIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">订单排单与发货工作台</h1>
+              <p className="text-xs text-gray-500 mt-0.5">
+                一键推进排单/质检/填单发货，默认给客户发精美进度邮件，并同步记录实付运费到财务中心
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/admin/finance?tab=orders"
-              className="inline-flex items-center px-3 py-2 border border-red-200 rounded-md shadow-sm text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
             >
-              <CurrencyDollarIcon className="h-4 w-4 mr-1.5" />
-              {locale === 'zh' ? '补录运费与利润核算' : 'Profit & Shipping Costs'}
+              <CurrencyDollarIcon className="h-4 w-4" />
+              利润与运费账本 {(counts?.missing_shipping_cost || 0) > 0 ? `(${counts?.missing_shipping_cost} 单待补运费)` : ''}
             </Link>
             <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+              type="button"
+              onClick={handleRefreshAll}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
             >
-              <FunnelIcon className="h-4 w-4 mr-2" />
-			  {t('common.filters', locale === 'zh' ? '筛选' : 'Filters')}
+              <ArrowPathIcon className="h-4 w-4" />
+              刷新
             </button>
           </div>
         </div>
 
-        {/* Filters */}
-        {showFilters && (
-          <div className="bg-white p-4 rounded-lg shadow border">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
-				  {t('common.search', locale === 'zh' ? '搜索' : 'Search')}
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <MagnifyingGlassIcon className="h-4 w-4 text-gray-400" />
-                  </div>
-                  <input
-                    id="search"
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-					placeholder={t('orders.searchPh', locale === 'zh' ? '订单号、客户姓名...' : 'Order number, customer name...')}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-				  {t('orders.status.title', locale === 'zh' ? '状态' : 'Status')}
-                </label>
-                <select
-                  id="status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                >
-				  <option value="">{t('common.all', locale === 'zh' ? '全部' : 'All Statuses')}</option>
-				  <option value="pending">{t('orders.status.pending', locale === 'zh' ? '待处理' : 'Pending')}</option>
-				  <option value="processing">{t('orders.status.processing', locale === 'zh' ? '处理中' : 'Processing')}</option>
-				  <option value="shipped">{t('orders.status.shipped', locale === 'zh' ? '已发货' : 'Shipped')}</option>
-				  <option value="delivered">{t('orders.status.delivered', locale === 'zh' ? '已送达' : 'Delivered')}</option>
-				  <option value="cancelled">{t('orders.status.cancelled', locale === 'zh' ? '已取消' : 'Cancelled')}</option>
-                </select>
-              </div>
-
-              <div className="flex items-end">
+        {/* Pipeline Status Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+          <div className="flex flex-wrap gap-1.5">
+            {pipelineTabs.map((t) => {
+              const active = activeTab === t.key;
+              return (
                 <button
+                  key={t.key}
+                  type="button"
                   onClick={() => {
-                    setSearchQuery('');
-                    setStatusFilter('');
+                    setActiveTab(t.key);
+                    setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    active
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : t.urgent
+                      ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+                      : 'bg-gray-50 text-gray-700 hover:bg-gray-100'
+                  }`}
                 >
-				  {t('common.clearFilters', locale === 'zh' ? '清除筛选' : 'Clear Filters')}
+                  <span>{t.label}</span>
+                  {t.count !== undefined && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        active ? 'bg-white/20 text-white' : t.urgent ? 'bg-red-600 text-white' : 'bg-white text-gray-600'
+                      }`}
+                    >
+                      {t.count}
+                    </span>
+                  )}
                 </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        )}
 
-        {/* Orders Table */}
-        <div className="bg-white shadow rounded-lg overflow-hidden">
+          <div className="relative w-full sm:w-64">
+            <MagnifyingGlassIcon className="h-4 w-4 text-gray-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="搜订单号 / 客户名 / 邮箱 / 运单号..."
+              className="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-1.5 text-xs focus:border-slate-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Orders Fulfillment Table */}
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           {isLoading ? (
-            <div className="p-8 text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-			  <p className="mt-2 text-gray-500">{t('orders.loading', locale === 'zh' ? '正在加载订单...' : 'Loading orders...')}</p>
-            </div>
+            <div className="p-12 text-center text-sm text-gray-500">正在加载订单列表...</div>
           ) : orders.length === 0 ? (
-            <div className="p-8 text-center">
-              <ShoppingBagIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-			  <h3 className="text-lg font-medium text-gray-900 mb-2">{t('orders.empty', locale === 'zh' ? '没有找到订单' : 'No orders found')}</h3>
-              <p className="text-gray-500">
-                {searchQuery || statusFilter
-					? t('orders.empty.filtered', locale === 'zh' ? '请尝试调整筛选条件。' : 'Try adjusting your filters to see more orders.')
-					: t('orders.empty.fresh', locale === 'zh' ? '客户下单后会在这里显示。' : 'Orders will appear here when customers make purchases.')}
-              </p>
+            <div className="p-14 text-center">
+              <ShoppingBagIcon className="h-10 w-10 text-gray-300 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-gray-700">当前筛选下暂无订单</p>
+              <p className="text-xs text-gray-500 mt-1">可切换上方状态标签或清空搜索关键词查看全部订单</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
+              <table className="min-w-full divide-y divide-gray-200 text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('orders.table.order', locale === 'zh' ? '订单' : 'Order')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('orders.table.customer', locale === 'zh' ? '客户' : 'Customer')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('orders.table.status', locale === 'zh' ? '状态' : 'Status')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('orders.table.payment', locale === 'zh' ? '支付' : 'Payment')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('orders.table.total', locale === 'zh' ? '总计' : 'Total')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('orders.table.date', locale === 'zh' ? '日期' : 'Date')}
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-					  {t('common.actions', locale === 'zh' ? '操作' : 'Actions')}
-                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">订单号 / 商品摘要</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">客户 & 目的地</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">付款 / 排单状态</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">物流单号 & 实付运费</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500">实付总额</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500">排单与操作</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {orders.map((order: any) => (
-                    <tr key={order.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">
-                            #{order.order_number}
+                <tbody className="divide-y divide-gray-100 bg-white">
+                  {orders.map((order) => {
+                    const st = STATUS_META[order.status] || { label: order.status, cls: 'bg-gray-100 text-gray-700 border-gray-200' };
+                    const pay = PAY_META[order.payment_status] || { label: order.payment_status, cls: 'bg-gray-100 text-gray-700' };
+                    const firstItem = order.items?.[0];
+                    const totalQty = (order.items || []).reduce((s, it) => s + (it.quantity || 0), 0);
+
+                    return (
+                      <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3.5">
+                          <div className="font-mono text-xs font-bold text-slate-900">#{order.order_number}</div>
+                          <div className="text-xs text-gray-700 truncate max-w-[230px] mt-0.5">
+                            {firstItem?.product?.name || `${order.items?.length || 0} 件商品`}
+                            {totalQty > 1 ? ` (共 ${totalQty} 件)` : ''}
                           </div>
-                          <div className="text-sm text-gray-500">
-                            {t(
-                              'orders.itemsCount',
-                              locale === 'zh' ? '{count} 件商品' : '{count} item(s)',
-                              { count: order.items?.length || 0 }
+                          <div className="text-[11px] text-gray-400 mt-0.5">
+                            {new Date(order.created_at).toLocaleString('zh-CN')}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <div className="text-xs font-semibold text-gray-900">{order.customer_name || '-'}</div>
+                          <div className="text-xs text-gray-500 truncate max-w-[180px]">{order.customer_email || '-'}</div>
+                          {order.shipping_country && (
+                            <span className="mt-1 inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                              目的地: {order.shipping_country}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap space-y-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${pay.cls}`}>
+                              {pay.label}
+                            </span>
+                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${st.cls}`}>
+                              {st.label}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                            {order.customer_paid_email_sent_at && (
+                              <span className="inline-flex items-center gap-0.5 text-emerald-700"><CheckCircleIcon className="h-3 w-3" />确认信</span>
+                            )}
+                            {order.shipped_email_sent_at && (
+                              <span className="inline-flex items-center gap-0.5 text-blue-700"><TruckIcon className="h-3 w-3" />发货信</span>
+                            )}
+                            {order.review_invite_sent_at && (
+                              <span className="inline-flex items-center gap-0.5 text-purple-700"><SparklesIcon className="h-3 w-3" />测评信</span>
                             )}
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">
-                            {order.customer_name || order.user?.name || t('common.na', locale === 'zh' ? '无' : 'N/A')}
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            {order.customer_email || order.user?.email || t('common.na', locale === 'zh' ? '无' : 'N/A')}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="space-y-1">
-                          {getStatusBadge(order.status)}
-                          <div>
-                            <select
-                              value={order.status}
-                              onChange={(e) => handleStatusUpdate(order.id, e.target.value)}
-                              disabled={updateOrderStatusMutation.isPending}
-                              className="text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            >
-							  <option value="pending">{t('orders.status.pending', locale === 'zh' ? '待处理' : 'Pending')}</option>
-							  <option value="processing">{t('orders.status.processing', locale === 'zh' ? '处理中' : 'Processing')}</option>
-							  <option value="shipped">{t('orders.status.shipped', locale === 'zh' ? '已发货' : 'Shipped')}</option>
-							  <option value="delivered">{t('orders.status.delivered', locale === 'zh' ? '已送达' : 'Delivered')}</option>
-							  <option value="cancelled">{t('orders.status.cancelled', locale === 'zh' ? '已取消' : 'Cancelled')}</option>
-                            </select>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {getPaymentStatusBadge(order.payment_status || 'pending')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
-                          <CurrencyDollarIcon className="h-4 w-4 text-gray-400 mr-1" />
-                          <span className="text-sm font-medium text-gray-900">
-                            {formatCurrency(order.total_amount || 0)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {new Date(order.created_at).toLocaleDateString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end space-x-2">
-                          <Link
-                            href={`/admin/orders/${order.id}`}
-                            className="inline-flex items-center px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-700 bg-white hover:bg-gray-50"
-                          >
-                            <EyeIcon className="h-4 w-4 mr-1" />
-							{t('common.view', locale === 'zh' ? '查看' : 'View')}
-                          </Link>
-                          {OrderService.canEditOrder(order) && (
-                            <Link
-                              href={`/admin/orders/${order.id}/edit`}
-                              className="inline-flex items-center px-3 py-1 border border-blue-300 rounded-md text-sm text-blue-700 bg-blue-50 hover:bg-blue-100"
-                            >
-                              <PencilIcon className="h-4 w-4 mr-1" />
-							{t('common.edit', locale === 'zh' ? '编辑' : 'Edit')}
-                            </Link>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          {order.tracking_number ? (
+                            <div>
+                              <div className="text-xs font-bold text-slate-800">{order.shipping_carrier || '国际快递'}</div>
+                              <div className="font-mono text-xs text-red-700">{order.tracking_number}</div>
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                              <ClockIcon className="h-3 w-3" /> 待填运单号
+                            </span>
                           )}
-                          {OrderService.canDeleteOrder(order) && (
+                          <div className="mt-1 text-[11px]">
+                            {order.actual_shipping_cost_cny && order.actual_shipping_cost_cny > 0 ? (
+                              <span className="text-emerald-700 font-semibold">实付运费 ¥{order.actual_shipping_cost_cny.toFixed(2)}</span>
+                            ) : order.payment_status === 'paid' ? (
+                              <span className="text-gray-400">未录人民币运费</span>
+                            ) : null}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="text-sm font-bold text-slate-900 tabular-nums">{formatCurrency(order.total_amount || 0)}</div>
+                          {(order.shipping_fee || 0) > 0 && (
+                            <div className="text-[11px] text-gray-400">含运费 ${Number(order.shipping_fee).toFixed(2)}</div>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
-                              onClick={() => setDeleteConfirmOrder(order)}
-                              className="inline-flex items-center px-3 py-1 border border-red-300 rounded-md text-sm text-red-700 bg-red-50 hover:bg-red-100"
+                              type="button"
+                              onClick={() => setActiveOrder(order)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700 shadow-sm"
                             >
-                              <TrashIcon className="h-4 w-4 mr-1" />
-							{t('common.delete', locale === 'zh' ? '删除' : 'Delete')}
+                              <TruckIcon className="h-3.5 w-3.5" />
+                              排单 / 发货
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(formatShippingCopyText(order));
+                                toast.success('已复制货代打单地址！');
+                              }}
+                              className="rounded-lg border border-gray-300 bg-white p-1.5 text-gray-600 hover:bg-gray-50"
+                              title="复制发货地址"
+                            >
+                              <ClipboardDocumentIcon className="h-4 w-4" />
+                            </button>
+                            <Link
+                              href={`/admin/orders/${order.id}`}
+                              className="rounded-lg border border-gray-300 bg-white p-1.5 text-gray-600 hover:bg-gray-50"
+                              title="查看订单详情"
+                            >
+                              <EyeIcon className="h-4 w-4" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
 
-        {/* Delete Confirmation Dialog */}
-        {deleteConfirmOrder && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-              <div className="flex items-center mb-4">
-                <ExclamationTriangleIcon className="h-6 w-6 text-red-600 mr-3" />
-                <h3 className="text-lg font-medium text-gray-900">{t('orders.delete.title', locale === 'zh' ? '删除订单' : 'Delete Order')}</h3>
-              </div>
-              <p className="text-gray-500 mb-6">
-				{t(
-					'orders.delete.confirm',
-					locale === 'zh'
-						? '确定要删除订单 #{orderNumber} 吗？此操作不可撤销。'
-						: 'Are you sure you want to delete order #{orderNumber}? This action cannot be undone.',
-					{ orderNumber: deleteConfirmOrder.order_number }
-				)}
-                {deleteConfirmOrder.payment_status === 'paid' && (
-                  <span className="block mt-2 text-orange-600 font-medium">
-					{t('orders.delete.paidNote', locale === 'zh' ? '注意：该订单已支付，删除后会恢复产品库存。' : 'Note: This order has been paid. Product stock will be restored.')}
-                  </span>
-                )}
-              </p>
-              <div className="flex justify-end space-x-3">
+          {totalPages > 1 && (
+            <div className="px-5 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between text-xs text-gray-600">
+              <span>第 {currentPage} / {totalPages} 页 · 共 {totalItems} 笔订单</span>
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setDeleteConfirmOrder(null)}
-                  disabled={deleteOrderMutation.isPending}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="rounded border border-gray-300 bg-white px-2.5 py-1 disabled:opacity-40"
                 >
-                  {t('common.cancel', locale === 'zh' ? '取消' : 'Cancel')}
+                  上一页
                 </button>
                 <button
-                  onClick={handleDeleteOrder}
-                  disabled={deleteOrderMutation.isPending}
-                  className="px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-700 disabled:opacity-50 flex items-center"
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="rounded border border-gray-300 bg-white px-2.5 py-1 disabled:opacity-40"
                 >
-                  {deleteOrderMutation.isPending ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-						{t('common.deleting', locale === 'zh' ? '删除中...' : 'Deleting...')}
-                    </>
-                  ) : (
-						t('orders.delete.confirmBtn', locale === 'zh' ? '确认删除' : 'Delete Order')
-                  )}
+                  下一页
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* 1-Click Fulfillment & Dispatch Drawer */}
+      <OrderDispatchDrawer
+        order={activeOrder}
+        onClose={() => setActiveOrder(null)}
+        onUpdated={handleRefreshAll}
+      />
     </AdminLayout>
   );
 }

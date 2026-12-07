@@ -24,6 +24,7 @@ import {
   PaperAirplaneIcon,
 } from '@heroicons/react/24/outline';
 import AdminLayout from '@/components/admin/AdminLayout';
+import OrderDispatchDrawer from '@/components/admin/orders/OrderDispatchDrawer';
 import { OrderService } from '@/services';
 import { ReviewService, type AdminReviewInviteDispatchResult } from '@/services/review.service';
 import { queryKeys } from '@/lib/react-query';
@@ -35,6 +36,7 @@ export default function OrderDetailPage() {
   const params = useParams();
   const orderId = parseInt(params.id as string);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [refundConfirm, setRefundConfirm] = useState(false);
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -231,6 +233,14 @@ export default function OrderDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDispatchOpen(true)}
+              className="inline-flex items-center px-4 py-2 rounded-md text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm"
+            >
+              <TruckIcon className="h-4 w-4 mr-2" />
+              {locale === 'zh' ? '排单与发货' : 'Fulfill & Ship'}
+            </button>
             {OrderService.canEditOrder(order) && (
               <Link
                 href={`/admin/orders/${order.id}/edit`}
@@ -651,6 +661,14 @@ export default function OrderDetailPage() {
             </div>
           </div>
         )}
+        <OrderDispatchDrawer
+          order={dispatchOpen ? order : null}
+          onClose={() => setDispatchOpen(false)}
+          onUpdated={() => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+            queryClient.invalidateQueries({ queryKey: queryKeys.orders.lists() });
+          }}
+        />
       </div>
     </AdminLayout>
   );

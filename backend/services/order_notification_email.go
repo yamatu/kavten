@@ -264,7 +264,7 @@ func notifyAdminOrderEvent(db *gorm.DB, siteURL string, orderID uint, event stri
 	if err != nil {
 		return err
 	}
-	if !s.Enabled {
+	if !IsEmailDeliveryReady(db) {
 		return nil
 	}
 
@@ -307,8 +307,9 @@ func notifyAdminOrderEvent(db *gorm.DB, siteURL string, orderID uint, event stri
 
 	fails := 0
 	var lastErr error
+	adminSubj := "[Kavten 销售/订单] " + subj
 	for _, to := range recipients {
-		if e := SendEmail(db, EmailSendOptions{To: to, Subject: subj, Text: txt, HTML: html, Headers: map[string]string{"X-Entity-Ref-ID": headerID}}); e != nil {
+		if e := SendEmail(db, EmailSendOptions{To: to, Subject: adminSubj, Text: txt, HTML: html, ReplyTo: strings.TrimSpace(order.CustomerEmail), AccountRole: "sales", Headers: map[string]string{"X-Entity-Ref-ID": headerID}}); e != nil {
 			fails++
 			lastErr = e
 		}

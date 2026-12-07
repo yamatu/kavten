@@ -332,9 +332,13 @@ export default async function AboutPageView({ locale, data }: { locale: PublicLo
                 Equipping a mechanical engineering classroom, museum gift shop, or hobby store? Reach out for bulk pricing, spare-part bundles, and wholesale cooperation.
               </p>
               <div className="mt-4 flex flex-wrap gap-4 text-xs font-bold text-[var(--site-ink)] sm:text-sm">
+                <a href="mailto:service@kavten.com" className="inline-flex items-center gap-1.5 hover:text-[var(--site-primary)]">
+                  <EnvelopeIcon className="h-4 w-4 text-blue-700" />
+                  Support: service@kavten.com
+                </a>
                 <a href="mailto:sales@kavten.com" className="inline-flex items-center gap-1.5 hover:text-[var(--site-primary)]">
                   <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" />
-                  sales@kavten.com
+                  Sales: sales@kavten.com
                 </a>
                 <a
                   href="https://wa.me/8619306210855"

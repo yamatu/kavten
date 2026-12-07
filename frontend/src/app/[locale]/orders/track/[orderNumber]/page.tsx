@@ -93,11 +93,11 @@ export default function OrderTrackingPage() {
 
   const getStatusSteps = (currentStatus: string) => {
     const steps = [
-      { id: 'pending', label: 'Order Placed' },
-      { id: 'confirmed', label: 'Confirmed' },
-      { id: 'processing', label: 'QC & Packing' },
-      { id: 'shipped', label: 'Shipped' },
-      { id: 'delivered', label: 'Delivered' },
+      { id: 'pending', label: 'Order Placed', desc: 'Order received' },
+      { id: 'confirmed', label: 'Confirmed', desc: 'Payment verified' },
+      { id: 'processing', label: 'QC & Packing', desc: 'Bench check & foam' },
+      { id: 'shipped', label: 'Shipped', desc: 'Carrier in transit' },
+      { id: 'delivered', label: 'Delivered', desc: 'Arrived safely' },
     ];
     const orderIdx = steps.findIndex((s) => s.id === currentStatus);
     return steps.map((step, index) => ({
@@ -160,8 +160,8 @@ export default function OrderTrackingPage() {
               </div>
               <p className="mt-5 text-xs text-slate-500">
                 Need assistance? Email{' '}
-                <a href="mailto:sales@kavten.com" className="font-bold text-[var(--site-primary)] underline">
-                  sales@kavten.com
+                <a href="mailto:service@kavten.com" className="font-bold text-blue-700 underline">
+                  service@kavten.com
                 </a>{' '}
                 or WhatsApp{' '}
                 <a
@@ -272,46 +272,106 @@ export default function OrderTrackingPage() {
             </div>
           )}
 
-          {/* Progress Stepper (Horizontal on desktop, Vertical on mobile) */}
-          {order.status !== 'cancelled' && (
-            <div className="rounded-2xl border-2 border-[var(--site-ink)] bg-white p-5 sm:p-6">
-              <h2 className="mb-5 text-base font-extrabold text-[var(--site-ink)]">
-                Shipment Progress
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-5 sm:gap-2">
-                {statusSteps.map((step, index) => (
-                  <div
-                    key={step.id}
-                    className="flex items-center gap-3 sm:flex-col sm:text-center"
-                  >
-                    <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
-                        step.completed
-                          ? 'bg-green-600 text-white'
-                          : 'border-2 border-[#e3d7c3] bg-[var(--site-cream)] text-slate-500'
-                      }`}
-                    >
-                      {step.completed ? <CheckCircleIcon className="h-5 w-5" /> : index + 1}
-                    </div>
-                    <div>
-                      <p
-                        className={`text-xs font-bold ${
-                          step.completed ? 'text-slate-950' : 'text-slate-400'
-                        }`}
-                      >
-                        {step.label}
-                      </p>
-                      {step.current && (
-                        <p className="text-[11px] font-extrabold text-[var(--site-primary)]">
-                          Current Stage
-                        </p>
-                      )}
-                    </div>
+          {/* Connected Shipment Progress Stepper (Continuous horizontal rail on desktop, vertical timeline on mobile) */}
+          {order.status !== 'cancelled' && (() => {
+            const currentIdx = Math.max(0, statusSteps.findIndex((s) => s.current));
+            const pct = statusSteps.length > 1 ? Math.round((currentIdx / (statusSteps.length - 1)) * 100) : 0;
+            return (
+              <div className="rounded-2xl border-2 border-[var(--site-ink)] bg-white p-5 shadow-[4px_4px_0_rgba(31,27,24,0.06)] sm:p-7">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[var(--site-ink)]">
+                      Shipment Progress
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Live fulfillment stages from workshop QC to doorstep delivery
+                    </p>
                   </div>
-                ))}
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-extrabold text-emerald-700">
+                    Stage {currentIdx + 1} of {statusSteps.length} · {pct}%
+                  </span>
+                </div>
+
+                {/* Desktop Connected Horizontal Rail */}
+                <div className="hidden sm:block relative pt-1 pb-2">
+                  <div className="absolute top-[22px] left-[10%] right-[10%] h-1.5 rounded-full bg-[#ede4d4] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 transition-all duration-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="relative grid grid-cols-5 gap-2">
+                    {statusSteps.map((step, index) => (
+                      <div key={step.id} className="flex flex-col items-center text-center">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-extrabold transition-all ${
+                            step.current
+                              ? 'bg-[var(--site-primary)] text-white ring-4 ring-red-100 shadow-md scale-105'
+                              : step.completed
+                              ? 'bg-emerald-600 text-white shadow-sm'
+                              : 'border-2 border-[#dfd3c0] bg-[#faf7f2] text-slate-400'
+                          }`}
+                        >
+                          {step.completed ? <CheckCircleIcon className="h-5 w-5" /> : index + 1}
+                        </div>
+                        <p className={`mt-2.5 text-xs font-extrabold ${step.current ? 'text-[var(--site-primary)]' : step.completed ? 'text-slate-950' : 'text-slate-400'}`}>
+                          {step.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">{step.desc}</p>
+                        {step.current && (
+                          <span className="mt-1.5 inline-flex rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-extrabold text-[var(--site-primary)]">
+                            Current Stage
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Mobile Connected Vertical Timeline */}
+                <div className="sm:hidden relative pl-2">
+                  {statusSteps.map((step, index) => {
+                    const isLast = index === statusSteps.length - 1;
+                    return (
+                      <div key={step.id} className="relative flex items-start gap-3.5 pb-5 last:pb-0">
+                        {!isLast && (
+                          <div
+                            className={`absolute left-[15px] top-8 bottom-0 w-0.5 ${
+                              index < currentIdx ? 'bg-emerald-500' : 'bg-[#e6dccd]'
+                            }`}
+                          />
+                        )}
+                        <div
+                          className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                            step.current
+                              ? 'bg-[var(--site-primary)] text-white ring-4 ring-red-100'
+                              : step.completed
+                              ? 'bg-emerald-600 text-white'
+                              : 'border-2 border-[#dfd3c0] bg-[#faf7f2] text-slate-400'
+                          }`}
+                        >
+                          {step.completed ? <CheckCircleIcon className="h-4 w-4" /> : index + 1}
+                        </div>
+                        <div className="pt-0.5">
+                          <div className="flex items-center gap-2">
+                            <p className={`text-sm font-extrabold ${step.current ? 'text-[var(--site-primary)]' : step.completed ? 'text-slate-950' : 'text-slate-400'}`}>
+                              {step.label}
+                            </p>
+                            {step.current && (
+                              <span className="rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-extrabold text-[var(--site-primary)]">
+                                Current
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500">{step.desc}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Summary Grid */}
           <div className="grid gap-6 md:grid-cols-2">
@@ -444,9 +504,9 @@ export default function OrderTrackingPage() {
             <div className="text-xs text-slate-600 sm:text-sm">
               <p className="font-bold text-[var(--site-ink)]">Need help with this shipment?</p>
               <div className="mt-1 flex flex-wrap gap-4 text-xs font-semibold">
-                <a href="mailto:sales@kavten.com" className="inline-flex items-center gap-1 hover:text-[var(--site-primary)]">
-                  <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" />
-                  sales@kavten.com
+                <a href="mailto:service@kavten.com" className="inline-flex items-center gap-1 hover:text-blue-700">
+                  <EnvelopeIcon className="h-4 w-4 text-blue-700" />
+                  service@kavten.com
                 </a>
                 <a
                   href="https://wa.me/8619306210855"

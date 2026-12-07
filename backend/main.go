@@ -113,6 +113,8 @@ func main() {
 	services.StartAnalyticsCleanupScheduler()
 	services.StartStockNotificationScheduler()
 	services.StartVisitorLogWriter()
+	services.EnsureDefaultEmailAccounts(config.GetDB())
+	services.StartEmailForwardScheduler()
 
 	// Get host and port from environment
 	host := os.Getenv("HOST")

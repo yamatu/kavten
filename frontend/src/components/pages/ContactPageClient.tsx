@@ -217,8 +217,24 @@ function ContactContent({ data }: { data: PageData }) {
               Questions about an order, spare parts compatibility, warranty RMA, or wholesale? Our team replies within 24 hours on business days.
             </p>
 
-            {/* 3 Direct Contact Channel Cards */}
-            <div className="mx-auto mt-8 grid max-w-4xl gap-4 text-left sm:grid-cols-3">
+            {/* 4 Direct Contact Channel Cards: clear Service vs Sales routing */}
+            <div className="mx-auto mt-8 grid max-w-5xl gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
+              <a
+                href="mailto:service@kavten.com"
+                className="group rounded-2xl border-2 border-[var(--site-ink)] bg-white p-4 shadow-[4px_4px_0_rgba(31,27,24,0.08)] transition hover:-translate-y-0.5 sm:p-5"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                  <EnvelopeIcon className="h-5 w-5" />
+                </span>
+                <p className="mt-3 text-xs font-extrabold uppercase tracking-wider text-blue-700">
+                  After-Sales &amp; Tech Support
+                </p>
+                <p className="mt-0.5 break-all text-sm font-extrabold text-[var(--site-ink)] group-hover:text-blue-700">
+                  service@kavten.com
+                </p>
+                <p className="mt-1 text-xs text-slate-600">Shipping, manuals, tuning, warranty &amp; RMA returns</p>
+              </a>
+
               <a
                 href={`mailto:${supportEmail}`}
                 className="group rounded-2xl border-2 border-[var(--site-ink)] bg-white p-4 shadow-[4px_4px_0_rgba(31,27,24,0.08)] transition hover:-translate-y-0.5 sm:p-5"
@@ -226,13 +242,13 @@ function ContactContent({ data }: { data: PageData }) {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--site-primary-soft)] text-[var(--site-primary)]">
                   <EnvelopeIcon className="h-5 w-5" />
                 </span>
-                <p className="mt-3 text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  Email Support
+                <p className="mt-3 text-xs font-extrabold uppercase tracking-wider text-[var(--site-primary)]">
+                  Pre-Sales &amp; Wholesale
                 </p>
-                <p className="mt-0.5 break-all text-sm font-extrabold text-[var(--site-ink)] group-hover:text-[var(--site-primary)] sm:text-base">
+                <p className="mt-0.5 break-all text-sm font-extrabold text-[var(--site-ink)] group-hover:text-[var(--site-primary)]">
                   {supportEmail}
                 </p>
-                <p className="mt-1 text-xs text-slate-600">Replies within 24h (Mon–Sat)</p>
+                <p className="mt-1 text-xs text-slate-600">Order quotes, bulk / STEM kits &amp; partnerships</p>
               </a>
 
               <a

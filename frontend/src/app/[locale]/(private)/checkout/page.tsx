@@ -109,6 +109,9 @@ export default function CheckoutPage() {
         if (!alive) return;
         setShippingCountries(countries);
         setFreeShippingCountryCodes(freeCountries.map((c) => c.country_code));
+        if (countries.length === 1 && !watch('shipping_country')) {
+          setValue('shipping_country', countries[0].country_code, { shouldValidate: true });
+        }
       } catch {
         if (!alive) return;
         setShippingCountries([]);
@@ -270,7 +273,7 @@ export default function CheckoutPage() {
           {step === 'form' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Checkout Form */}
-              <div className="site-panel p-6">
+              <div className="site-panel p-6 min-w-0 overflow-hidden">
                 <CheckoutForm
                   register={register}
                   errors={errors}
@@ -286,7 +289,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* Order Summary */}
-              <div className="site-panel p-6">
+              <div className="site-panel p-6 min-w-0 overflow-hidden">
                 <OrderSummary
                   items={items}
                   total={total}
@@ -304,7 +307,7 @@ export default function CheckoutPage() {
           {step === 'payment' && currentOrder && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Payment Section */}
-              <div className="site-panel p-6">
+              <div className="site-panel p-6 min-w-0 overflow-hidden">
                 <div className="flex items-center mb-6">
                   <CreditCardIcon className="h-6 w-6 text-blue-800 mr-2" />
                   <h2 className="text-xl font-semibold text-gray-900">Payment</h2>
@@ -336,10 +339,12 @@ export default function CheckoutPage() {
               </div>
 
               {/* Order Summary */}
-              <div className="site-panel p-6">
+              <div className="site-panel p-6 min-w-0 overflow-hidden">
                 <OrderSummary
                   items={items}
                   total={currentOrder.subtotal_amount}
+                  shippingFee={currentOrder.shipping_fee}
+                  shippingCountry={currentOrder.shipping_country}
                   appliedCoupon={currentOrder.coupon_code ? {
                     valid: true,
                     code: currentOrder.coupon_code,

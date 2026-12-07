@@ -310,11 +310,11 @@ export default function FaqCenterClient({ items }: { items: CategorizedFaqEntry[
 
             <div className="space-y-2.5 rounded-xl border border-[#e7dcc9] bg-[#fffaf2] p-4 text-sm">
               <a
-                href="mailto:sales@kavten.com"
+                href="mailto:service@kavten.com"
                 className="flex items-center gap-2.5 font-bold text-[var(--site-ink)] hover:text-[var(--site-primary)]"
               >
                 <EnvelopeIcon className="h-5 w-5 shrink-0 text-[var(--site-primary)]" />
-                <span>sales@kavten.com</span>
+                <span>service@kavten.com</span>
               </a>
               <a
                 href="https://wa.me/8619306210855"

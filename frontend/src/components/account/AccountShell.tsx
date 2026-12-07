@@ -283,11 +283,11 @@ export default function AccountShell({
                   Questions on fitment, wiring, or an existing order? Our team replies within 1 business day.
                 </p>
                 <a
-                  href="mailto:sales@kavten.com"
+                  href="mailto:service@kavten.com"
                   className="mt-3 flex items-center gap-2 text-xs font-bold text-[var(--site-ink)] hover:text-[var(--site-primary)]"
                 >
                   <EnvelopeIcon className="h-4 w-4 text-[var(--site-primary)]" aria-hidden="true" />
-                  <span>sales@kavten.com</span>
+                  <span>service@kavten.com</span>
                 </a>
                 <Link
                   href={href('/account/tickets')}

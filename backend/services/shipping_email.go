@@ -76,7 +76,7 @@ func BuildShipmentNotificationEmail(siteURL string, order models.Order, manuals 
 	manualsText, manualsHTML := renderOrderManualsEmailBlock(siteURL, manuals)
 
 	text = fmt.Sprintf(
-		"Kavten Model Engines\n\nGood news - your order %s has shipped.\n\nCarrier: %s\nTracking number: %s\n%s%s\nTrack your order: %s\n%s\n\nIf you have any questions, reply to this email or contact sales@kavten.com.\n\n--\nKavten Model Engines\n",
+		"Kavten Model Engines\n\nGood news - your order %s has shipped.\n\nCarrier: %s\nTracking number: %s\n%s%s\nTrack your order: %s\n%s\n\nFor shipping or technical support, reply to this email or write to service@kavten.com.\nFor new orders or wholesale, contact sales@kavten.com.\n\n--\nKavten Model Engines\n",
 		orderNo,
 		fallbackStr(carrier, "(not specified)"),
 		fallbackStr(tracking, "(not specified)"),
@@ -123,41 +123,33 @@ func BuildShipmentNotificationEmail(siteURL string, order models.Order, manuals 
 			"</div>"
 	}
 
-	html = "<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;line-height:1.6;color:#111827\">" +
-		"<div style=\"padding:18px 20px;background:#1f1b18;color:#ffffff;border-radius:14px 14px 0 0;\">" +
-		"<div style=\"font-size:18px;font-weight:800\">Kavten Model Engines</div>" +
-		"<div style=\"font-size:13px;color:#f5d57a;margin-top:4px;font-weight:600\">Shipping update</div>" +
-		"</div>" +
-		"<div style=\"border:1px solid #e5e7eb;border-top:none;border-radius:0 0 14px 14px;padding:18px 20px;background:#fff\">" +
-		fmt.Sprintf("<p style=\"margin:0 0 10px 0\">Good news - your order <b>%s</b> has shipped.</p>", escapeHTML(orderNo)) +
-		"<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;border-collapse:separate;border-spacing:0 8px\">" +
-		fmt.Sprintf("<tr><td style=\"width:160px;color:#6b7280;font-size:13px\">Carrier</td><td style=\"font-size:14px;font-weight:700\">%s</td></tr>", escapeHTML(fallbackStr(carrier, "-"))) +
-		fmt.Sprintf("<tr><td style=\"width:160px;color:#6b7280;font-size:13px\">Tracking number</td><td style=\"font-size:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace\">%s</td></tr>", escapeHTML(fallbackStr(tracking, "-")))
-
-	// Optional rows/links
 	shippedRow := ""
 	if shippedAt != "" {
-		shippedRow = fmt.Sprintf("<tr><td style=\"width:160px;color:#6b7280;font-size:13px\">Shipped at</td><td style=\"font-size:14px\">%s</td></tr>", escapeHTML(shippedAt))
+		shippedRow = fmt.Sprintf("<tr><td style=\"width:140px;color:#64748b;font-size:13px;padding:3px 0\">Shipped At</td><td style=\"font-size:13px;color:#0f172a;padding:3px 0\">%s</td></tr>", escapeHTML(shippedAt))
 	}
-	trackBtn := ""
-	if trackPage != "" {
-		trackBtn = fmt.Sprintf("<p style=\"margin:14px 0 0 0\"><a href=\"%s\" style=\"display:inline-block;background:#111827;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:10px 12px;border-radius:10px\">Track order</a></p>", escapeAttr(trackPage))
-	}
-	carrierLink := ""
+	ctaRow := "<div style=\"margin:18px 0 4px 0\">"
 	if carrierURL != "" {
-		carrierLink = fmt.Sprintf("<p style=\"margin:10px 0 0 0\"><a href=\"%s\" style=\"color:#111827\">Carrier tracking page</a></p>", escapeAttr(carrierURL))
+		ctaRow += fmt.Sprintf("<a href=\"%s\" style=\"display:inline-block;background:#c41e2f;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:8px;margin-right:8px\">Track Live Parcel →</a>", escapeAttr(carrierURL))
 	}
+	if trackPage != "" {
+		ctaRow += fmt.Sprintf("<a href=\"%s\" style=\"display:inline-block;background:#18181b;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:8px\">View Order Status</a>", escapeAttr(trackPage))
+	}
+	ctaRow += "</div>"
 
-	html = html +
+	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0;font-size:14px;color:#27272a\">Good news — your Kavten order <strong>%s</strong> has shipped and is on its way!</p>", escapeHTML(orderNo)) +
+		renderEmailOrderProgressBar(3) +
+		"<div style=\"background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:16px 18px;margin:14px 0\">" +
+		"<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%\">" +
+		fmt.Sprintf("<tr><td style=\"width:140px;color:#64748b;font-size:13px;padding:3px 0\">Carrier</td><td style=\"font-size:14px;font-weight:800;color:#0f172a;padding:3px 0\">%s</td></tr>", escapeHTML(fallbackStr(carrier, "International Express"))) +
+		fmt.Sprintf("<tr><td style=\"width:140px;color:#64748b;font-size:13px;padding:3px 0\">Tracking #</td><td style=\"font-size:15px;font-weight:800;color:#b91c1c;font-family:ui-monospace,Menlo,Consolas,monospace;padding:3px 0\">%s</td></tr>", escapeHTML(fallbackStr(tracking, "-"))) +
 		shippedRow +
 		"</table>" +
-		itemsHTML +
-		manualsHTML +
-		trackBtn +
-		carrierLink +
-		"<p style=\"margin:14px 0 0 0;font-size:12px;color:#6b7280\">If you have any questions, reply to this email or write to sales@kavten.com.</p>" +
+		ctaRow +
 		"</div>" +
-		"</div>"
+		itemsHTML +
+		manualsHTML
+
+	html = BuildKavtenEmailShell(siteURL, "ORDER SHIPPED", "Your Order "+orderNo+" Has Shipped!", "#c41e2f", bodyHTML)
 
 	return subject, text, html
 }

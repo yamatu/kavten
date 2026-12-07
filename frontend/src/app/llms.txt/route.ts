@@ -125,7 +125,7 @@ export async function GET() {
     `- Shipping policy: ${baseUrl}/shipping-policy`,
     `- Returns: ${baseUrl}/returns`,
     `- Warranty: ${baseUrl}/warranty-policy`,
-    `- Contact: ${baseUrl}/contact (sales@kavten.com)`,
+    `- Contact: ${baseUrl}/contact (After-sales/Support: service@kavten.com | Sales/Wholesale: sales@kavten.com)`,
     '',
   ];
 

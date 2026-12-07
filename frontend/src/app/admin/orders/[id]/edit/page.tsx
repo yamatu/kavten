@@ -83,7 +83,7 @@ export default function OrderEditPage() {
         billing_address: order.billing_address,
         tracking_number: (order as any).tracking_number || '',
         shipping_carrier: (order as any).shipping_carrier || '',
-        notify_shipped: false,
+        notify_shipped: true,
         status: order.status,
         payment_status: order.payment_status || 'pending',
         notes: order.notes || '',
@@ -93,7 +93,7 @@ export default function OrderEditPage() {
 
   // Update order mutation
   const updateOrderMutation = useMutation({
-    mutationFn: (data: any) => OrderService.updateOrder(orderId, data),
+    mutationFn: (data: any) => OrderService.updateOrder(orderId, { ...data, notify_customer: data.notify_shipped ?? true }),
     onSuccess: () => {
       toast.success(t('orders.edit.toast.updated', locale === 'zh' ? '订单已更新！' : 'Order updated successfully!'));
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
@@ -298,9 +298,21 @@ export default function OrderEditPage() {
                       type="text"
                       id="shipping_carrier"
                       {...register('shipping_carrier')}
+                      list="kavten-carrier-presets"
                       className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                       placeholder={t('orders.field.carrierPh', locale === 'zh' ? '例如：DHL / FedEx / UPS...' : 'DHL / FedEx / UPS...')}
                     />
+                    <datalist id="kavten-carrier-presets">
+                      <option value="YunExpress" />
+                      <option value="4PX" />
+                      <option value="DHL" />
+                      <option value="FedEx" />
+                      <option value="UPS" />
+                      <option value="USPS" />
+                      <option value="Yanwen" />
+                      <option value="SF Express" />
+                      <option value="EMS" />
+                    </datalist>
                   </div>
                   <div>
                     <label htmlFor="tracking_number" className="block text-sm font-medium text-gray-700 mb-1">
@@ -318,7 +330,7 @@ export default function OrderEditPage() {
 
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input type="checkbox" {...register('notify_shipped')} className="h-4 w-4" />
-                  {t('orders.field.notifyShipped', locale === 'zh' ? '给客户发送发货通知邮件' : 'Email customer a shipping notification')}
+                  {t('orders.field.notifyShipped', locale === 'zh' ? '自动给客户发送状态/发货进度跟进邮件（默认开启）' : 'Automatically email customer progress/shipping update (default ON)')}
                 </label>
               </div>
             </div>

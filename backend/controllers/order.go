@@ -508,8 +508,12 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 	}
 
 	var req struct {
-		Status string `json:"status" binding:"required"`
-		Notes  string `json:"notes"`
+		Status         string `json:"status" binding:"required"`
+		Notes          string `json:"notes"`
+		StatusNote            string   `json:"status_note"`
+		NotifyCustomer        *bool    `json:"notify_customer"`
+		ActualShippingCostCNY *float64 `json:"actual_shipping_cost_cny"`
+		CostNotes             *string  `json:"cost_notes"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -550,8 +554,22 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 
 	prevStatus := order.Status
 	order.Status = req.Status
+	if req.Status == "shipped" && order.ShippedAt == nil {
+		now := time.Now()
+		order.ShippedAt = &now
+	}
 	if req.Notes != "" {
 		order.Notes = req.Notes
+	}
+	if req.ActualShippingCostCNY != nil && *req.ActualShippingCostCNY >= 0 {
+		order.ActualShippingCostCNY = *req.ActualShippingCostCNY
+	}
+	if req.CostNotes != nil {
+		order.CostNotes = strings.TrimSpace(*req.CostNotes)
+	}
+	if order.Status == "shipped" && order.ShippedAt == nil {
+		now := time.Now()
+		order.ShippedAt = &now
 	}
 
 	if err := config.DB.Save(&order).Error; err != nil {
@@ -572,13 +590,25 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 		}(order.ID, baseURL)
 	}
 
+	emailInfo := gin.H{"attempted": false, "sent": false, "stage": order.Status}
+	shouldNotify := req.NotifyCustomer == nil || *req.NotifyCustomer
+	if shouldNotify && prevStatus != order.Status && order.CustomerEmail != "" && (order.Status == "confirmed" || order.Status == "processing" || order.Status == "shipped" || order.Status == "delivered" || order.Status == "cancelled") {
+		emailInfo["attempted"] = true
+		if sendErr := services.SendOrderLifecycleEmail(config.DB, resolveSiteURL(c), order.ID, order.Status, req.StatusNote); sendErr != nil {
+			emailInfo["error"] = sendErr.Error()
+		} else {
+			emailInfo["sent"] = true
+		}
+	}
+
 	// Load updated order with relationships
 	config.DB.Preload("Items.Product").Preload("User").First(&order, order.ID)
 
 	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Order updated successfully",
-		"data":    order,
+		"success":            true,
+		"message":            "Order updated successfully",
+		"data":               order,
+		"email_notification": emailInfo,
 	})
 }
 
@@ -790,17 +820,21 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	}
 
 	var req struct {
-		CustomerEmail   string `json:"customer_email"`
-		CustomerName    string `json:"customer_name"`
-		CustomerPhone   string `json:"customer_phone"`
-		ShippingAddress string `json:"shipping_address"`
-		BillingAddress  string `json:"billing_address"`
-		TrackingNumber  string `json:"tracking_number"`
-		ShippingCarrier string `json:"shipping_carrier"`
-		NotifyShipped   bool   `json:"notify_shipped"`
-		Status          string `json:"status"`
-		PaymentStatus   string `json:"payment_status"`
-		Notes           string `json:"notes"`
+		CustomerEmail         string   `json:"customer_email"`
+		CustomerName          string   `json:"customer_name"`
+		CustomerPhone         string   `json:"customer_phone"`
+		ShippingAddress       string   `json:"shipping_address"`
+		BillingAddress        string   `json:"billing_address"`
+		TrackingNumber        string   `json:"tracking_number"`
+		ShippingCarrier       string   `json:"shipping_carrier"`
+		NotifyShipped         bool     `json:"notify_shipped"`
+		NotifyCustomer        *bool    `json:"notify_customer"`
+		StatusNote            string   `json:"status_note"`
+		ActualShippingCostCNY *float64 `json:"actual_shipping_cost_cny"`
+		CostNotes             *string  `json:"cost_notes"`
+		Status                string   `json:"status"`
+		PaymentStatus         string   `json:"payment_status"`
+		Notes                 string   `json:"notes"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -905,6 +939,16 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	if req.Notes != "" {
 		order.Notes = req.Notes
 	}
+	if req.ActualShippingCostCNY != nil && *req.ActualShippingCostCNY >= 0 {
+		order.ActualShippingCostCNY = *req.ActualShippingCostCNY
+	}
+	if req.CostNotes != nil {
+		order.CostNotes = strings.TrimSpace(*req.CostNotes)
+	}
+	if order.Status == "shipped" && order.ShippedAt == nil {
+		now := time.Now()
+		order.ShippedAt = &now
+	}
 
 	if err := config.DB.Save(&order).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -914,50 +958,23 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 		return
 	}
 
-	// Send shipping notification email (optional)
-	if req.NotifyShipped {
-		// reload setting and check
-		setting, err := services.GetOrCreateEmailSetting(config.DB)
-		if err == nil && setting.Enabled && setting.ShippingNotificationsEnabled {
-			if order.CustomerEmail != "" && order.TrackingNumber != "" {
-				shouldSend := false
-				if prevEmailSent == nil {
-					shouldSend = true
-				} else if prevTracking != order.TrackingNumber || prevCarrier != order.ShippingCarrier {
-					shouldSend = true
-				}
-				if shouldSend {
-					siteURL := os.Getenv("SITE_URL")
-					if siteURL == "" {
-						// best effort from request headers
-						proto := c.GetHeader("X-Forwarded-Proto")
-						if proto == "" {
-							proto = "https"
-						}
-						host := c.GetHeader("X-Forwarded-Host")
-						if host == "" {
-							host = c.Request.Host
-						}
-						if host != "" {
-							siteURL = fmt.Sprintf("%s://%s", proto, host)
-						}
-					}
-
-					// Load items/products so the email includes what was shipped and any linked PDF manuals.
-					sendOrder := order
-					_ = config.DB.Preload("Items.Product").First(&sendOrder, order.ID).Error
-					orderManuals := services.GetOrderManualsForEmail(config.DB, siteURL, sendOrder)
-					subj, txt, html := services.BuildShipmentNotificationEmail(siteURL, sendOrder, orderManuals...)
-					err := services.SendEmail(config.DB, services.EmailSendOptions{To: order.CustomerEmail, Subject: subj, Text: txt, HTML: html, Headers: map[string]string{"X-Entity-Ref-ID": "shipment:" + order.OrderNumber}})
-					if err == nil {
-						now := time.Now()
-						order.ShippedEmailSentAt = &now
-						config.DB.Model(&models.Order{}).Where("id = ?", order.ID).Update("shipped_email_sent_at", &now)
-					} else {
-						// Keep order saved; just include a warning in response.
-						c.Header("X-Email-Warn", err.Error())
-					}
-				}
+	emailInfo := gin.H{"attempted": false, "sent": false, "stage": order.Status}
+	statusChanged := prevStatus != order.Status
+	trackingChanged := order.TrackingNumber != "" && (prevTracking != order.TrackingNumber || prevCarrier != order.ShippingCarrier || prevEmailSent == nil)
+	wantNotify := req.NotifyShipped || (req.NotifyCustomer != nil && *req.NotifyCustomer) || (req.NotifyCustomer == nil && (statusChanged || trackingChanged))
+	if wantNotify && order.CustomerEmail != "" && (statusChanged || trackingChanged || req.NotifyShipped) {
+		stageToSend := order.Status
+		if (req.NotifyShipped || trackingChanged) && order.TrackingNumber != "" && stageToSend != "delivered" && stageToSend != "cancelled" {
+			stageToSend = "shipped"
+		}
+		if stageToSend == "confirmed" || stageToSend == "processing" || stageToSend == "shipped" || stageToSend == "delivered" || stageToSend == "cancelled" {
+			emailInfo["attempted"] = true
+			emailInfo["stage"] = stageToSend
+			if sendErr := services.SendOrderLifecycleEmail(config.DB, resolveSiteURL(c), order.ID, stageToSend, req.StatusNote); sendErr != nil {
+				emailInfo["error"] = sendErr.Error()
+				c.Header("X-Email-Warn", sendErr.Error())
+			} else {
+				emailInfo["sent"] = true
 			}
 		}
 	}
@@ -986,10 +1003,36 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	config.DB.Preload("Items.Product").Preload("User").First(&order, order.ID)
 
 	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Order updated successfully",
-		"data":    order,
+		"success":            true,
+		"message":            "Order updated successfully",
+		"data":               order,
+		"email_notification": emailInfo,
 	})
+}
+
+// GetOrderPipelineCounts returns live order fulfillment queue counts for the admin workbench.
+func (oc *OrderController) GetOrderPipelineCounts(c *gin.Context) {
+	db := config.GetDB()
+	type countsResp struct {
+		All             int64 `json:"all"`
+		Unpaid          int64 `json:"unpaid"`
+		ToPack          int64 `json:"to_pack"`
+		Processing      int64 `json:"processing"`
+		Shipped         int64 `json:"shipped"`
+		Delivered       int64 `json:"delivered"`
+		Cancelled       int64 `json:"cancelled"`
+		MissingShipCost int64 `json:"missing_shipping_cost"`
+	}
+	var out countsResp
+	db.Model(&models.Order{}).Count(&out.All)
+	db.Model(&models.Order{}).Where("payment_status = ? AND status <> ?", "pending", "cancelled").Count(&out.Unpaid)
+	db.Model(&models.Order{}).Where("payment_status = ? AND status IN ?", "paid", []string{"pending", "confirmed"}).Count(&out.ToPack)
+	db.Model(&models.Order{}).Where("status = ?", "processing").Count(&out.Processing)
+	db.Model(&models.Order{}).Where("status = ?", "shipped").Count(&out.Shipped)
+	db.Model(&models.Order{}).Where("status = ?", "delivered").Count(&out.Delivered)
+	db.Model(&models.Order{}).Where("status = ?", "cancelled").Count(&out.Cancelled)
+	db.Model(&models.Order{}).Where("payment_status = ? AND status <> ? AND actual_shipping_cost_cny <= 0", "paid", "cancelled").Count(&out.MissingShipCost)
+	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: out})
 }
 
 // resolveOrderVariant returns the configuration being bought. A product with

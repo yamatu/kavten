@@ -181,13 +181,13 @@ func renderOrderManualsEmailBlock(siteURL string, manuals []OrderManualAttachmen
 			"<tr><td style=\"padding:10px 12px;border-top:1px solid #eadfce;\">"+
 				"<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;color:#1f1b18;margin:0 0 3px 0\">"+escapeHTML(m.Title)+"</div>"+
 				"<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#6b6156;margin:0 0 8px 0\">"+escapeHTML(meta)+"</div>"+
-				"<a href=\""+escapeAttr(m.PreviewURL)+"\" style=\"display:inline-block;background:#c41e2f;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px;margin-right:8px\">View PDF</a>"+
-				"<a href=\""+escapeAttr(m.DownloadURL)+"\" style=\"display:inline-block;background:#ffffff;color:#1f1b18;border:1px solid #d7cbb8;text-decoration:none;font-weight:700;font-size:12px;padding:6px 12px;border-radius:8px\">Download</a>"+
+				"<a href=\""+escapeAttr(m.PreviewURL)+"\" style=\"display:inline-block;background:#c8282b;color:#ffffff;border:1.5px solid #1f1b18;text-decoration:none;font-weight:800;font-size:12px;padding:6px 14px;border-radius:999px;margin-right:8px\">View PDF</a>"+
+				"<a href=\""+escapeAttr(m.DownloadURL)+"\" style=\"display:inline-block;background:#ffffff;color:#1f1b18;border:1.5px solid #1f1b18;text-decoration:none;font-weight:800;font-size:12px;padding:6px 14px;border-radius:999px\">Download PDF</a>"+
 				"</td></tr>")
 	}
 
-	htmlBlock = "<div style=\"margin-top:18px;border:1px solid #e5d7c3;border-radius:12px;background:#fbf7f0;overflow:hidden\">" +
-		"<div style=\"padding:12px 14px;background:#f5ecdd;border-bottom:1px solid #e5d7c3\">" +
+	htmlBlock = "<div style=\"margin-top:18px;border:2px solid #1f1b18;border-radius:14px;background:#fffbeb;overflow:hidden\">" +
+		"<div style=\"padding:12px 16px;background:#fef3c7;border-bottom:1.5px solid #1f1b18\">" +
 		"<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:800;color:#1f1b18;margin:0\">Product Manuals &amp; Wiring Diagrams (PDF)</div>" +
 		"<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#5c5349;margin-top:2px\">Download your model's official PDF manuals before your parcel arrives.</div>" +
 		"</div>" +
@@ -287,12 +287,13 @@ func BuildCustomerOrderPaidEmail(siteURL string, order models.Order, manuals []O
 	}
 
 	_ = itemsHTML
-	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0;font-size:14px;color:#27272a\">Hi <strong>%s</strong>,</p>", escapeHTML(customerName)) +
-		fmt.Sprintf("<p style=\"margin:0 0 14px 0;font-size:14px;color:#44403c\">Thank you for your order! Your payment of <strong>%s</strong> for order <strong>%s</strong> has been confirmed, and our workshop team is preparing your items for bench QC and dispatch (typically 1–3 business days).</p>", escapeHTML(formatMoney(order.TotalAmount)), escapeHTML(orderNo)) +
+	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p>", escapeHTML(customerName)) +
+		fmt.Sprintf("<p style=\"margin:0 0 14px 0\">Thank you for your order! Your payment of <strong>%s</strong> for order <strong>%s</strong> has been confirmed. Our workshop technicians will complete bench inspection and export packing within 1–3 business days.</p>", escapeHTML(formatMoney(order.TotalAmount)), escapeHTML(orderNo)) +
 		renderEmailOrderProgressBar(1) +
-		renderEmailOrderItemsTable(order) +
+		renderShippingDestinationBox(order) +
+		renderEmailOrderItemsTable(order, siteURL) +
 		manualsHTML +
-		fmt.Sprintf("<div style=\"margin:20px 0 6px 0\"><a href=\"%s\" style=\"display:inline-block;background:#c41e2f;color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:11px 22px;border-radius:8px\">Track Your Order →</a></div>", escapeAttr(trackPage))
+		"<div style=\"margin:22px 0 6px 0;text-align:center\">" + renderKavtenPillButton(trackPage, "Track Your Order →", "primary") + "</div>"
 	html = BuildKavtenEmailShell(siteURL, "PAYMENT CONFIRMED", "Order "+orderNo+" Confirmed", "#15803d", bodyHTML)
 
 	return subject, text, html
@@ -309,7 +310,7 @@ func SendCustomerOrderPaidEmail(db *gorm.DB, siteURL string, orderID uint) error
 	}
 
 	var order models.Order
-	if err := db.Preload("Items.Product").First(&order, orderID).Error; err != nil {
+	if err := db.Preload("Items.Product.Images").First(&order, orderID).Error; err != nil {
 		return err
 	}
 	to := strings.TrimSpace(order.CustomerEmail)

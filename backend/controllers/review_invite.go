@@ -170,7 +170,7 @@ type ReviewInviteDispatchResult struct {
 // persists its SHA-256 hash, emails the buyer if email delivery is enabled, and always returns the invite URL.
 func CreateAndSendOrderReviewInvite(db *gorm.DB, siteURL string, orderID uint) (*ReviewInviteDispatchResult, error) {
 	var order models.Order
-	if err := db.Preload("Items.Product").First(&order, orderID).Error; err != nil {
+	if err := db.Preload("Items.Product.Images").First(&order, orderID).Error; err != nil {
 		return nil, err
 	}
 	if !orderIsReviewEligible(&order) {
@@ -473,7 +473,7 @@ func (rc *ReviewController) GetReviewInvite(c *gin.Context) {
 	}
 
 	var order models.Order
-	if err := db.Preload("Items.Product").First(&order, invite.OrderID).Error; err != nil || !orderIsReviewEligible(&order) {
+	if err := db.Preload("Items.Product.Images").First(&order, invite.OrderID).Error; err != nil || !orderIsReviewEligible(&order) {
 		c.JSON(http.StatusNotFound, models.APIResponse{Success: false, Message: "This order is no longer eligible for review.", Error: "order_ineligible"})
 		return
 	}

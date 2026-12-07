@@ -253,10 +253,20 @@ func SendEmail(db *gorm.DB, opts EmailSendOptions) error {
 	if text == "" && html == "" {
 		text = "(no content)"
 	}
+	if _, hasID := opts.Headers["Message-ID"]; !hasID {
+		msg.SetHeader("Message-ID", buildEmailMessageID(s.FromEmail))
+	}
+	msg.SetHeader("Date", time.Now().UTC().Format(time.RFC1123Z))
+
 	if html != "" {
-		msg.SetBody("text/html", html)
+		if text == "" {
+			text = stripHTMLToPlainText(html)
+		}
 		if text != "" {
-			msg.AddAlternative("text/plain", text)
+			msg.SetBody("text/plain", text)
+			msg.AddAlternative("text/html", html)
+		} else {
+			msg.SetBody("text/html", html)
 		}
 	} else {
 		msg.SetBody("text/plain", text)
@@ -373,29 +383,7 @@ func CreateAndSendVerificationCode(db *gorm.DB, email string, purpose Verificati
 		return err
 	}
 
-	subject := "Your Kavten verification code"
-	if purpose == PurposeReset || purpose == PurposeAdminReset {
-		subject = "Reset your Kavten password"
-	} else if purpose == PurposeGuestReview {
-		subject = "Verify your Kavten order to post a review"
-	}
-
-	text := fmt.Sprintf(
-		"Kavten\n\nYour verification code is: %s\n\nThis code expires in %d minutes.\nIf you did not request this, you can ignore this email.\n\n--\nKavten — Working Model Engines & Community\n",
-		code, expMin,
-	)
-	html := fmt.Sprintf(
-		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;line-height:1.55;color:#1f1b18;background:#fbf7f0;border:2px solid #1f1b18;border-radius:16px;padding:24px\">"+
-			"<div style=\"font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#d11b2b;margin-bottom:8px\">Kavten Workshop</div>"+
-			"<h2 style=\"margin:0 0 12px 0;font-size:22px;color:#1f1b18\">Your Verification Code</h2>"+
-			"<p style=\"margin:0 0 16px 0;font-size:14px;color:#575049\">Enter the 6-digit code below to continue:</p>"+
-			"<div style=\"font-size:30px;font-weight:800;letter-spacing:8px;background:#ffffff;border:2px solid #1f1b18;border-radius:12px;padding:14px 20px;display:inline-block;color:#1f1b18\">%s</div>"+
-			"<p style=\"margin:16px 0 0 0;font-size:13px;color:#665d54\">Expires in %d minutes. If you did not request this, you can safely ignore this email.</p>"+
-			"<hr style=\"border:none;border-top:1px solid #e6dccd;margin:20px 0\"/>"+
-			"<div style=\"font-size:12px;color:#665d54\">Kavten — Working Model Engines &amp; Community</div>"+
-			"</div>",
-		code, expMin,
-	)
+	subject, text, html := BuildVerificationCodeEmail("https://kavten.com", purpose, code, expMin)
 
 	headers := map[string]string{
 		"X-Entity-Ref-ID": fmt.Sprintf("verify:%s:%d", string(purpose), rec.ID),
@@ -420,21 +408,7 @@ func SendWelcomeEmail(db *gorm.DB, toEmail string, displayName string) error {
 	if name == "" {
 		name = "Builder"
 	}
-	subject := "Welcome to the Kavten Community!"
-	text := fmt.Sprintf(
-		"Hi %s,\n\nWelcome to Kavten! Your account is ready — you can now share builds and start discussions in our Community Forum, track orders, and customize your builder profile anytime.\n\nHappy building,\nKavten — Working Model Engines & Community\n",
-		name,
-	)
-	html := fmt.Sprintf(
-		"<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;line-height:1.6;color:#1f1b18;background:#fbf7f0;border:2px solid #1f1b18;border-radius:16px;padding:24px\">"+
-			"<div style=\"font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#d11b2b;margin-bottom:8px\">Kavten Builders Club</div>"+
-			"<h2 style=\"margin:0 0 12px 0;font-size:22px;color:#1f1b18\">Welcome to Kavten, %s!</h2>"+
-			"<p style=\"margin:0 0 14px 0;font-size:14px;color:#575049\">Your account is all set. Jump into the Community Forum to share engine runs, ask tuning questions, or keep track of your model engine orders.</p>"+
-			"<hr style=\"border:none;border-top:1px solid #e6dccd;margin:20px 0\"/>"+
-			"<div style=\"font-size:12px;color:#665d54\">Kavten — Working Model Engines &amp; Community</div>"+
-			"</div>",
-		strings.ReplaceAll(strings.ReplaceAll(name, "<", "&lt;"), ">", "&gt;"),
-	)
+	subject, text, html := BuildWelcomeEmail("https://kavten.com", name)
 	return SendEmail(db, EmailSendOptions{
 		To:      to,
 		Subject: subject,
@@ -551,32 +525,124 @@ func GetDecryptedAliMailClientSecret(setting *models.EmailSetting) (string, erro
 	return secret, nil
 }
 
-// BuildReviewInviteEmail builds a Kavten-styled email inviting a verified buyer
-// to rate the items in their order via a signed one-click link.
+// BuildVerificationCodeEmail builds a Kavten Workshop branded 6-digit verification code email.
+func BuildVerificationCodeEmail(siteURL string, purpose VerificationPurpose, code string, expMin int) (string, string, string) {
+	if expMin <= 0 {
+		expMin = 10
+	}
+	base := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if base == "" {
+		base = "https://kavten.com"
+	}
+	subject := "Your Kavten Verification Code"
+	headline := "Verify Your Email Address"
+	badge := "VERIFICATION CODE"
+	intro := "Use the one-time 6-digit security code below to complete your sign-in or registration:"
+	if purpose == PurposeReset || purpose == PurposeAdminReset {
+		subject = "Reset Your Kavten Password"
+		headline = "Password Reset Security Code"
+		badge = "PASSWORD RESET"
+		intro = "We received a request to reset your Kavten account password. Enter the 6-digit code below to continue:"
+	} else if purpose == PurposeGuestReview {
+		subject = "Verify Your Kavten Order to Post a Review"
+		headline = "Verify Your Order for Review"
+		badge = "VERIFIED REVIEW"
+		intro = "Enter the 6-digit code below to confirm your purchase and publish your Verified Buyer review:"
+	}
+
+	text := fmt.Sprintf(
+		"Kavten Model Engines\n\n%s\n\nYour verification code is: %s\n\nThis code expires in %d minutes.\nIf you did not request this, you can safely ignore this email.\n\nAfter-Sales & Support: service@kavten.com\nOrders & Wholesale: sales@kavten.com\n%s\n",
+		headline, code, expMin, base,
+	)
+	bodyHTML := fmt.Sprintf(
+		"<p style=\"margin:0 0 18px 0;font-size:14px;color:#3f3a34\">%s</p>"+
+			"<div style=\"text-align:center;margin:20px 0\">"+
+			"<div style=\"display:inline-block;background-color:#fbf7f0;border:2px solid #1f1b18;border-bottom:4px solid #1f1b18;border-radius:14px;padding:18px 34px\">"+
+			"<div style=\"font-size:10px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#6b6156;margin-bottom:6px\">ONE-TIME SECURITY CODE</div>"+
+			"<div style=\"font-size:34px;font-weight:900;letter-spacing:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#c8282b;padding-left:10px\">%s</div>"+
+			"</div></div>"+
+			"<div style=\"background-color:#fffbeb;border:1.5px solid #e7d39a;border-radius:12px;padding:12px 15px;font-size:13px;color:#5c4514;text-align:center\">This code expires in <strong>%d minutes</strong>. If you did not request this code, no action is needed.</div>",
+		escapeHTML(intro), escapeHTML(code), expMin,
+	)
+	html := BuildKavtenEmailShell(base, badge, headline, "#1f1b18", bodyHTML)
+	return subject, text, html
+}
+
+// BuildWelcomeEmail builds a Kavten Workshop branded welcome email for newly registered builders.
+func BuildWelcomeEmail(siteURL string, displayName string) (string, string, string) {
+	base := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if base == "" {
+		base = "https://kavten.com"
+	}
+	name := strings.TrimSpace(displayName)
+	if name == "" {
+		name = "Builder"
+	}
+	subject := "Welcome to the Kavten Builders Club!"
+	text := fmt.Sprintf(
+		"Hi %s,\n\nWelcome to Kavten Model Engines! Your builder account is ready — you can now track your model engine shipments, share your builds and first-start videos in our Community Forum, and get direct tuning help from our technicians.\n\nExplore working model engines: %s/products\nVisit the Community Forum: %s/forum\n\nHappy building,\nKavten Model Engines\nAfter-Sales & Tech Support: service@kavten.com\nPre-Sales & Wholesale: sales@kavten.com\n",
+		name, base, base,
+	)
+	bodyHTML := fmt.Sprintf(
+		"<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p>"+
+			"<p style=\"margin:0 0 16px 0\">Welcome to the <strong>Kavten Builders Club</strong>! Your account is all set and ready for your next miniature engine build.</p>"+
+			"<table role=\"presentation\" width=\"100%%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:16px 0\">"+
+			"<tr><td style=\"padding:10px 14px;background-color:#fbf7f0;border:1.5px solid #dfd4c0;border-radius:12px\">"+
+			"<div style=\"font-size:12px;font-weight:800;color:#c8282b;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em\">What You Can Do Right Now</div>"+
+			"<div style=\"font-size:13px;color:#3f3a34;line-height:1.75\">"+
+			"&#8226; <strong>Track Orders Live</strong> — Follow bench QC, carrier handoff, and door-to-door delivery.<br/>"+
+			"&#8226; <strong>Join the Model Engine Forum</strong> — Share first-start clips, carburetor tips, and custom stands.<br/>"+
+			"&#8226; <strong>Direct Workshop Support</strong> — Reach technicians anytime at <a href=\"mailto:service@kavten.com\" style=\"color:#1d4ed8;font-weight:700;text-decoration:none\">service@kavten.com</a>."+
+			"</div></td></tr></table>"+
+			"<div style=\"margin:20px 0 6px 0;text-align:center\">%s&nbsp;&nbsp;%s</div>",
+		escapeHTML(name),
+		renderKavtenPillButton(base+"/products", "Explore Model Engines →", "primary"),
+		renderKavtenPillButton(base+"/forum", "Visit Community Forum", "outline"),
+	)
+	html := BuildKavtenEmailShell(base, "BUILDERS CLUB", fmt.Sprintf("Welcome to Kavten, %s!", name), "#c8282b", bodyHTML)
+	return subject, text, html
+}
+
+// BuildReviewInviteEmail builds a Kavten Workshop branded email inviting a verified buyer
+// to rate the items in their order via a signed one-click link, complete with product thumbnails.
 func BuildReviewInviteEmail(siteURL string, order models.Order, inviteURL string) (string, string, string) {
+	base := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if base == "" {
+		base = "https://kavten.com"
+	}
 	name := strings.TrimSpace(order.CustomerName)
 	if name == "" {
 		name = "Builder"
 	}
-	esc := func(s string) string {
-		r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;")
-		return r.Replace(s)
-	}
 
 	itemNames := make([]string, 0, len(order.Items))
-	itemHTML := strings.Builder{}
-	for _, it := range order.Items {
-		title := ""
-		if it.Product != nil && strings.TrimSpace(it.Product.Name) != "" {
-			title = strings.TrimSpace(it.Product.Name)
-		} else {
-			title = fmt.Sprintf("Item #%d", it.ProductID)
+	var cardsHTML strings.Builder
+	cardsHTML.WriteString("<div style=\"margin:18px 0;border:2px solid #1f1b18;border-radius:14px;overflow:hidden;background-color:#ffffff\">")
+	cardsHTML.WriteString("<div style=\"background-color:#fbf7f0;padding:10px 16px;border-bottom:1.5px solid #e7dcc9;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#1f1b18\">Engines &amp; Kits in Your Order</div>")
+	cardsHTML.WriteString("<table role=\"presentation\" width=\"100%%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse\">")
+	for idx, it := range order.Items {
+		title := fmt.Sprintf("Item #%d", it.ProductID)
+		sku := fmt.Sprintf("PID-%d", it.ProductID)
+		if it.Product != nil {
+			if strings.TrimSpace(it.Product.Name) != "" {
+				title = strings.TrimSpace(it.Product.Name)
+			}
+			if strings.TrimSpace(it.Product.SKU) != "" {
+				sku = strings.TrimSpace(it.Product.SKU)
+			}
 		}
 		itemNames = append(itemNames, title)
-		itemHTML.WriteString("<li style=\"margin:6px 0;font-size:14px;color:#1f1b18;font-weight:600\">")
-		itemHTML.WriteString(esc(title))
-		itemHTML.WriteString("</li>")
+		imgURL := resolveProductImageURL(base, it.Product)
+		topBorder := ""
+		if idx > 0 {
+			topBorder = "border-top:1px solid #eee5d6;"
+		}
+		cardsHTML.WriteString("<tr>")
+		cardsHTML.WriteString(fmt.Sprintf("<td width=\"74\" style=\"padding:11px 0 11px 14px;%svertical-align:middle\"><div style=\"width:58px;height:58px;border:1.5px solid #e6dcc9;border-radius:10px;background-color:#faf5ec;overflow:hidden\"><img src=\"%s\" alt=\"%s\" width=\"58\" height=\"58\" style=\"display:block;width:58px;height:58px;object-fit:contain;border:0\" /></div></td>", topBorder, escapeAttr(imgURL), escapeAttr(title)))
+		cardsHTML.WriteString(fmt.Sprintf("<td style=\"padding:11px 14px;%svertical-align:middle\"><div style=\"font-size:13px;font-weight:800;color:#1f1b18;line-height:1.35\">%s</div><div style=\"font-size:11px;color:#6b6156;margin-top:3px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace\">SKU: %s</div></td>", topBorder, escapeHTML(title), escapeHTML(sku)))
+		cardsHTML.WriteString("</tr>")
 	}
+	cardsHTML.WriteString("</table></div>")
 
 	firstItem := "your Kavten model"
 	if len(itemNames) > 0 {
@@ -588,28 +654,31 @@ func BuildReviewInviteEmail(siteURL string, order models.Order, inviteURL string
 
 	subject := fmt.Sprintf("How is %s running? Share a verified review", firstItem)
 	text := fmt.Sprintf(
-		"Hi %s,\n\nThanks for ordering from Kavten (Order %s)!\n\nWe'd love to hear how your build is going. Because your order is verified, you can leave a Verified Buyer review in one click — no account required:\n\n%s\n\nItems in your order:\n- %s\n\nNeed tuning tips or want to show off your first start? Visit our Model Engine Forum anytime at %s/forum.\n\nHappy building,\nKavten — Working Model Engines & Community\n",
+		"Hi %s,\n\nThanks for ordering from Kavten (Order %s)!\n\nWe'd love to hear how your build is going. Because your order is verified, you can leave a Verified Buyer review in one click — no account required:\n\n%s\n\nItems in your order:\n- %s\n\nNeed tuning tips or want to show off your first start? Visit our Model Engine Forum anytime at %s/forum.\n\nHappy building,\nKavten Model Engines\nAfter-Sales & Tech Support: service@kavten.com\nPre-Sales & Wholesale: sales@kavten.com\n",
 		name,
 		order.OrderNumber,
 		inviteURL,
 		strings.Join(itemNames, "\n- "),
-		strings.TrimRight(siteURL, "/"),
+		base,
 	)
 
 	bodyHTML := fmt.Sprintf(
-		"<p style=\"margin:0 0 14px 0;font-size:14px;color:#27272a\">Hi <strong>%s</strong>, thanks for your Kavten order <strong>%s</strong>! Your honest build review helps fellow enthusiasts pick the right model engine and tuning setup.</p>"+
-			"<div style=\"background:#faf7f2;border:1px solid #e5ddd0;border-radius:12px;padding:14px 18px;margin:16px 0\">"+
-			"<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#78716c;margin-bottom:6px\">Purchased Engine / Kit</div>"+
-			"<ul style=\"margin:0;padding-left:18px\">%s</ul>"+
+		"<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p>"+
+			"<p style=\"margin:0 0 14px 0\">Thanks again for your Kavten order <strong>%s</strong>! Fellow builders love seeing real bench feedback, assembly notes, and first-start impressions before choosing their next engine.</p>"+
+			"%s"+
+			"<div style=\"background-color:#fffbeb;border:2px solid #1f1b18;border-radius:14px;padding:18px 16px;margin:18px 0;text-align:center\">"+
+			"<div style=\"font-size:24px;letter-spacing:6px;color:#eab308;margin-bottom:8px\">&#9733;&#9733;&#9733;&#9733;&#9733;</div>"+
+			"<div style=\"font-size:14px;font-weight:800;color:#1f1b18;margin-bottom:14px\">Rate your build in 30 seconds — no login needed</div>"+
+			"%s"+
+			"<div style=\"font-size:11px;color:#6b6156;margin-top:10px\">Verified Buyer badge included automatically · Link valid for 60 days</div>"+
 			"</div>"+
-			"<div style=\"margin:22px 0;text-align:center\"><a href=\"%s\" style=\"display:inline-block;background:#c41e2f;color:#ffffff;text-decoration:none;font-weight:800;font-size:15px;padding:13px 28px;border-radius:10px\">★★★★★ &nbsp;Write Your Verified Review (No Login Needed)</a></div>"+
-			"<p style=\"margin:12px 0 0 0;font-size:13px;color:#57534e;text-align:center\">This one-click verified buyer link stays active for 60 days. Need tuning help first? Reply to <a href=\"mailto:service@kavten.com\" style=\"color:#1d4ed8;font-weight:700\">service@kavten.com</a> or visit our <a href=\"%s/forum\" style=\"color:#c41e2f;font-weight:700\">Model Engine Forum</a>.</p>",
-		esc(name),
-		esc(order.OrderNumber),
-		itemHTML.String(),
-		esc(inviteURL),
-		esc(strings.TrimRight(siteURL, "/")),
+			"<p style=\"margin:10px 0 0 0;font-size:13px;color:#5c5349;text-align:center\">Need tuning or startup help before reviewing? Write to <a href=\"mailto:service@kavten.com\" style=\"color:#1d4ed8;font-weight:700;text-decoration:none\">service@kavten.com</a> or post in the <a href=\"%s/forum\" style=\"color:#c8282b;font-weight:700;text-decoration:none\">Model Engine Forum</a>.</p>",
+		escapeHTML(name),
+		escapeHTML(order.OrderNumber),
+		cardsHTML.String(),
+		renderKavtenPillButton(inviteURL, "Write Your Verified Review →", "primary"),
+		escapeAttr(base),
 	)
-	html := BuildKavtenEmailShell(siteURL, "VERIFIED REVIEW INVITE", fmt.Sprintf("How is your build going, %s?", name), "#c41e2f", bodyHTML)
+	html := BuildKavtenEmailShell(base, "VERIFIED REVIEW INVITE", fmt.Sprintf("How is your build going, %s?", name), "#c8282b", bodyHTML)
 	return subject, text, html
 }

@@ -123,33 +123,38 @@ func BuildShipmentNotificationEmail(siteURL string, order models.Order, manuals 
 			"</div>"
 	}
 
+	_ = itemsHTML
 	shippedRow := ""
 	if shippedAt != "" {
-		shippedRow = fmt.Sprintf("<tr><td style=\"width:140px;color:#64748b;font-size:13px;padding:3px 0\">Shipped At</td><td style=\"font-size:13px;color:#0f172a;padding:3px 0\">%s</td></tr>", escapeHTML(shippedAt))
+		shippedRow = fmt.Sprintf("<tr><td style=\"width:130px;color:#6b6156;font-size:13px;padding:4px 0\">Dispatched</td><td style=\"font-size:13px;font-weight:600;color:#1f1b18;padding:4px 0\">%s</td></tr>", escapeHTML(shippedAt))
 	}
-	ctaRow := "<div style=\"margin:18px 0 4px 0\">"
+	ctaRow := "<div style=\"margin:16px 0 2px 0\">"
 	if carrierURL != "" {
-		ctaRow += fmt.Sprintf("<a href=\"%s\" style=\"display:inline-block;background:#c41e2f;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:8px;margin-right:8px\">Track Live Parcel →</a>", escapeAttr(carrierURL))
+		ctaRow += renderKavtenPillButton(carrierURL, "Track Live Parcel →", "primary") + "&nbsp;&nbsp;"
 	}
 	if trackPage != "" {
-		ctaRow += fmt.Sprintf("<a href=\"%s\" style=\"display:inline-block;background:#18181b;color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:11px 20px;border-radius:8px\">View Order Status</a>", escapeAttr(trackPage))
+		ctaRow += renderKavtenPillButton(trackPage, "Order Status", "outline")
 	}
 	ctaRow += "</div>"
 
-	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0;font-size:14px;color:#27272a\">Good news — your Kavten order <strong>%s</strong> has shipped and is on its way!</p>", escapeHTML(orderNo)) +
+	name := fallbackStr(strings.TrimSpace(order.CustomerName), "Builder")
+	bodyHTML := fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p>", escapeHTML(name)) +
+		fmt.Sprintf("<p style=\"margin:0 0 14px 0\">Good news — your Kavten order <strong>%s</strong> has cleared workshop QC and is now on its way!</p>", escapeHTML(orderNo)) +
 		renderEmailOrderProgressBar(3) +
-		"<div style=\"background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:16px 18px;margin:14px 0\">" +
+		"<div style=\"background-color:#fbf7f0;border:2px solid #1f1b18;border-radius:14px;padding:16px 18px;margin:16px 0\">" +
+		"<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.07em;color:#c8282b;margin-bottom:10px\">Carrier &amp; Live Tracking</div>" +
 		"<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%\">" +
-		fmt.Sprintf("<tr><td style=\"width:140px;color:#64748b;font-size:13px;padding:3px 0\">Carrier</td><td style=\"font-size:14px;font-weight:800;color:#0f172a;padding:3px 0\">%s</td></tr>", escapeHTML(fallbackStr(carrier, "International Express"))) +
-		fmt.Sprintf("<tr><td style=\"width:140px;color:#64748b;font-size:13px;padding:3px 0\">Tracking #</td><td style=\"font-size:15px;font-weight:800;color:#b91c1c;font-family:ui-monospace,Menlo,Consolas,monospace;padding:3px 0\">%s</td></tr>", escapeHTML(fallbackStr(tracking, "-"))) +
+		fmt.Sprintf("<tr><td style=\"width:130px;color:#6b6156;font-size:13px;padding:4px 0\">Carrier</td><td style=\"font-size:14px;font-weight:800;color:#1f1b18;padding:4px 0\">%s</td></tr>", escapeHTML(fallbackStr(carrier, "International Express"))) +
+		fmt.Sprintf("<tr><td style=\"width:130px;color:#6b6156;font-size:13px;padding:4px 0\">Tracking #</td><td style=\"font-size:15px;font-weight:900;color:#c8282b;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:4px 0\">%s</td></tr>", escapeHTML(fallbackStr(tracking, "-"))) +
 		shippedRow +
 		"</table>" +
 		ctaRow +
 		"</div>" +
-		itemsHTML +
+		renderShippingDestinationBox(order) +
+		renderEmailOrderItemsTable(order, siteURL) +
 		manualsHTML
 
-	html = BuildKavtenEmailShell(siteURL, "ORDER SHIPPED", "Your Order "+orderNo+" Has Shipped!", "#c41e2f", bodyHTML)
+	html = BuildKavtenEmailShell(siteURL, "ORDER SHIPPED", "Your Order "+orderNo+" Has Shipped!", "#c8282b", bodyHTML)
 
 	return subject, text, html
 }

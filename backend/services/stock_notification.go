@@ -88,7 +88,7 @@ func ProcessStockNotifications(db *gorm.DB, productID uint) (StockNotifyResult, 
 		product, ok := products[sub.ProductID]
 		if !ok {
 			var p models.Product
-			if err := db.Select("id, sku, name, slug, price, stock_quantity, is_active, image_urls").First(&p, sub.ProductID).Error; err != nil {
+			if err := db.Preload("Images").Select("id, sku, name, slug, price, stock_quantity, is_active, image_urls").First(&p, sub.ProductID).Error; err != nil {
 				product = nil
 			} else {
 				product = &p
@@ -152,17 +152,27 @@ func BuildBackInStockEmail(siteURL string, product models.Product, variant *mode
 		"Good news!\n\n%s is back in stock at Kavten and can be ordered again.\n\nOrder now: %s\n\nStock is limited, so it may sell out again.\n\nYou are receiving this one-time email because you asked to be notified when this item was available. We will not email you about it again.\n",
 		name, link,
 	)
-	html = "<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;line-height:1.6;color:#1f1b18\">" +
-		"<div style=\"padding:18px 22px;background:#d11b2b;border-radius:14px 14px 0 0;color:#fff\">" +
-		"<div style=\"font-size:20px;font-weight:800\">KAVTEN</div>" +
-		"<div style=\"font-size:13px;opacity:0.9;margin-top:2px\">Back in stock</div></div>" +
-		"<div style=\"border:2px solid #1f1b18;border-top:none;border-radius:0 0 14px 14px;padding:22px;background:#fff\">" +
-		"<p style=\"margin:0 0 8px 0;font-size:15px\">Good news!</p>" +
-		fmt.Sprintf("<p style=\"margin:0 0 16px 0;font-size:15px\"><b>%s</b> is back in stock and can be ordered again.</p>", escapeHTML(name)) +
-		fmt.Sprintf("<p style=\"margin:0 0 18px 0\"><a href=\"%s\" style=\"display:inline-block;background:#d11b2b;color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:12px 20px;border-radius:999px\">Order now</a></p>", escapeAttr(link)) +
-		"<p style=\"margin:0 0 6px 0;font-size:13px;color:#6b7280\">Stock is limited, so it may sell out again.</p>" +
-		"<p style=\"margin:16px 0 0 0;font-size:12px;color:#9ca3af\">You are receiving this one-time email because you asked to be notified when this item was available. We will not email you about it again.</p>" +
-		"</div></div>"
+	base := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if base == "" {
+		base = "https://kavten.com"
+	}
+	imgURL := resolveProductImageURL(base, &product)
+	priceVal := product.Price
+	if variant != nil && variant.Price > 0 {
+		priceVal = variant.Price
+	}
+	bodyHTML := "<p style=\"margin:0 0 14px 0\">Good news — the model engine kit you requested an alert for is freshly restocked in the Kavten workshop and ready to ship.</p>" +
+		"<div style=\"margin:18px 0;border:2px solid #1f1b18;border-radius:14px;overflow:hidden;background-color:#fbf7f0\">" +
+		"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>" +
+		fmt.Sprintf("<td width=\"114\" style=\"padding:14px 0 14px 14px;vertical-align:middle\"><div style=\"width:96px;height:96px;border:1.5px solid #e6dcc9;border-radius:12px;background-color:#ffffff;overflow:hidden\"><img src=\"%s\" alt=\"%s\" width=\"96\" height=\"96\" style=\"display:block;width:96px;height:96px;object-fit:contain;border:0\" /></div></td>", escapeAttr(imgURL), escapeAttr(name)) +
+		"<td style=\"padding:14px 16px;vertical-align:middle\">" +
+		fmt.Sprintf("<div style=\"font-size:15px;font-weight:900;color:#1f1b18;line-height:1.35\"><a href=\"%s\" style=\"color:#1f1b18;text-decoration:none\">%s</a></div>", escapeAttr(link), escapeHTML(name)) +
+		fmt.Sprintf("<div style=\"margin-top:6px\"><span style=\"display:inline-block;background-color:#ffffff;border:1px solid #dfd4c0;color:#5c5349;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px\">SKU: %s</span></div>", escapeHTML(fallbackStr(product.SKU, "KAVTEN"))) +
+		fmt.Sprintf("<div style=\"margin-top:8px;font-size:20px;font-weight:900;color:#c8282b\">%s <span style=\"font-size:11px;font-weight:700;color:#15803d;background-color:#dcfce7;padding:2px 8px;border-radius:999px;vertical-align:middle\">IN STOCK</span></div>", escapeHTML(formatMoney(priceVal))) +
+		"</td></tr></table></div>" +
+		"<div style=\"margin:20px 0 14px 0;text-align:center\">" + renderKavtenPillButton(link, "Order Now Before It Sells Out →", "primary") + "</div>" +
+		"<p style=\"margin:0;font-size:12px;color:#6b6156;text-align:center\">Batch stock is limited and may sell out quickly. This is a one-time restock alert — we won't email you again for this request.</p>"
+	html = BuildKavtenEmailShell(base, "BACK IN STOCK", "Back in Stock: "+name, "#c8282b", bodyHTML)
 	return subject, text, html
 }
 

@@ -376,7 +376,7 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 	}
 
 	// Load order with items, products, and coupon
-	config.DB.Preload("Items.Product").Preload("User").Preload("Coupon").First(&order, order.ID)
+	config.DB.Preload("Items.Product.Images").Preload("User").Preload("Coupon").First(&order, order.ID)
 
 	// Admin notification: order created (best-effort, async)
 	siteURL := os.Getenv("SITE_URL")
@@ -445,7 +445,7 @@ func (oc *OrderController) GetOrders(c *gin.Context) {
 	query.Count(&total)
 
 	var orders []models.Order
-	if err := query.Preload("Items.Product").Preload("User").
+	if err := query.Preload("Items.Product.Images").Preload("User").
 		Offset(offset).Limit(pageSize).
 		Order("created_at DESC").Find(&orders).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -480,7 +480,7 @@ func (oc *OrderController) GetOrder(c *gin.Context) {
 	}
 
 	var order models.Order
-	if err := config.DB.Preload("Items.Product").Preload("Refunds").Preload("User").
+	if err := config.DB.Preload("Items.Product.Images").Preload("Refunds").Preload("User").
 		First(&order, parsedOrderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
@@ -602,7 +602,7 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 	}
 
 	// Load updated order with relationships
-	config.DB.Preload("Items.Product").Preload("User").First(&order, order.ID)
+	config.DB.Preload("Items.Product.Images").Preload("User").First(&order, order.ID)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":            true,
@@ -1000,7 +1000,7 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 	}
 
 	// Load updated order with relationships
-	config.DB.Preload("Items.Product").Preload("User").First(&order, order.ID)
+	config.DB.Preload("Items.Product.Images").Preload("User").First(&order, order.ID)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success":            true,

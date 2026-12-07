@@ -1175,10 +1175,23 @@ func SendAccountEmail(a *models.EmailAccount, req AccountSendRequest) error {
 		msg.SetHeader(k, v)
 	}
 
+	// RFC 5322 headers for inbox deliverability (prevent Gmail spam penalty)
+	if _, hasID := req.Headers["Message-ID"]; !hasID {
+		msg.SetHeader("Message-ID", buildEmailMessageID(a.Email))
+	}
+	msg.SetHeader("Date", time.Now().UTC().Format(time.RFC1123Z))
+
+	// RFC 2046 Section 5.1.4: multipart/alternative MUST order text/plain FIRST and text/html LAST
+	// because email clients (Gmail, Apple Mail, Outlook) render the LAST supported part.
 	if htmlBody != "" {
-		msg.SetBody("text/html", htmlBody)
+		if textBody == "" {
+			textBody = stripHTMLToPlainText(htmlBody)
+		}
 		if textBody != "" {
-			msg.AddAlternative("text/plain", textBody)
+			msg.SetBody("text/plain", textBody)
+			msg.AddAlternative("text/html", htmlBody)
+		} else {
+			msg.SetBody("text/html", htmlBody)
 		}
 	} else {
 		msg.SetBody("text/plain", textBody)

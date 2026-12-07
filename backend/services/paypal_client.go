@@ -154,6 +154,8 @@ func (client *PayPalAPIClient) CreateOrder(ctx context.Context, amount float64, 
 			"brand_name":          "Kavten Model Engines",
 			"shipping_preference": "NO_SHIPPING",
 			"user_action":         "PAY_NOW",
+			"return_url":          "https://kavten.com/orders/pay/" + url.PathEscape(referenceID) + "?paypal_return=1",
+			"cancel_url":          "https://kavten.com/orders/pay/" + url.PathEscape(referenceID) + "?paypal_cancel=1",
 		},
 	}
 	body, err := json.Marshal(payload)

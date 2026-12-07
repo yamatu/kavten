@@ -1107,6 +1107,7 @@ func MigratedModels() []interface{} {
 		&models.SocialLinkSetting{},
 		&models.EmailSetting{},
 		&models.EmailAccount{},
+		&models.OAuthSetting{},
 		&models.EmailForwardLog{},
 		&models.IndexNowSetting{},
 		&models.EmailVerificationCode{},

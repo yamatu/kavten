@@ -1308,3 +1308,8 @@ func TestAccountConnection(ctx context.Context, a *models.EmailAccount) map[stri
 
 // Helper for base64 encoding attachment preview if ever needed
 var _ = base64.StdEncoding
+
+// DecryptEmailSecret decrypts an AES-GCM encrypted secret stored via EncryptEmailSecret.
+func DecryptEmailSecret(val string) (string, error) {
+	return decryptString(val)
+}

@@ -92,24 +92,47 @@ func (sc *ShippingRateController) PublicCountries(c *gin.Context) {
 // freeShippingPublicCountries makes free-shipping countries selectable even without a rate
 // template, still honouring the selling-country whitelist when one is configured.
 func freeShippingPublicCountries(db *gorm.DB) []services.ShippingCountryPublic {
-	var free []models.ShippingFreeSetting
-	if err := db.Where("free_shipping_enabled = ?", true).Find(&free).Error; err != nil || len(free) == 0 {
-		return nil
+	var allSettings []models.ShippingFreeSetting
+	_ = db.Find(&allSettings).Error
+	explicitDisabled := map[string]bool{}
+	globalFree := false
+	for _, f := range allSettings {
+		if f.CountryCode == services.GlobalFreeShippingCode {
+			globalFree = f.FreeShippingEnabled
+		} else if !f.FreeShippingEnabled {
+			explicitDisabled[strings.ToUpper(f.CountryCode)] = true
+		}
 	}
 	var allowed []models.ShippingAllowedCountry
 	db.Find(&allowed)
 	whitelist := map[string]bool{}
 	for _, a := range allowed {
-		whitelist[a.CountryCode] = true
+		whitelist[strings.ToUpper(a.CountryCode)] = true
 	}
-	out := make([]services.ShippingCountryPublic, 0, len(free))
-	for _, f := range free {
-		if len(whitelist) > 0 && !whitelist[f.CountryCode] {
+	seen := map[string]bool{}
+	out := make([]services.ShippingCountryPublic, 0, 48)
+	if globalFree {
+		for _, wc := range services.DefaultWorldwideCountries() {
+			cc := strings.ToUpper(wc.CountryCode)
+			if explicitDisabled[cc] || (len(whitelist) > 0 && !whitelist[cc]) {
+				continue
+			}
+			seen[cc] = true
+			out = append(out, wc)
+		}
+	}
+	for _, f := range allSettings {
+		cc := strings.ToUpper(f.CountryCode)
+		if !f.FreeShippingEnabled || cc == services.GlobalFreeShippingCode || seen[cc] {
 			continue
 		}
+		if len(whitelist) > 0 && !whitelist[cc] {
+			continue
+		}
+		seen[cc] = true
 		out = append(out, services.ShippingCountryPublic{
-			CountryCode: f.CountryCode,
-			CountryName: services.EnglishCountryName(f.CountryCode, f.CountryName),
+			CountryCode: cc,
+			CountryName: services.EnglishCountryName(cc, f.CountryName),
 			Currency:    "USD",
 		})
 	}
@@ -736,7 +759,19 @@ func (sc *ShippingRateController) PublicFreeShippingCountries(c *gin.Context) {
 		CountryName string `json:"country_name"`
 	}
 	out := make([]publicEntry, 0, len(list))
+	seen := map[string]bool{}
+	for _, item := range freeShippingPublicCountries(db) {
+		seen[item.CountryCode] = true
+		out = append(out, publicEntry{CountryCode: item.CountryCode, CountryName: item.CountryName})
+	}
 	for _, s := range list {
+		if s.CountryCode == services.GlobalFreeShippingCode {
+			out = append(out, publicEntry{CountryCode: services.GlobalFreeShippingCode, CountryName: "Worldwide (All Countries)"})
+			continue
+		}
+		if seen[strings.ToUpper(s.CountryCode)] {
+			continue
+		}
 		out = append(out, publicEntry{CountryCode: s.CountryCode, CountryName: services.EnglishCountryName(s.CountryCode, s.CountryName)})
 	}
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "OK", Data: out})

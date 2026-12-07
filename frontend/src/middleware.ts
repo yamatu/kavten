@@ -473,10 +473,13 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/admin') ||
     pathname.startsWith('/account') ||
     pathname.startsWith('/checkout') ||
+    pathname.startsWith('/orders/pay/') ||
+    pathname === '/login' ||
     pathname === '/register' ||
     pathname === '/forgot-password'
   ) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
   }
 
   if (isHomepagePreview || request.nextUrl.searchParams.get('admin_preview') === '1') {

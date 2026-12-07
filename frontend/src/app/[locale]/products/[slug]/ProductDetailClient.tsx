@@ -879,8 +879,41 @@ export default function ProductDetailClient({
                 ) : null}
               </section>
 
-              {/* Shipping Calculator */}
-              {shippingCountries.length > 0 && (
+              {/* Free Worldwide Shipping + Optional DHL Express Promise */}
+              <div className="mt-5 sm:mt-6 rounded-2xl border-2 border-[var(--site-ink)] bg-[#f4fbf6] p-4 shadow-[3px_3px_0_rgba(31,27,24,0.12)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white">
+                      <TruckIcon className="h-4 w-4" />
+                    </span>
+                    <span className="text-sm font-extrabold text-[var(--site-ink)]">
+                      FREE Worldwide Tracked Shipping
+                    </span>
+                  </div>
+                  <span className="rounded-full border border-emerald-700 bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                    $0.00 STANDARD
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-700">
+                  Every model engine &amp; kit includes <strong>free tracked standard shipping worldwide</strong> (protective foam export packing included).
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-[#fffbeb] px-3 py-2 text-xs text-amber-950">
+                  <span>
+                    <strong>Need DHL Express (3–5 days)?</strong> Extra shipping fee calculated separately —{' '}
+                    <a href="mailto:service@kavten.com" className="font-bold underline">service@kavten.com</a> or request at checkout.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleWhatsAppInquiry(false)}
+                    className="shrink-0 font-extrabold text-emerald-700 hover:underline"
+                  >
+                    Ask DHL Quote →
+                  </button>
+                </div>
+              </div>
+
+              {/* Shipping Calculator (shown only when global free shipping is turned off in admin) */}
+              {shippingCountries.length > 0 && !freeShippingCodes.has('**') && (
                 <div className="pdp-tile mt-5 rounded-lg border border-slate-200 bg-white p-3.5 sm:mt-6 sm:p-4">
                   <h3 className="text-sm font-semibold text-slate-950 flex items-center mb-3">
                     <TruckIcon className="h-4 w-4 mr-2 text-[var(--site-primary)]" />

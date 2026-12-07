@@ -31,6 +31,7 @@ type OrderCreateRequest struct {
 	CustomerPhone   string `json:"customer_phone"`
 	ShippingAddress string `json:"shipping_address" binding:"required"`
 	ShippingCountry string `json:"shipping_country" binding:"required"`
+	ShippingMethod  string `json:"shipping_method"` // standard_free | dhl_express_quote
 	BillingAddress  string `json:"billing_address" binding:"required"`
 	Notes           string `json:"notes"`
 	CouponCode      string `json:"coupon_code"` // Optional coupon code
@@ -307,7 +308,25 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 		CouponCode:      req.CouponCode,
 		CouponID:        couponID,
 		Currency:        "USD",
-		Notes:           req.Notes,
+		Notes:           func() string {
+			if strings.EqualFold(strings.TrimSpace(req.ShippingMethod), "dhl_express_quote") {
+				prefix := "[DHL Express Quote Requested] Customer requested a separate DHL Express shipping fee quote before payment."
+				if strings.TrimSpace(req.Notes) != "" {
+					return prefix + "\n" + strings.TrimSpace(req.Notes)
+				}
+				return prefix
+			}
+			return req.Notes
+		}(),
+		ShippingCarrier: func() string {
+			if strings.EqualFold(strings.TrimSpace(req.ShippingMethod), "dhl_express_quote") {
+				return "DHL Express (Quote Requested)"
+			}
+			if shippingFee == 0 {
+				return "Free Standard Tracked"
+			}
+			return ""
+		}(),
 		Items:           orderItems,
 	}
 
@@ -682,6 +701,7 @@ func (oc *OrderController) GetOrderByNumber(c *gin.Context) {
 		Preload("Items.Product", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id, name, slug, sku, image_urls")
 		}).
+		Preload("Items.Product.Images").
 		First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"success": false,
@@ -699,7 +719,10 @@ func (oc *OrderController) GetOrderByNumber(c *gin.Context) {
 		"success": true,
 		"message": "Order retrieved successfully",
 		"data": gin.H{
-			"order_number":     order.OrderNumber,
+			"id":                  order.ID,
+			"order_number":        order.OrderNumber,
+			"coupon_code":         order.CouponCode,
+			"shipping_quote_note": order.ShippingQuoteNote,
 			"customer_name":    order.CustomerName,
 			"customer_email":   maskPublicEmail(order.CustomerEmail),
 			"customer_phone":   maskPublicPhone(order.CustomerPhone),
@@ -1060,4 +1083,93 @@ func resolveOrderVariant(db *gorm.DB, productID uint, requested *uint) (*models.
 		return nil, err
 	}
 	return &v, nil
+}
+
+
+// POST /api/v1/admin/orders/:id/adjust-shipping
+// Allows admin to set/update a custom shipping fee (e.g. DHL Express quote) on an unpaid order,
+// recalculates total_amount, invalidates any stale PayPal order session, and pushes the updated
+// total to the customer's web payment page (/orders/pay/:orderNumber) and email inbox.
+func (oc *OrderController) AdjustOrderShipping(c *gin.Context) {
+	orderID, ok := utils.ParsePositiveUint(c.Param("id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid order ID"})
+		return
+	}
+	var req struct {
+		ShippingFee       float64 `json:"shipping_fee"`
+		ShippingCarrier   string  `json:"shipping_carrier"`
+		ShippingQuoteNote string  `json:"shipping_quote_note"`
+		NotifyCustomer    *bool   `json:"notify_customer"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid payload", "error": err.Error()})
+		return
+	}
+	if req.ShippingFee < 0 || req.ShippingFee > 50000 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Shipping fee must be between 0 and 50000 USD"})
+		return
+	}
+
+	var order models.Order
+	if err := config.DB.Preload("Items.Product.Images").First(&order, orderID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "Order not found"})
+		return
+	}
+	if strings.EqualFold(order.PaymentStatus, "paid") {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "已支付订单不可修改应付运费，如需补收运费请另行发收款单或联系客户"})
+		return
+	}
+	if strings.EqualFold(order.Status, "cancelled") {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "已取消订单不可修改运费"})
+		return
+	}
+
+	prevFee := order.ShippingFee
+	order.ShippingFee = req.ShippingFee
+	if carrier := strings.TrimSpace(req.ShippingCarrier); carrier != "" {
+		order.ShippingCarrier = carrier
+	} else if req.ShippingFee == 0 {
+		order.ShippingCarrier = "Free Standard Tracked"
+	}
+	order.ShippingQuoteNote = strings.TrimSpace(req.ShippingQuoteNote)
+
+	netSubtotal := order.SubtotalAmount - order.DiscountAmount
+	if netSubtotal < 0 {
+		netSubtotal = 0
+	}
+	order.TotalAmount = netSubtotal + order.ShippingFee
+	// Clear any previous PayPal order session so the customer's next PayPal click charges the exact new total
+	order.PaymentID = ""
+
+	if err := config.DB.Save(&order).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "Failed to update order shipping fee"})
+		return
+	}
+
+	notify := true
+	if req.NotifyCustomer != nil {
+		notify = *req.NotifyCustomer
+	}
+	baseURL := oauthSiteBaseURL()
+	payURL := baseURL + "/orders/pay/" + order.OrderNumber
+	emailMeta := gin.H{"attempted": false, "sent": false, "error": ""}
+	if notify && strings.TrimSpace(order.CustomerEmail) != "" {
+		emailMeta["attempted"] = true
+		if err := services.SendOrderShippingAdjustedEmail(config.DB, baseURL, order.ID, prevFee, order.ShippingQuoteNote); err != nil {
+			emailMeta["error"] = err.Error()
+		} else {
+			emailMeta["sent"] = true
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Shipping fee updated and pushed to web & email",
+		"data": gin.H{
+			"order":              order,
+			"pay_url":            payURL,
+			"email_notification": emailMeta,
+		},
+	})
 }

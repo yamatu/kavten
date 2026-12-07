@@ -580,6 +580,7 @@ export interface Order {
   shipping_carrier?: string;
   shipping_country?: string;
   shipping_fee?: number;
+  shipping_quote_note?: string;
   shipped_at?: string;
   shipped_email_sent_at?: string;
   customer_paid_email_sent_at?: string;

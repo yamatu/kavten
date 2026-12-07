@@ -7,7 +7,10 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
-import { useCustomer } from '@/store/customer.store';
+import { useCustomer, useCustomerStore } from '@/store/customer.store';
+import { CustomerService } from '@/services/customer.service';
+import { authUtils } from '@/lib/api';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import Layout from '@/components/layout/Layout';
 import AuthShowcaseShell, { sanitizeReturnUrl } from '@/components/auth/AuthShowcaseShell';
 import {
@@ -42,11 +45,45 @@ function LoginForm() {
     resolver: yupResolver(loginSchema),
   });
 
+  // Handle Google OAuth callback redirect (?google_auth=success or ?google_error=...)
   useEffect(() => {
-    if (isAuthenticated) {
+    const gAuth = searchParams.get('google_auth');
+    const gErr = searchParams.get('google_error');
+    if (gErr) {
+      const errMap: Record<string, string> = {
+        access_denied: 'Google sign-in was cancelled.',
+        email_not_verified: 'Your Google email address is not verified.',
+        account_inactive: 'This account is inactive. Please contact service@kavten.com.',
+        not_configured: 'Google sign-in is not enabled yet.',
+      };
+      toast.error(errMap[gErr] || 'Google sign-in failed. Please try again.');
+      return;
+    }
+    if (gAuth === 'success') {
+      void CustomerService.getProfile()
+        .then((cust) => {
+          authUtils.setCustomerToken('oauth');
+          useCustomerStore.setState({
+            customer: cust,
+            token: null,
+            isAuthenticated: true,
+            isLoading: false,
+            error: null,
+          });
+          toast.success('Signed in with Google!');
+          router.replace(returnUrl);
+        })
+        .catch(() => {
+          toast.error('Could not complete Google sign-in session. Please try again.');
+        });
+    }
+  }, [searchParams, router, returnUrl]);
+
+  useEffect(() => {
+    if (isAuthenticated && searchParams.get('google_auth') !== 'success') {
       router.push(returnUrl);
     }
-  }, [isAuthenticated, router, returnUrl]);
+  }, [isAuthenticated, router, returnUrl, searchParams]);
 
   const onSubmit = async (data: LoginFormData) => {
     try {
@@ -82,7 +119,11 @@ function LoginForm() {
         </p>
       </div>
 
-      <form className="mt-6 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <div className="mt-5">
+        <GoogleSignInButton returnUrl={returnUrl} label="Continue with Google" />
+      </div>
+
+      <form className="mt-5 space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
         {/* Email */}
         <div>
           <label htmlFor="login-email" className="mb-1.5 flex items-center justify-between text-xs font-extrabold uppercase tracking-wide text-[var(--site-ink)]">

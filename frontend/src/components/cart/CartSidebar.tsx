@@ -201,7 +201,7 @@ export function CartSidebar() {
                           <p>{formatCurrency(total)}</p>
                         </div>
                         <p className="mt-0.5 text-sm text-gray-500">
-                          Shipping calculated at checkout.
+                          Free Worldwide Tracked Shipping included · Optional DHL Express available (contact us)
                         </p>
                         {hasSoldOut ? (
                           <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-[var(--site-primary)]">

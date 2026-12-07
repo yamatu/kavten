@@ -14,6 +14,7 @@ import { ShippingRateService } from '@/services/shipping-rate.service';
 import Layout from '@/components/layout/Layout';
 import PayPalCheckout from '@/components/checkout/PayPalCheckout';
 import CouponField from '@/components/checkout/CouponField';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import type { CouponValidateResponse } from '@/services/coupon.service';
 import { formatCurrency, getProductImageUrl, getDefaultProductImageWithSku } from '@/lib/utils';
 import { Order } from '@/types';
@@ -104,6 +105,8 @@ export default function GuestCheckoutPage() {
 
   const [shippingCountries, setShippingCountries] = useState<Array<{ country_code: string; country_name: string; currency: string }>>([]);
   const [freeShippingCodes, setFreeShippingCodes] = useState<string[]>([]);
+  const [shippingMethod, setShippingMethod] = useState<'standard_free' | 'dhl_express_quote'>('standard_free');
+  const [showDhlPayNow, setShowDhlPayNow] = useState(false);
   const [shippingFee, setShippingFee] = useState(0);
   const [quotingShipping, setQuotingShipping] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidateResponse | null>(null);
@@ -184,6 +187,9 @@ export default function GuestCheckoutPage() {
         setFreeShippingCodes(freeCountries.map((c) => c.country_code));
         if (countries.length === 1) {
           selectShipCountry(countries[0].country_code, countries[0].country_name);
+        } else if (!watch('shipping_country')) {
+          const us = countries.find((c) => c.country_code === 'US');
+          if (us) selectShipCountry(us.country_code, us.country_name);
         }
       } catch {
         if (alive) setShippingCountries([]);
@@ -201,7 +207,7 @@ export default function GuestCheckoutPage() {
         setQuotingShipping(false);
         return;
       }
-      if (freeShippingCodes.includes(shippingCountry)) {
+      if (freeShippingCodes.includes('**') || freeShippingCodes.includes(shippingCountry)) {
         setShippingFee(0);
         setQuotingShipping(false);
         return;
@@ -262,6 +268,7 @@ export default function GuestCheckoutPage() {
         customer_phone: data.customer_phone.trim(),
         shipping_address: shippingParts.join(', '),
         shipping_country: data.shipping_country,
+        shipping_method: shippingMethod,
         billing_address: billingParts.join(', '),
         notes: [data.company ? `Company: ${data.company.trim()}` : '', data.notes?.trim() || ''].filter(Boolean).join('\n'),
         items: items.map((item) => ({
@@ -278,7 +285,7 @@ export default function GuestCheckoutPage() {
       setCurrentOrder(order);
       setStep('payment');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      toast.success('Order details saved! Complete payment below.');
+      toast.success(shippingMethod === 'dhl_express_quote' ? 'Order saved! Contact us via WhatsApp or email for your DHL Express quote.' : 'Order details saved! Complete payment below.');
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Failed to create order'));
     } finally {
@@ -306,7 +313,7 @@ export default function GuestCheckoutPage() {
     toast.error('Payment could not be completed. Please try again.');
   };
 
-  const isFreeShipping = Boolean(shippingCountry && freeShippingCodes.includes(shippingCountry));
+  const isFreeShipping = shippingMethod === 'standard_free' && (freeShippingCodes.includes('**') || Boolean(shippingCountry && freeShippingCodes.includes(shippingCountry)));
   const couponDiscount = appliedCoupon?.valid ? Number(appliedCoupon.discount_amount) || 0 : 0;
   const grandTotal = Math.max(0, total - couponDiscount) + (isFreeShipping ? 0 : shippingFee);
   const displayItems = step === 'form' ? items : orderSnapshotItems;
@@ -372,16 +379,19 @@ export default function GuestCheckoutPage() {
                   : 'Order Confirmed!'}
               </h1>
               <p className="mt-1.5 text-sm text-slate-600">
-                Working model engines &amp; mechanical kits · Tracked worldwide shipping · Bench QC before dispatch
+                Working model engines &amp; mechanical kits · FREE worldwide tracked shipping · Optional DHL Express
               </p>
             </div>
             {!isAuthenticated && step === 'form' && (
-              <Link
-                href="/login?returnUrl=/checkout/guest"
-                className="text-xs font-bold text-[var(--site-primary)] hover:underline"
-              >
-                Already have an account? Sign in for faster checkout →
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/login?returnUrl=/checkout/guest"
+                  className="text-xs font-bold text-[var(--site-primary)] hover:underline"
+                >
+                  Already have an account? Sign in →
+                </Link>
+                <div className="w-44"><GoogleSignInButton returnUrl="/checkout/guest" label="Google Sign In" compact /></div>
+              </div>
             )}
           </div>
 
@@ -713,6 +723,68 @@ export default function GuestCheckoutPage() {
                       </div>
                     )}
 
+                    {/* Shipping Method: Free Worldwide Standard vs DHL Express Quote */}
+                    <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                      <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-800">
+                        Shipping Method *
+                      </label>
+                      <div className="grid grid-cols-1 gap-2.5">
+                        <label
+                          className={`flex items-start gap-3 rounded-xl border-2 p-3.5 cursor-pointer transition ${
+                            shippingMethod === 'standard_free'
+                              ? 'border-emerald-600 bg-emerald-50/60'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="shipping_method_radio"
+                            checked={shippingMethod === 'standard_free'}
+                            onChange={() => setShippingMethod('standard_free')}
+                            className="mt-1 h-4 w-4 text-emerald-600"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-extrabold text-slate-950">Standard Tracked Worldwide Shipping</span>
+                              <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                                FREE ($0.00)
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              Free door-to-door tracked shipping worldwide (7–15 business days, foam-cushioned export packing).
+                            </p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`flex items-start gap-3 rounded-xl border-2 p-3.5 cursor-pointer transition ${
+                            shippingMethod === 'dhl_express_quote'
+                              ? 'border-amber-600 bg-amber-50/70'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="shipping_method_radio"
+                            checked={shippingMethod === 'dhl_express_quote'}
+                            onChange={() => setShippingMethod('dhl_express_quote')}
+                            className="mt-1 h-4 w-4 text-amber-600"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-extrabold text-slate-950">DHL Express (3–5 Business Days)</span>
+                              <span className="rounded-full border border-amber-500 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
+                                Contact for Quote
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              Extra express shipping fee calculated separately. Submit your order first without paying — our team will add the exact DHL rate and push a direct payment link to your webpage &amp; email.
+                            </p>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+
                     <div className="pt-3 border-t border-slate-100">
                       <label className="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">Order / Delivery Notes (Optional)</label>
                       <textarea
@@ -820,7 +892,7 @@ export default function GuestCheckoutPage() {
                       disabled={isProcessing || quotingShipping}
                       className="site-primary-action site-buy-action w-full mt-5 px-5 py-3.5 text-base font-extrabold disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isProcessing ? 'Creating Order...' : 'Continue to Secure Payment →'}
+                      {isProcessing ? 'Creating Order...' : shippingMethod === 'dhl_express_quote' ? 'Submit Order for DHL Express Quote →' : 'Continue to Secure Payment →'}
                     </button>
 
                     {/* Trust Highlights */}
@@ -871,6 +943,56 @@ export default function GuestCheckoutPage() {
                     </div>
                   </div>
 
+                  {shippingMethod === 'dhl_express_quote' && !showDhlPayNow ? (
+                    <div className="space-y-4">
+                      <div className="rounded-2xl border-2 border-[#1f1b18] bg-[#fffbeb] p-5 space-y-3">
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-200 px-3 py-1 text-[11px] font-extrabold text-amber-950">
+                          DHL EXPRESS QUOTE REQUESTED
+                        </div>
+                        <h3 className="text-lg font-extrabold text-slate-950">
+                          Order #{currentOrder.order_number} Saved — Ready for DHL Quote
+                        </h3>
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          No payment has been charged yet. Reach out to our workshop team with your order number — we will calculate the exact DHL Express fee to <strong>{currentOrder.shipping_country}</strong>, update your order total, and email you a direct one-click payment link.
+                        </p>
+                        <div className="flex flex-wrap gap-2.5 pt-1">
+                          <a
+                            href={`https://wa.me/8619306210855?text=${encodeURIComponent(`Hi Kavten, I requested a DHL Express shipping quote for Order #${currentOrder.order_number} (${currentOrder.shipping_country}). Please let me know the DHL shipping fee!`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center rounded-full border-2 border-[#1f1b18] bg-[#16a34a] px-5 py-2.5 text-xs font-extrabold text-white hover:opacity-95"
+                          >
+                            WhatsApp for Fast DHL Quote →
+                          </a>
+                          <a
+                            href={`mailto:service@kavten.com?subject=${encodeURIComponent(`DHL Express Quote Request — Order ${currentOrder.order_number}`)}&body=${encodeURIComponent(`Hi Kavten Team,
+
+Please quote DHL Express shipping for my order ${currentOrder.order_number} to ${currentOrder.shipping_country}.
+
+Thank you!`)}`}
+                            className="inline-flex items-center justify-center rounded-full border-2 border-[#1f1b18] bg-white px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-[#faf5ec]"
+                          >
+                            Email service@kavten.com
+                          </a>
+                          <Link
+                            href={`/orders/pay/${encodeURIComponent(currentOrder.order_number)}`}
+                            className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-slate-900"
+                          >
+                            Bookmark Order Payment Page
+                          </Link>
+                        </div>
+                      </div>
+                      <div className="text-center">
+                        <button
+                          type="button"
+                          onClick={() => setShowDhlPayNow(true)}
+                          className="text-xs font-bold text-slate-500 underline hover:text-slate-900"
+                        >
+                          Changed your mind? Pay now with FREE Standard Tracked Shipping instead →
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
                   <PayPalCheckout
                     orderId={currentOrder.id}
                     orderNumber={currentOrder.order_number}
@@ -880,6 +1002,7 @@ export default function GuestCheckoutPage() {
                     onError={handlePaymentError}
                     disabled={isProcessing}
                   />
+                  )}
 
                   {isProcessing && (
                     <div className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-medium text-slate-700">

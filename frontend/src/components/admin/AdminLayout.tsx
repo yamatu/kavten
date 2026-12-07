@@ -96,6 +96,7 @@ const navigation: Array<{ key: string; name: string; href: string; icon: typeof 
   { key: 'nav.paypal', name: 'Payment & PayPal', href: '/admin/paypal', icon: CreditCardIcon, group: 'store' },
   { key: 'nav.shipping', name: 'Shipping Rates', href: '/admin/shipping-rates', icon: TruckIcon, group: 'store' },
   { key: 'nav.commercePolicy', name: 'Commerce Policy', href: '/admin/commerce-policy', icon: ScaleIcon, group: 'store' },
+  { key: 'nav.oauth', name: 'Google 登录', href: '/admin/oauth', icon: ShieldCheckIcon, group: 'store' },
   // 运维与高级工具 (默认折叠，访问时自动展开)
   { key: 'nav.aiAssistant', name: 'AI Assistant', href: '/admin/ai-assistant', icon: SparklesIcon, group: 'advanced' },
   { key: 'nav.aiSeo', name: 'AI SEO / Category Jobs', href: '/admin/ai-seo', icon: SparklesIcon, group: 'advanced' },

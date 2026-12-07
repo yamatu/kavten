@@ -74,6 +74,12 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
 
   const [inviting, setInviting] = useState(false);
   const [inviteResult, setInviteResult] = useState<AdminReviewInviteDispatchResult | null>(null);
+  const [adjShipFee, setAdjShipFee] = useState('0');
+  const [adjCarrier, setAdjCarrier] = useState('DHL Express');
+  const [adjNote, setAdjNote] = useState('');
+  const [adjNotify, setAdjNotify] = useState(true);
+  const [adjustingShip, setAdjustingShip] = useState(false);
+  const [lastPayUrl, setLastPayUrl] = useState('');
 
   useEffect(() => {
     if (!order) return;
@@ -90,6 +96,11 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
     setStatusNote('');
     setNotifyCustomer(true);
     setInviteResult(null);
+    setAdjShipFee(String(Number(order.shipping_fee || 0)));
+    setAdjCarrier(order.shipping_carrier && !order.shipping_carrier.includes('Free') ? order.shipping_carrier.replace(' (Quote Requested)', '') : 'DHL Express');
+    setAdjNote((order as any).shipping_quote_note || '');
+    setAdjNotify(true);
+    setLastPayUrl(`https://kavten.com/orders/pay/${order.order_number}`);
   }, [order]);
 
   if (!order) return null;
@@ -147,6 +158,38 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
       toast.success('已复制货代打单地址与 SKU 清单！');
     } catch {
       toast.error('复制失败');
+    }
+  };
+
+  const handleAdjustShipping = async () => {
+    const fee = parseFloat(adjShipFee);
+    if (Number.isNaN(fee) || fee < 0) {
+      toast.error('请输入有效的运费金额（USD，>= 0）');
+      return;
+    }
+    setAdjustingShip(true);
+    try {
+      const res = await OrderService.adjustOrderShipping(order.id, {
+        shipping_fee: fee,
+        shipping_carrier: adjCarrier.trim() || (fee === 0 ? 'Free Standard Tracked' : 'DHL Express'),
+        shipping_quote_note: adjNote.trim(),
+        notify_customer: adjNotify,
+      });
+      setLastPayUrl(res.pay_url);
+      if (res.email_notification?.attempted) {
+        if (res.email_notification.sent) {
+          toast.success(`运费已改为 $${fee.toFixed(2)}，已同步更新网页并发送付款邮件给客户！`, { duration: 5000 });
+        } else {
+          toast.success(`网页金额已更新为 $${res.order.total_amount.toFixed(2)}（邮件发送未成功：${res.email_notification.error || '请检查邮箱配置'}）`, { duration: 6000 });
+        }
+      } else {
+        toast.success(`运费已更新为 $${fee.toFixed(2)}，网页付款链接已同步生效！`);
+      }
+      onUpdated();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || '修改运费失败');
+    } finally {
+      setAdjustingShip(false);
     }
   };
 
@@ -430,6 +473,122 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
               </span>
             </div>
           </div>
+
+          {/* Custom Shipping Fee / DHL Express Quote Adjustment & Push (Unpaid Orders) */}
+          {order.payment_status !== 'paid' && order.status !== 'cancelled' && (
+            <div className="rounded-xl border-2 border-amber-300 bg-amber-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-extrabold text-amber-950">修改客户运费 &amp; 重新推送付款（DHL 加急 / 自定义运费）</h4>
+                  <p className="text-[11px] text-amber-900/80 mt-0.5">
+                    修改后自动重算订单总额、刷新网页支付页，并默认推送带「一键付款按钮」的 Kavten 邮件给客户
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = lastPayUrl || `https://kavten.com/orders/pay/${order.order_number}`;
+                    navigator.clipboard.writeText(url);
+                    toast.success('已复制客户专属付款链接，可直接发给 WhatsApp / 邮件！');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-white px-2.5 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
+                >
+                  <ClipboardDocumentIcon className="h-3.5 w-3.5" />
+                  复制付款链接
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'DHL Express', carrier: 'DHL Express' },
+                  { label: 'FedEx Priority', carrier: 'FedEx Priority' },
+                  { label: 'UPS Express', carrier: 'UPS Express' },
+                  { label: '恢复标准免邮 ($0)', carrier: 'Free Standard Tracked', fee: '0' },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setAdjCarrier(p.carrier);
+                      if (p.fee !== undefined) setAdjShipFee(p.fee);
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                      adjCarrier === p.carrier
+                        ? 'border-amber-700 bg-amber-700 text-white'
+                        : 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-amber-950 mb-1">承运方式 / 运费名称</label>
+                  <input
+                    type="text"
+                    value={adjCarrier}
+                    onChange={(e) => setAdjCarrier(e.target.value)}
+                    placeholder="如 DHL Express"
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-amber-950 mb-1">加收运费金额 (USD)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={adjShipFee}
+                    onChange={(e) => setAdjShipFee(e.target.value)}
+                    placeholder="例如 65.00"
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-mono font-bold focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-amber-950 mb-1">给客户的运费说明（会显示在网页与邮件中）</label>
+                <input
+                  type="text"
+                  value={adjNote}
+                  onChange={(e) => setAdjNote(e.target.value)}
+                  placeholder="例如：DHL Express 3-5 business days door-to-door shipping added as requested."
+                  className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-amber-950">
+                    改后应付总额：
+                    <span className="text-sm font-black text-red-700 ml-1">
+                      {formatCurrency(Math.max(0, Number(order.subtotal_amount || 0) - Number(order.discount_amount || 0)) + (parseFloat(adjShipFee) || 0))} USD
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={adjNotify}
+                      onChange={(e) => setAdjNotify(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-amber-400 text-amber-700"
+                    />
+                    同时发送「运费更新 + 在线付款」邮件到 {order.customer_email}
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  disabled={adjustingShip}
+                  onClick={handleAdjustShipping}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+                >
+                  <BanknotesIcon className="h-4 w-4" />
+                  {adjustingShip ? '推送中...' : '保存运费并推送（网页 + 邮箱）'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 1-Click Verified Buyer Review Invite */}
           <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 space-y-3">

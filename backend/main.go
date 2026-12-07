@@ -114,6 +114,7 @@ func main() {
 	services.StartStockNotificationScheduler()
 	services.StartVisitorLogWriter()
 	services.EnsureDefaultEmailAccounts(config.GetDB())
+	services.EnsureDefaultGlobalFreeShipping(config.GetDB())
 	services.StartEmailForwardScheduler()
 
 	// Get host and port from environment

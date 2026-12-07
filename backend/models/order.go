@@ -34,6 +34,7 @@ type Order struct {
 	ShippingCarrier    string      `json:"shipping_carrier" gorm:"type:varchar(100)"`
 	ShippingCountry    string      `json:"shipping_country" gorm:"type:varchar(2)"` // ISO 3166-1 alpha-2
 	ShippingFee        float64     `json:"shipping_fee" gorm:"default:0"`
+	ShippingQuoteNote  string      `json:"shipping_quote_note" gorm:"type:text"`
 	ShippedAt               *time.Time  `json:"shipped_at"`
 	ShippedEmailSentAt      *time.Time  `json:"shipped_email_sent_at"`
 	CustomerPaidEmailSentAt *time.Time  `json:"customer_paid_email_sent_at"`

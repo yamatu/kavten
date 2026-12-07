@@ -12,6 +12,7 @@ import { CustomerService } from '@/services/customer.service';
 import { EmailService } from '@/services/email.service';
 import Layout from '@/components/layout/Layout';
 import AuthShowcaseShell, { sanitizeReturnUrl } from '@/components/auth/AuthShowcaseShell';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import {
   BuildingOfficeIcon,
   CheckCircleIcon,
@@ -252,7 +253,11 @@ function RegisterForm() {
         </p>
       </div>
 
-      <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <div className="mt-5">
+        <GoogleSignInButton returnUrl={returnUrl} label="Sign up with Google" />
+      </div>
+
+      <form className="mt-5 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         {/* Email (Required) */}
         <div>
           <label htmlFor="reg-email" className="mb-1.5 flex items-center justify-between text-xs font-extrabold uppercase tracking-wide text-[var(--site-ink)]">

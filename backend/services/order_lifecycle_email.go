@@ -641,3 +641,92 @@ func SendOrderLifecycleEmail(db *gorm.DB, siteURL string, orderID uint, stage st
 	}
 	return err
 }
+
+
+// BuildOrderShippingAdjustedEmail builds a Kavten Workshop branded email notifying the customer
+// that their shipping method / fee (e.g. DHL Express quote) has been updated, with a direct web payment button.
+func BuildOrderShippingAdjustedEmail(siteURL string, order models.Order, prevShippingFee float64, quoteNote string) (subject, text, html string) {
+	base := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if base == "" {
+		base = "https://kavten.com"
+	}
+	orderNo := strings.TrimSpace(order.OrderNumber)
+	if orderNo == "" {
+		orderNo = fmt.Sprintf("ORDER-%d", order.ID)
+	}
+	name := fallbackStr(strings.TrimSpace(order.CustomerName), "Builder")
+	carrier := fallbackStr(strings.TrimSpace(order.ShippingCarrier), "Express Shipping")
+	payURL := base + "/orders/pay/" + orderNo
+	trackURL := base + "/orders/track/" + orderNo
+	currency := fallbackStr(strings.TrimSpace(order.Currency), "USD")
+
+	subject = fmt.Sprintf("Updated Shipping & Payment Ready (%s): Order %s — Kavten", carrier, orderNo)
+
+	var body strings.Builder
+	body.WriteString(fmt.Sprintf("<p style=\"margin:0 0 12px 0\">Hi <strong>%s</strong>,</p>", escapeHTML(name)))
+	body.WriteString(fmt.Sprintf("<p style=\"margin:0 0 14px 0\">We have updated the shipping fee for your order <strong>%s</strong> as requested. Your updated order total is now ready for secure online payment via PayPal or Credit / Debit Card.</p>", escapeHTML(orderNo)))
+
+	// Highlighted Shipping Adjustment Box
+	body.WriteString("<div style=\"background-color:#fffbeb;border:2px solid #1f1b18;border-radius:14px;padding:16px 18px;margin:16px 0\">")
+	body.WriteString("<div style=\"font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.07em;color:#b45309;margin-bottom:10px\">Updated Shipping Quote</div>")
+	body.WriteString("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"font-size:13px\">")
+	body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#6b6156;width:150px\">Shipping Method</td><td style=\"padding:4px 0;font-weight:800;color:#1f1b18\">%s</td></tr>", escapeHTML(carrier)))
+	if prevShippingFee != order.ShippingFee {
+		body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#6b6156\">Previous Shipping</td><td style=\"padding:4px 0;color:#78716c;text-decoration:line-through\">%s</td></tr>", escapeHTML(formatMoney(prevShippingFee))))
+	}
+	shipVal := "FREE ($0.00)"
+	if order.ShippingFee > 0 {
+		shipVal = fmt.Sprintf("%s %s", formatMoney(order.ShippingFee), currency)
+	}
+	body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#6b6156\">Updated Shipping Fee</td><td style=\"padding:4px 0;font-weight:900;color:#c8282b\">%s</td></tr>", escapeHTML(shipVal)))
+	body.WriteString(fmt.Sprintf("<tr><td style=\"padding:6px 0 2px 0;border-top:1px solid #ead8a8;font-weight:800;color:#1f1b18\">New Total Due</td><td style=\"padding:6px 0 2px 0;border-top:1px solid #ead8a8;font-size:18px;font-weight:900;color:#c8282b\">%s %s</td></tr>", escapeHTML(formatMoney(order.TotalAmount)), escapeHTML(currency)))
+	body.WriteString("</table>")
+	if strings.TrimSpace(quoteNote) != "" {
+		body.WriteString("<div style=\"margin-top:10px;padding-top:10px;border-top:1px dashed #e2c985;font-size:13px;color:#451a03\"><strong>Workshop Note:</strong> " + escapeHTML(strings.TrimSpace(quoteNote)) + "</div>")
+	}
+	body.WriteString("<div style=\"margin-top:16px;text-align:center\">" + renderKavtenPillButton(payURL, "Review & Complete Payment →", "primary") + "&nbsp;&nbsp;" + renderKavtenPillButton(trackURL, "View Order Details", "outline") + "</div>")
+	body.WriteString("</div>")
+
+	body.WriteString(renderShippingDestinationBox(order))
+	body.WriteString(renderEmailOrderItemsTable(order, base))
+
+	html = BuildKavtenEmailShell(base, "SHIPPING QUOTE UPDATED", fmt.Sprintf("Order %s Updated — Ready to Pay", orderNo), "#d97706", body.String())
+
+	var txt strings.Builder
+	txt.WriteString(fmt.Sprintf("Kavten Model Engines — Updated Shipping Quote for Order %s\n\n", orderNo))
+	txt.WriteString(fmt.Sprintf("Hi %s,\nWe have updated your shipping method (%s) and total due.\n\n", name, carrier))
+	txt.WriteString(fmt.Sprintf("Subtotal: %s\nUpdated Shipping Fee: %s\nNew Total Due: %s %s\n", formatMoney(order.SubtotalAmount), formatMoney(order.ShippingFee), formatMoney(order.TotalAmount), currency))
+	if strings.TrimSpace(quoteNote) != "" {
+		txt.WriteString(fmt.Sprintf("Workshop Note: %s\n", strings.TrimSpace(quoteNote)))
+	}
+	txt.WriteString(fmt.Sprintf("\nComplete secure payment online: %s\nView order status: %s\n\nQuestions? Reply to service@kavten.com or WhatsApp +86 193 0621 0855.\n", payURL, trackURL))
+	text = txt.String()
+	return subject, text, html
+}
+
+// SendOrderShippingAdjustedEmail delivers the updated shipping & payment-link email to the customer.
+func SendOrderShippingAdjustedEmail(db *gorm.DB, siteURL string, orderID uint, prevShippingFee float64, quoteNote string) error {
+	if db == nil || orderID == 0 || !IsEmailDeliveryReady(db) {
+		return fmt.Errorf("email delivery is not configured yet")
+	}
+	var order models.Order
+	if err := db.Preload("Items.Product.Images").First(&order, orderID).Error; err != nil {
+		return err
+	}
+	to := strings.TrimSpace(order.CustomerEmail)
+	if to == "" {
+		return fmt.Errorf("order has no customer email")
+	}
+	subj, txt, html := BuildOrderShippingAdjustedEmail(siteURL, order, prevShippingFee, quoteNote)
+	return SendEmail(db, EmailSendOptions{
+		To:          to,
+		Subject:     subj,
+		Text:        txt,
+		HTML:        html,
+		ReplyTo:     "service@kavten.com",
+		AccountRole: "sales",
+		Headers: map[string]string{
+			"X-Entity-Ref-ID": fmt.Sprintf("order-ship-adjust:%s:%d", order.OrderNumber, time.Now().Unix()),
+		},
+	})
+}

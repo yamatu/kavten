@@ -35,7 +35,7 @@ export default function OrderSummary({
   const [couponCode, setCouponCode] = useState('');
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
 
-  const isFreeShipping = shippingCountry && freeShippingCountryCodes.includes(shippingCountry.toUpperCase());
+  const isFreeShipping = freeShippingCountryCodes.includes('**') || Boolean(shippingCountry && freeShippingCountryCodes.includes(shippingCountry.toUpperCase()));
 
   const subtotal = total;
   const discount = appliedCoupon?.discount_amount || 0;

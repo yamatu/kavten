@@ -25,6 +25,7 @@ type Customer struct {
 	AvatarURL   string  `json:"avatar_url" gorm:"size:500"`
 	Bio         string  `json:"bio" gorm:"size:300"`
 	ForumBanned bool    `json:"forum_banned" gorm:"default:false"`
+	GoogleID    *string `json:"google_id,omitempty" gorm:"size:128;uniqueIndex"`
 
 	// Account status
 	IsActive         bool       `json:"is_active" gorm:"default:true;index"`

@@ -325,6 +325,60 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 func round3(v float64) float64 { return math.Round(v*1000) / 1000 }
 
 // IsFreeShippingCountry returns true if the country has free shipping enabled.
+const GlobalFreeShippingCode = "**"
+
+// IsGlobalFreeShippingEnabled reports whether worldwide standard free shipping ('**') is active.
+func IsGlobalFreeShippingEnabled(db *gorm.DB) bool {
+	if db == nil || !db.Migrator().HasTable(&models.ShippingFreeSetting{}) {
+		return false
+	}
+	var row models.ShippingFreeSetting
+	if err := db.Where("country_code = ?", GlobalFreeShippingCode).First(&row).Error; err != nil {
+		return false
+	}
+	return row.FreeShippingEnabled
+}
+
+// EnsureDefaultGlobalFreeShipping seeds worldwide standard free shipping ('**') once when
+// shipping_free_settings is completely empty, while preserving any admin edits made afterwards.
+func EnsureDefaultGlobalFreeShipping(db *gorm.DB) {
+	if db == nil || !db.Migrator().HasTable(&models.ShippingFreeSetting{}) {
+		return
+	}
+	var count int64
+	if err := db.Model(&models.ShippingFreeSetting{}).Count(&count).Error; err != nil || count > 0 {
+		return
+	}
+	_ = db.Create(&models.ShippingFreeSetting{
+		CountryCode:         GlobalFreeShippingCode,
+		CountryName:         "Worldwide Standard Shipping (All Countries)",
+		FreeShippingEnabled: true,
+	}).Error
+}
+
+// DefaultWorldwideCountries returns major global shipping destinations when worldwide free shipping is active.
+func DefaultWorldwideCountries() []ShippingCountryPublic {
+	pairs := [][2]string{
+		{"US", "United States"}, {"CA", "Canada"}, {"GB", "United Kingdom"}, {"AU", "Australia"},
+		{"DE", "Germany"}, {"FR", "France"}, {"IT", "Italy"}, {"ES", "Spain"},
+		{"NL", "Netherlands"}, {"BE", "Belgium"}, {"CH", "Switzerland"}, {"AT", "Austria"},
+		{"SE", "Sweden"}, {"NO", "Norway"}, {"DK", "Denmark"}, {"FI", "Finland"},
+		{"IE", "Ireland"}, {"PT", "Portugal"}, {"PL", "Poland"}, {"CZ", "Czech Republic"},
+		{"HU", "Hungary"}, {"GR", "Greece"}, {"NZ", "New Zealand"}, {"JP", "Japan"},
+		{"KR", "South Korea"}, {"SG", "Singapore"}, {"HK", "Hong Kong"}, {"TW", "Taiwan"},
+		{"CN", "China"}, {"MY", "Malaysia"}, {"TH", "Thailand"}, {"VN", "Vietnam"},
+		{"PH", "Philippines"}, {"ID", "Indonesia"}, {"IN", "India"}, {"AE", "United Arab Emirates"},
+		{"SA", "Saudi Arabia"}, {"IL", "Israel"}, {"TR", "Turkey"}, {"MX", "Mexico"},
+		{"BR", "Brazil"}, {"CL", "Chile"}, {"CO", "Colombia"}, {"AR", "Argentina"},
+		{"ZA", "South Africa"},
+	}
+	out := make([]ShippingCountryPublic, 0, len(pairs))
+	for _, pair := range pairs {
+		out = append(out, ShippingCountryPublic{CountryCode: pair[0], CountryName: pair[1], Currency: "USD"})
+	}
+	return out
+}
+
 func IsFreeShippingCountry(db *gorm.DB, countryCode string) bool {
 	if db == nil {
 		return false
@@ -333,11 +387,13 @@ func IsFreeShippingCountry(db *gorm.DB, countryCode string) bool {
 	if cc == "" {
 		return false
 	}
+	// Explicit per-country row always wins (lets admin disable free shipping on specific countries)
 	var setting models.ShippingFreeSetting
-	if err := db.Where("country_code = ? AND free_shipping_enabled = ?", cc, true).First(&setting).Error; err != nil {
-		return false
+	if err := db.Where("country_code = ?", cc).First(&setting).Error; err == nil {
+		return setting.FreeShippingEnabled
 	}
-	return true
+	// Fallback to global worldwide free-shipping switch ('**')
+	return IsGlobalFreeShippingEnabled(db)
 }
 
 // XLSX

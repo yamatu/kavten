@@ -20,7 +20,7 @@ import {
 import Layout from '@/components/layout/Layout';
 import { OrderService } from '@/services/order.service';
 import type { Order } from '@/types';
-import { getDefaultProductImageWithSku, getProductImageUrl } from '@/lib/utils';
+import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl } from '@/lib/utils';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
 import { getLocaleConfig } from '@/lib/i18n/config';
 
@@ -372,6 +372,38 @@ export default function OrderTrackingPage() {
               </div>
             );
           })()}
+
+          {/* Pending Payment / Updated DHL Quote Action Banner */}
+          {order.payment_status === 'pending' && order.status !== 'cancelled' && (
+            <div className="rounded-2xl border-2 border-[#1f1b18] bg-[#fffbeb] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-[4px_4px_0_rgba(31,27,24,0.12)]">
+              <div className="space-y-1 max-w-2xl">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                  {Number(order.shipping_fee || 0) > 0 || order.shipping_quote_note ? 'Updated Shipping Quote Ready' : 'Payment Pending'}
+                </p>
+                <p className="text-base font-extrabold text-slate-950">
+                  Total Due:{' '}
+                  <span className="text-[var(--site-primary)]">
+                    {formatCurrency(Number(order.total_amount || 0))} {order.currency || 'USD'}
+                  </span>
+                  {order.shipping_carrier ? (
+                    <span className="ml-2 text-xs font-semibold text-slate-600">
+                      ({order.shipping_carrier}
+                      {Number(order.shipping_fee || 0) > 0 ? ` · ${formatCurrency(Number(order.shipping_fee || 0))}` : ' · FREE'})
+                    </span>
+                  ) : null}
+                </p>
+                {order.shipping_quote_note && (
+                  <p className="text-xs text-amber-950/90">Workshop Note: {order.shipping_quote_note}</p>
+                )}
+              </div>
+              <Link
+                href={`/orders/pay/${encodeURIComponent(order.order_number)}`}
+                className="inline-flex items-center justify-center rounded-full border-2 border-[var(--site-ink)] bg-[var(--site-primary)] px-6 py-2.5 text-sm font-extrabold text-white hover:opacity-95"
+              >
+                Complete Payment Now →
+              </Link>
+            </div>
+          )}
 
           {/* Summary Grid */}
           <div className="grid gap-6 md:grid-cols-2">

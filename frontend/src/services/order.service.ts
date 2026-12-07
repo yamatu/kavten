@@ -11,6 +11,7 @@ export interface OrderCreateRequest {
   customer_phone: string;
   shipping_address: string;
   shipping_country: string;
+  shipping_method?: 'standard_free' | 'dhl_express_quote';
   billing_address: string;
   notes?: string;
   coupon_code?: string; // Optional coupon code
@@ -339,6 +340,32 @@ export class OrderService {
     const response = await this.getOrders({ page: 1, page_size: limit });
     return response.data;
   }
+  static async adjustOrderShipping(
+    id: number,
+    payload: {
+      shipping_fee: number;
+      shipping_carrier?: string;
+      shipping_quote_note?: string;
+      notify_customer?: boolean;
+    },
+  ): Promise<{
+    order: Order;
+    pay_url: string;
+    email_notification?: { attempted?: boolean; sent?: boolean; error?: string };
+  }> {
+    const response = await apiClient.post<
+      APIResponse<{
+        order: Order;
+        pay_url: string;
+        email_notification?: { attempted?: boolean; sent?: boolean; error?: string };
+      }>
+    >(`/admin/orders/${id}/adjust-shipping`, payload);
+    if (response.data.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data.message || 'Failed to adjust shipping fee');
+  }
+
 }
 
 export default OrderService;

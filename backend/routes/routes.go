@@ -42,6 +42,7 @@ func SetupRoutes(r *gin.Engine) {
 	productMediaController := &controllers.ProductMediaController{}
 	emailController := &controllers.EmailController{}
 	emailAccountController := &controllers.EmailAccountController{}
+	googleOAuthController := &controllers.GoogleOAuthController{}
 	resendWebhookController := &controllers.ResendWebhookController{}
 	ticketController := &controllers.TicketController{}
 	mediaController := &controllers.MediaController{}
@@ -120,6 +121,7 @@ func SetupRoutes(r *gin.Engine) {
 
 			// Shipping (public)
 			public.GET("/shipping/countries", shippingRateController.PublicCountries)
+			public.GET("/auth/google/config", googleOAuthController.GetPublicConfig)
 			public.GET("/shipping/quote", shippingRateController.PublicQuote)
 			public.GET("/shipping/free-countries", shippingRateController.PublicFreeShippingCountries)
 
@@ -508,6 +510,7 @@ func SetupRoutes(r *gin.Engine) {
 				orders.GET("/:id", orderController.GetOrder)
 				orders.PUT("/:id", orderController.UpdateOrder)
 				orders.PUT("/:id/status", orderController.UpdateOrderStatus)
+				orders.POST("/:id/adjust-shipping", orderController.AdjustOrderShipping)
 				orders.POST("/:id/review-invite", reviewController.AdminSendReviewInvite)
 				orders.POST("/:id/refund", orderController.RefundOrder)
 				orders.POST("/:id/refund/:refundID/sync", orderController.SyncRefund)
@@ -758,6 +761,14 @@ func SetupRoutes(r *gin.Engine) {
 				sitePages.PUT("/:pageKey", sitePageController.UpsertPage)
 			}
 
+			// OAuth third-party login settings (Google OAuth 2.0)
+			oauth := admin.Group("/oauth")
+			oauth.Use(middleware.AdminOnly())
+			{
+				oauth.GET("/google", googleOAuthController.GetAdminSettings)
+				oauth.PUT("/google", googleOAuthController.UpdateAdminSettings)
+			}
+
 			// Email mailbox (editor/admin) + settings/marketing (admin only)
 			email := admin.Group("/email")
 			email.Use(middleware.EditorOrAdmin())
@@ -957,6 +968,8 @@ func SetupRoutes(r *gin.Engine) {
 		{
 			customer.POST("/register", middleware.IPRateLimit("customer_register", 10, time.Hour), customerController.Register)
 			customer.POST("/login", middleware.IPRateLimit("customer_login", 20, 15*time.Minute), customerController.Login)
+			customer.GET("/auth/google/start", googleOAuthController.StartLogin)
+			customer.GET("/auth/google/callback", googleOAuthController.Callback)
 			customer.POST("/logout", customerController.Logout)
 			// Lets the registration form check a display name before the account exists.
 			customer.GET("/display-name/available", middleware.OptionalCustomerAuth(), middleware.IPRateLimit("display_name_check", 60, time.Minute), forumController.CheckDisplayName)

@@ -110,8 +110,9 @@ export default function CheckoutPage() {
         if (!alive) return;
         setShippingCountries(countries);
         setFreeShippingCountryCodes(freeCountries.map((c) => c.country_code));
-        if (countries.length === 1 && !watch('shipping_country')) {
-          setValue('shipping_country', countries[0].country_code, { shouldValidate: true });
+        if (!watch('shipping_country')) {
+          const def = countries.length === 1 ? countries[0] : countries.find((c) => c.country_code === 'US');
+          if (def) setValue('shipping_country', def.country_code, { shouldValidate: true });
         }
       } catch {
         if (!alive) return;

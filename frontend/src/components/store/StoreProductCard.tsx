@@ -108,26 +108,28 @@ export default function StoreProductCard({
         <h3 className="line-clamp-2 min-h-[2.35rem] text-[0.84rem] font-semibold leading-snug text-[var(--site-ink)] sm:min-h-[2.6rem] sm:text-[0.92rem]">
           <Link href={link} className="hover:text-[var(--site-primary)]">{product.name}</Link>
         </h3>
-        <div className="mt-auto flex flex-col gap-2 pt-1.5 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
-          <div className="min-w-0">
+        <div className="mt-auto flex flex-col gap-2 border-t border-[#f3ebde] pt-2 sm:flex-row sm:items-end sm:justify-between sm:gap-2 sm:border-t-0 sm:pt-1.5">
+          <div className="min-w-0 w-full sm:w-auto">
             {priced ? (
-              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 sm:flex-col sm:items-start sm:gap-0">
+              <div className="flex min-h-[2.2rem] flex-wrap items-baseline justify-center gap-x-1.5 gap-y-0.5 text-center sm:min-h-0 sm:flex-col sm:items-start sm:justify-end sm:gap-0 sm:text-left">
                 <div
                   className={cn(
-                    'kv-display whitespace-nowrap text-[1.02rem] font-extrabold leading-tight tracking-tight tabular-nums sm:text-[1.12rem] lg:text-[1.2rem]',
+                    'kv-display whitespace-nowrap text-[1.08rem] font-extrabold leading-tight tracking-tight tabular-nums sm:text-[1.12rem] lg:text-[1.2rem]',
                     onSale ? 'text-[var(--site-primary)]' : 'text-[var(--site-ink)]',
                   )}
                 >
                   {formatCurrency(product.price)}
                 </div>
                 {onSale ? (
-                  <div className="whitespace-nowrap text-[11px] font-medium tabular-nums text-[var(--site-muted)] line-through sm:mt-0.5 sm:text-xs">
+                  <div className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-[var(--site-muted)]/85 line-through decoration-[var(--site-muted)]/70 sm:mt-0.5 sm:text-xs">
                     {formatCurrency(product.compare_price as number)}
                   </div>
                 ) : null}
               </div>
             ) : (
-              <Link href={link} className="text-xs font-bold text-[var(--site-primary)] sm:text-sm">{t('products.contactForQuote')}</Link>
+              <div className="flex min-h-[2.2rem] items-center justify-center text-center sm:min-h-0 sm:justify-start sm:text-left">
+                <Link href={link} className="text-xs font-bold text-[var(--site-primary)] sm:text-sm">{t('products.contactForQuote')}</Link>
+              </div>
             )}
           </div>
           {priced && !soldOut ? (

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { authUtils } from '@/lib/api';
@@ -13,9 +14,11 @@ interface CustomerAuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  _hasHydrated: boolean;
 }
 
 interface CustomerAuthActions {
+  setHasHydrated: (value: boolean) => void;
   login: (credentials: LoginRequest) => Promise<void>;
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => void;
@@ -36,6 +39,9 @@ export const useCustomerStore = create<CustomerAuthState & CustomerAuthActions>(
       isAuthenticated: false,
       isLoading: false,
       error: null,
+      _hasHydrated: false,
+
+      setHasHydrated: (value) => set({ _hasHydrated: value }),
 
       // Actions
       login: async (credentials) => {
@@ -172,6 +178,11 @@ export const useCustomerStore = create<CustomerAuthState & CustomerAuthActions>(
         customer: state.customer,
         isAuthenticated: state.isAuthenticated,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.setHasHydrated(true);
+        }
+      },
     }
   )
 );
@@ -179,10 +190,16 @@ export const useCustomerStore = create<CustomerAuthState & CustomerAuthActions>(
 // Selectors
 export const useCustomer = () => {
   const store = useCustomerStore();
+  useEffect(() => {
+    if (!store._hasHydrated && typeof window !== 'undefined' && useCustomerStore.persist?.hasHydrated?.()) {
+      store.setHasHydrated(true);
+    }
+  }, [store._hasHydrated, store.setHasHydrated]);
   return {
     customer: store.customer,
     token: store.token,
     isAuthenticated: store.isAuthenticated,
+    hasHydrated: store._hasHydrated,
     isLoading: store.isLoading,
     error: store.error,
     login: store.login,

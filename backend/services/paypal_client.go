@@ -143,7 +143,7 @@ func (client *PayPalAPIClient) CreateOrder(ctx context.Context, amount float64, 
 			{
 				"reference_id": referenceID,
 				"custom_id":    referenceID,
-				"description":  "Industrial Automation Parts Order " + referenceID,
+				"description":  "Kavten Model Engines Order " + referenceID,
 				"amount": map[string]string{
 					"currency_code": currency,
 					"value":         formatPayPalAmount(amount),
@@ -151,6 +151,7 @@ func (client *PayPalAPIClient) CreateOrder(ctx context.Context, amount float64, 
 			},
 		},
 		"application_context": map[string]string{
+			"brand_name":          "Kavten Model Engines",
 			"shipping_preference": "NO_SHIPPING",
 			"user_action":         "PAY_NOW",
 		},

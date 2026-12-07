@@ -490,11 +490,28 @@ export default function ProductDetailClient({
     return v?.stock_quantity != null && Number(v.stock_quantity) <= 0;
   };
 
-  const handleExpressPayment = (methodCode: string) => {
+  const expressNavLockRef = useRef(false);
+
+  const handleExpressPayment = async (methodCode: string) => {
+    if (expressNavLockRef.current) return;
     if (!product || !hasProductPrice(product) || isSoldOut(product)) return;
-    addItem(product, quantity, cartVariantFor(product));
-    const query = methodCode ? `?method=${encodeURIComponent(methodCode)}` : '';
-    router.push(`/checkout/guest${query}`);
+    expressNavLockRef.current = true;
+    try {
+      // Ensure persisted cart finished rehydrating before mutating so rehydrate cannot overwrite the new item
+      if (typeof window !== 'undefined' && useCartStore.persist && !useCartStore.persist.hasHydrated()) {
+        await useCartStore.persist.rehydrate();
+      }
+      const ok = useCartStore.getState().addItem(product, quantity, cartVariantFor(product));
+      if (!ok || useCartStore.getState().items.length === 0) {
+        return;
+      }
+      const query = methodCode ? `?method=${encodeURIComponent(methodCode)}` : '';
+      router.push(localizedHref(`/checkout/guest${query}`));
+    } finally {
+      window.setTimeout(() => {
+        expressNavLockRef.current = false;
+      }, 600);
+    }
   };
 
   const handleAddToCart = () => {

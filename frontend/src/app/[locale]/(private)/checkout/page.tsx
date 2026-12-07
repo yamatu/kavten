@@ -39,9 +39,9 @@ export type CheckoutFormData = yup.InferType<typeof checkoutSchema>;
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, total, clearCart } = useCart();
+  const { items, total, clearCart, hasHydrated: cartHydrated } = useCart();
   useRefreshCartPrices();
-  const { isAuthenticated, customer } = useCustomer();
+  const { isAuthenticated, customer, hasHydrated: authHydrated } = useCustomer();
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [step, setStep] = useState<'form' | 'payment' | 'success'>('form');
@@ -78,8 +78,9 @@ export default function CheckoutPage() {
 
   const totalWeightKg = items.reduce((sum, it) => sum + (Number(it.product.weight || 0) * Number(it.quantity || 0)), 0);
 
-  // Check authentication - redirect to login if not authenticated
+  // Check authentication - redirect to login only after auth store hydrates
   useEffect(() => {
+    if (!authHydrated) return;
     if (!isAuthenticated) {
       toast.error('Please login to continue with checkout');
       router.push('/login?returnUrl=/checkout');
@@ -96,7 +97,7 @@ export default function CheckoutPage() {
         setValue('billing_address', customer.address);
       }
     }
-  }, [isAuthenticated, customer, router, setValue]);
+  }, [authHydrated, isAuthenticated, customer, router, setValue]);
 
   useEffect(() => {
     let alive = true;
@@ -145,12 +146,7 @@ export default function CheckoutPage() {
     };
   }, [shippingCountry, totalWeightKg]);
 
-  useEffect(() => {
-    if (items.length === 0 && step !== 'success') {
-      router.push('/');
-      toast.error('Your cart is empty');
-    }
-  }, [items, router, step]);
+  // Empty-cart state is handled cleanly after hydration without blindly bouncing to the homepage.
 
   // Auto-fill billing address when "Same as shipping" is checked
   useEffect(() => {
@@ -228,8 +224,37 @@ export default function CheckoutPage() {
     toast.error('Payment failed. Please try again.');
   };
 
-  if (items.length === 0) {
-    return null; // Will redirect in useEffect
+  if ((!authHydrated || !cartHydrated) && step === 'form') {
+    return (
+      <Layout>
+        <div className="site-page-shell flex min-h-[60vh] items-center justify-center">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#e5d9c6] border-t-[var(--site-primary)]" />
+            <p className="text-xs font-semibold text-slate-600">Loading your checkout...</p>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (items.length === 0 && step === 'form') {
+    return (
+      <Layout>
+        <div className="site-page-shell flex min-h-[65vh] items-center justify-center px-4 py-12">
+          <div className="site-panel max-w-md w-full p-8 text-center space-y-4">
+            <h1 className="text-xl font-extrabold text-slate-950">Your cart is empty</h1>
+            <p className="text-sm text-slate-600">Add a working model engine or kit to proceed to checkout.</p>
+            <button
+              type="button"
+              onClick={() => router.push('/products')}
+              className="inline-flex items-center justify-center rounded-full border-2 border-[var(--site-ink)] bg-[var(--site-primary)] px-6 py-2.5 text-sm font-extrabold text-white shadow-sm hover:opacity-95"
+            >
+              Browse Model Engines →
+            </button>
+          </div>
+        </div>
+      </Layout>
+    );
   }
 
   return (
@@ -238,7 +263,7 @@ export default function CheckoutPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-8">
             <span className="site-chip">Secure checkout</span>
-            <h1 className="mt-3 text-3xl font-bold text-slate-950 sm:text-4xl">Complete your parts order</h1>
+            <h1 className="mt-3 text-3xl font-bold text-slate-950 sm:text-4xl">Complete your order</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
               Confirm shipping details, review the order, and complete payment through the configured PayPal flow.
             </p>

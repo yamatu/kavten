@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -17,7 +17,7 @@ import {
 } from '@heroicons/react/24/outline';
 import Layout from '@/components/layout/Layout';
 import { useCustomer } from '@/store/customer.store';
-import { DEFAULT_AVATARS } from '@/services/customer.service';
+import { CustomerService, DEFAULT_AVATARS } from '@/services/customer.service';
 import { usePublicI18n } from '@/lib/i18n/PublicI18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -30,6 +30,43 @@ interface AccountShellProps {
   headerAction?: ReactNode;
   badges?: Partial<Record<AccountNavKey, number>>;
   children: ReactNode;
+}
+
+type TrackedBadgeKey = 'orders' | 'manuals' | 'tickets';
+type BadgeCounts = Record<TrackedBadgeKey, number>;
+
+const EMPTY_COUNTS: BadgeCounts = { orders: 0, manuals: 0, tickets: 0 };
+
+// Lightweight module cache so switching tabs inside /account is instant with zero flicker.
+let cachedCounts: { customerId: number; counts: BadgeCounts; fetchedAt: number } | null = null;
+
+function seenStorageKey(customerId: number): string {
+  return `kavten_account_seen_badges_v1:${customerId}`;
+}
+
+function readSeenCounts(customerId: number): BadgeCounts {
+  if (typeof window === 'undefined') return { ...EMPTY_COUNTS };
+  try {
+    const raw = window.localStorage.getItem(seenStorageKey(customerId));
+    if (!raw) return { ...EMPTY_COUNTS };
+    const parsed = JSON.parse(raw) as Partial<BadgeCounts>;
+    return {
+      orders: Math.max(0, Number(parsed.orders) || 0),
+      manuals: Math.max(0, Number(parsed.manuals) || 0),
+      tickets: Math.max(0, Number(parsed.tickets) || 0),
+    };
+  } catch {
+    return { ...EMPTY_COUNTS };
+  }
+}
+
+function writeSeenCounts(customerId: number, counts: BadgeCounts): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(seenStorageKey(customerId), JSON.stringify(counts));
+  } catch {
+    // ignore storage errors in private mode
+  }
 }
 
 const NAV_ITEMS: Array<{
@@ -92,10 +129,25 @@ export default function AccountShell({
   const router = useRouter();
   const pathname = usePathname();
   const { href } = usePublicI18n();
-  const { customer, isAuthenticated, logout, checkAuth } = useCustomer();
+  const { customer, isAuthenticated, hasHydrated, logout, checkAuth } = useCustomer();
   const [authReady, setAuthReady] = useState(false);
 
+  const customerId = customer?.id || 0;
+  const [liveCounts, setLiveCounts] = useState<BadgeCounts>(() => {
+    if (customerId && cachedCounts && cachedCounts.customerId === customerId) {
+      return cachedCounts.counts;
+    }
+    return { ...EMPTY_COUNTS };
+  });
+  const [countsLoaded, setCountsLoaded] = useState<boolean>(
+    Boolean(customerId && cachedCounts && cachedCounts.customerId === customerId),
+  );
+  const [seenCounts, setSeenCounts] = useState<BadgeCounts>(() =>
+    customerId ? readSeenCounts(customerId) : { ...EMPTY_COUNTS },
+  );
+
   useEffect(() => {
+    if (!hasHydrated) return;
     let alive = true;
     const verify = async () => {
       if (!isAuthenticated) {
@@ -110,22 +162,105 @@ export default function AccountShell({
     return () => {
       alive = false;
     };
-  }, [checkAuth, href, isAuthenticated, pathname, router]);
+  }, [checkAuth, hasHydrated, href, isAuthenticated, pathname, router]);
+
+  // Fetch consistent account counts once per customer (cached across tabs) so every
+  // subpage shows identical unread badges instead of disappearing on tab switch.
+  useEffect(() => {
+    if (!authReady || !customerId) return;
+    setSeenCounts(readSeenCounts(customerId));
+
+    const now = Date.now();
+    if (cachedCounts && cachedCounts.customerId === customerId && now - cachedCounts.fetchedAt < 30_000) {
+      setLiveCounts(cachedCounts.counts);
+      setCountsLoaded(true);
+      return;
+    }
+
+    let alive = true;
+    void CustomerService.getOverview()
+      .then((data) => {
+        if (!alive) return;
+        const next: BadgeCounts = {
+          orders: Number(data?.stats?.total_orders) || 0,
+          manuals: Number(data?.stats?.purchased_manuals_count) || 0,
+          tickets: Number(data?.stats?.open_tickets) || 0,
+        };
+        cachedCounts = { customerId, counts: next, fetchedAt: Date.now() };
+        setLiveCounts(next);
+        setCountsLoaded(true);
+      })
+      .catch(() => {
+        // Fallback to any page-provided counts if overview call fails
+        if (alive) setCountsLoaded(true);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [authReady, customerId]);
+
+  // Combine overview counts with fresher page-level counts (e.g. if a page just loaded)
+  const effectiveCounts = useMemo<BadgeCounts>(() => {
+    return {
+      orders: countsLoaded ? liveCounts.orders : (badges?.orders ?? liveCounts.orders),
+      manuals: countsLoaded ? liveCounts.manuals : (badges?.manuals ?? liveCounts.manuals),
+      tickets:
+        typeof badges?.tickets === 'number' && active === 'tickets'
+          ? badges.tickets
+          : liveCounts.tickets,
+    };
+  }, [active, badges?.manuals, badges?.orders, badges?.tickets, countsLoaded, liveCounts]);
+
+  // Dismiss the active section's badge permanently once viewed (until a new item arrives),
+  // and clamp seen counts downwards if an order/ticket was deleted so future items still alert.
+  useEffect(() => {
+    if (!customerId || !countsLoaded) return;
+    const currentSeen = readSeenCounts(customerId);
+    const nextSeen: BadgeCounts = { ...currentSeen };
+    let changed = false;
+
+    (['orders', 'manuals', 'tickets'] as TrackedBadgeKey[]).forEach((k) => {
+      if (effectiveCounts[k] < nextSeen[k]) {
+        nextSeen[k] = effectiveCounts[k];
+        changed = true;
+      }
+    });
+
+    if (active === 'orders' || active === 'manuals' || active === 'tickets') {
+      if (effectiveCounts[active] > nextSeen[active]) {
+        nextSeen[active] = effectiveCounts[active];
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      writeSeenCounts(customerId, nextSeen);
+      setSeenCounts(nextSeen);
+    }
+  }, [active, countsLoaded, customerId, effectiveCounts]);
+
+  const unreadBadges = useMemo<Partial<Record<AccountNavKey, number>>>(() => {
+    if (!countsLoaded) return {};
+    return {
+      orders: active === 'orders' ? 0 : Math.max(0, effectiveCounts.orders - seenCounts.orders),
+      manuals: active === 'manuals' ? 0 : Math.max(0, effectiveCounts.manuals - seenCounts.manuals),
+      tickets: active === 'tickets' ? 0 : Math.max(0, effectiveCounts.tickets - seenCounts.tickets),
+    };
+  }, [active, countsLoaded, effectiveCounts, seenCounts]);
 
   const handleLogout = async () => {
+    cachedCounts = null;
     await logout();
     toast.success('Signed out successfully');
     router.push(href('/'));
   };
 
-  if (!isAuthenticated || !customer || !authReady) {
+  if (!hasHydrated || !isAuthenticated || !customer || !authReady) {
     return (
       <Layout>
-        <div className="flex min-h-[65vh] items-center justify-center bg-[#faf5ec] px-4">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#e2d4be] border-t-[var(--site-primary)]" />
-            <p className="text-xs font-semibold text-[var(--site-muted)]">Loading your account…</p>
-          </div>
+        <div className="flex min-h-[65vh] items-center justify-center bg-[#faf5ec]">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#e5d9c6] border-t-[var(--site-primary)]" />
         </div>
       </Layout>
     );
@@ -198,7 +333,7 @@ export default function AccountShell({
           >
             {NAV_ITEMS.map(({ key, shortLabel, path, Icon }) => {
               const isActive = active === key;
-              const badgeCount = badges?.[key];
+              const badgeCount = unreadBadges[key];
               return (
                 <Link
                   key={key}
@@ -239,7 +374,7 @@ export default function AccountShell({
                 <ul className="space-y-1">
                   {NAV_ITEMS.map(({ key, label, path, Icon }) => {
                     const isActive = active === key;
-                    const badgeCount = badges?.[key];
+                    const badgeCount = unreadBadges[key];
                     return (
                       <li key={key}>
                         <Link

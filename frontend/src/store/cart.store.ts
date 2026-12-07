@@ -31,10 +31,12 @@ interface CartState {
   isOpen: boolean;
   total: number;
   itemCount: number;
+  _hasHydrated: boolean;
 }
 
 interface CartActions {
-  addItem: (product: Product, quantity?: number, variant?: CartVariant | null) => void;
+  setHasHydrated: (value: boolean) => void;
+  addItem: (product: Product, quantity?: number, variant?: CartVariant | null) => boolean;
   removeItem: (productId: number, variantId?: number | null) => void;
   updateQuantity: (productId: number, quantity: number, variantId?: number | null) => void;
   clearCart: () => void;
@@ -56,20 +58,38 @@ export const useCartStore = create<CartState & CartActions>()(
       isOpen: false,
       total: 0,
       itemCount: 0,
+      _hasHydrated: false,
+
+      setHasHydrated: (value) => set({ _hasHydrated: value }),
 
       // Actions
       addItem: (product, quantity = 1, variant = null) => {
         const price = Number(variant?.price ?? product?.price);
         if (!product || price <= 0) {
           void import('react-hot-toast').then(({ toast }) => toast.error('Please contact us for a quote before ordering this product.'));
-          return;
+          return false;
         }
         if (Number(product.stock_quantity) <= 0) {
           void import('react-hot-toast').then(({ toast }) => toast.error('This item is sold out and can\'t be ordered right now.'));
-          return;
+          return false;
         }
-        // Keep the cart payload small: variant lists are not needed after selection.
-        const slimProduct: Product = { ...product, variants: undefined };
+        // Keep the persisted cart payload tiny so localStorage never overflows quota on rich PDPs.
+        const slimProduct: Product = {
+          id: product.id,
+          sku: product.sku,
+          name: product.name,
+          slug: product.slug,
+          price: product.price,
+          compare_price: product.compare_price,
+          stock_quantity: product.stock_quantity,
+          weight: product.weight,
+          brand: product.brand,
+          category_id: product.category_id,
+          category: product.category,
+          promotion: product.promotion,
+          image_urls: product.image_urls,
+          images: Array.isArray(product.images) ? product.images.slice(0, 1) : undefined,
+        } as Product;
         const key = cartLineKey(product.id, variant?.id);
         const { items } = get();
         const existingItem = items.find((item) => itemKey(item) === key);
@@ -90,6 +110,7 @@ export const useCartStore = create<CartState & CartActions>()(
         }
 
         get().calculateTotal();
+        return true;
       },
 
       removeItem: (productId, variantId = null) => {
@@ -198,9 +219,10 @@ export const useCartStore = create<CartState & CartActions>()(
         itemCount: state.itemCount,
       }),
       onRehydrateStorage: () => (state) => {
-        // Recalculate total after rehydration
+        // Recalculate total and mark hydrated so checkout never redirects before storage loads
         if (state) {
           state.calculateTotal();
+          state.setHasHydrated(true);
         }
       },
     }
@@ -210,11 +232,17 @@ export const useCartStore = create<CartState & CartActions>()(
 // Selectors
 export const useCart = () => {
   const store = useCartStore();
+  useEffect(() => {
+    if (!store._hasHydrated && typeof window !== 'undefined' && useCartStore.persist?.hasHydrated?.()) {
+      store.setHasHydrated(true);
+    }
+  }, [store._hasHydrated, store.setHasHydrated]);
   return {
     items: store.items,
     isOpen: store.isOpen,
     total: store.total,
     itemCount: store.itemCount,
+    hasHydrated: store._hasHydrated,
     addItem: store.addItem,
     removeItem: store.removeItem,
     updateQuantity: store.updateQuantity,

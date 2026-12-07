@@ -92,7 +92,7 @@ function matchesCountryQuery(code: string, name: string, q: string): boolean {
 
 export default function GuestCheckoutPage() {
   const router = useRouter();
-  const { items, total, clearCart } = useCart();
+  const { items, total, clearCart, hasHydrated } = useCart();
   useRefreshCartPrices();
   const { isAuthenticated, customer } = useCustomer();
 
@@ -219,12 +219,7 @@ export default function GuestCheckoutPage() {
     return () => { alive = false; };
   }, [shippingCountry, totalWeightKg, freeShippingCodes]);
 
-  // Redirect if cart is empty
-  useEffect(() => {
-    if (items.length === 0 && step === 'form') {
-      router.push('/products');
-    }
-  }, [items, router, step]);
+  // Do not redirect before cart hydration; empty cart renders a clear recovery card below.
 
   // Sync billing from shipping
   const watchedShipAddr = watch('shipping_address');
@@ -325,7 +320,37 @@ export default function GuestCheckoutPage() {
     }
   };
 
-  if (items.length === 0 && step === 'form') return null;
+  if (!hasHydrated && step === 'form') {
+    return (
+      <Layout>
+        <div className="site-page-shell flex min-h-[60vh] items-center justify-center">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#e5d9c6] border-t-[var(--site-primary)]" />
+            <p className="text-xs font-semibold text-slate-600">Loading your checkout...</p>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (items.length === 0 && step === 'form') {
+    return (
+      <Layout>
+        <div className="site-page-shell flex min-h-[65vh] items-center justify-center px-4 py-12">
+          <div className="site-panel max-w-md w-full p-8 text-center space-y-4">
+            <h1 className="text-xl font-extrabold text-slate-950">Your cart is empty</h1>
+            <p className="text-sm text-slate-600">Add a working model engine or kit to proceed to checkout.</p>
+            <Link
+              href="/products"
+              className="inline-flex items-center justify-center rounded-full border-2 border-[var(--site-ink)] bg-[var(--site-primary)] px-6 py-2.5 text-sm font-extrabold text-white shadow-sm hover:opacity-95"
+            >
+              Browse Model Engines →
+            </Link>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
 
   const stepIdx = step === 'form' ? 0 : step === 'payment' ? 1 : 2;
 

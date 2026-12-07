@@ -231,7 +231,7 @@ type FinanceOrderProfitRow struct {
 func isPaidOrder(o models.Order) bool {
 	ps := strings.ToLower(strings.TrimSpace(o.PaymentStatus))
 	st := strings.ToLower(strings.TrimSpace(o.Status))
-	if st == "cancelled" {
+	if st == "cancelled" || ps == "refunded" {
 		return false
 	}
 	return ps == "paid" || ps == "partially_refunded" || st == "paid" || st == "shipped" || st == "delivered" || st == "completed"

@@ -17,6 +17,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { OrderService } from '@/services';
 import { queryKeys } from '@/lib/react-query';
 import { useAdminI18n } from '@/lib/admin-i18n';
+import { getErrorMessage } from '@/lib/errors';
 
 export default function OrderEditPage() {
   const { locale, t } = useAdminI18n();
@@ -101,12 +102,24 @@ export default function OrderEditPage() {
       router.push(`/admin/orders/${orderId}`);
     },
     onError: (error: any) => {
-      toast.error(error.message || t('orders.edit.toast.updateFailed', locale === 'zh' ? '更新订单失败' : 'Failed to update order'));
+      if (!error?._apiToastShown) {
+        toast.error(getErrorMessage(error, t('orders.edit.toast.updateFailed', locale === 'zh' ? '更新订单失败' : 'Failed to update order')));
+      }
     },
   });
 
   const onSubmit = (data: any) => {
-    updateOrderMutation.mutate(data);
+    // Only send editable customer/address/note fields so this page never conflicts with fulfillment status or PayPal refund ledger
+    updateOrderMutation.mutate({
+      customer_name: data.customer_name,
+      customer_email: data.customer_email,
+      customer_phone: data.customer_phone,
+      shipping_address: data.shipping_address,
+      billing_address: data.billing_address,
+      notes: data.notes,
+      notify_shipped: false,
+      notify_customer: false,
+    });
   };
 
   if (isLoading) {
@@ -245,93 +258,35 @@ export default function OrderEditPage() {
               </div>
             </div>
 
-            {/* Order Status */}
+            {/* Order Status (Read-Only Reference — managed via Dispatch Drawer & Refund) */}
             <div className="bg-white shadow rounded-lg p-6">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">{t('orders.detail.statusBlock', locale === 'zh' ? '订单状态' : 'Order Status')}</h3>
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('orders.status.title', locale === 'zh' ? '订单状态 *' : 'Order Status *')}
-                  </label>
-                  <select
-                    id="status"
-                    {...register('status')}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="pending">{t('orders.status.pending', locale === 'zh' ? '待处理' : 'Pending')}</option>
-                    <option value="confirmed">{t('orders.status.confirmed', locale === 'zh' ? '已确认' : 'Confirmed')}</option>
-                    <option value="processing">{t('orders.status.processing', locale === 'zh' ? '处理中' : 'Processing')}</option>
-                    <option value="shipped">{t('orders.status.shipped', locale === 'zh' ? '已发货' : 'Shipped')}</option>
-                    <option value="delivered">{t('orders.status.delivered', locale === 'zh' ? '已送达' : 'Delivered')}</option>
-                    <option value="cancelled">{t('orders.status.cancelled', locale === 'zh' ? '已取消' : 'Cancelled')}</option>
-                  </select>
-                  {errors.status && (
-                    <p className="mt-1 text-sm text-red-600">{errors.status.message}</p>
-                  )}
+              <h3 className="text-lg font-medium text-gray-900 mb-3">{locale === 'zh' ? '状态与物流（统一在排单/退款中管理）' : 'Status & Payment (Managed in Fulfillment / Refund)'}</h3>
+              <div className="space-y-3 text-sm">
+                <div className="flex items-center justify-between rounded-lg bg-gray-50 border border-gray-200 px-3.5 py-2.5">
+                  <span className="text-gray-600">{locale === 'zh' ? '当前履约状态' : 'Order Status'}</span>
+                  <span className="font-semibold text-gray-900 capitalize">{order.status}</span>
                 </div>
-
-                <div>
-                  <label htmlFor="payment_status" className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('orders.pay.title', locale === 'zh' ? '支付状态 *' : 'Payment Status *')}
-                  </label>
-                  <select
-                    id="payment_status"
-                    {...register('payment_status')}
-                    className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="pending">{t('orders.pay.pending', locale === 'zh' ? '待支付' : 'Pending')}</option>
-                    <option value="paid">{t('orders.pay.paid', locale === 'zh' ? '已支付' : 'Paid')}</option>
-                    <option value="failed">{t('orders.pay.failed', locale === 'zh' ? '失败' : 'Failed')}</option>
-                    <option value="refunded">{t('orders.pay.refunded', locale === 'zh' ? '已退款' : 'Refunded')}</option>
-                  </select>
-                  {errors.payment_status && (
-                    <p className="mt-1 text-sm text-red-600">{errors.payment_status.message}</p>
-                  )}
+                <div className="flex items-center justify-between rounded-lg bg-gray-50 border border-gray-200 px-3.5 py-2.5">
+                  <span className="text-gray-600">{locale === 'zh' ? '当前支付状态' : 'Payment Status'}</span>
+                  <span className="font-semibold text-gray-900 capitalize">{order.payment_status}</span>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="shipping_carrier" className="block text-sm font-medium text-gray-700 mb-1">
-                      {t('orders.field.carrier', locale === 'zh' ? '承运商' : 'Shipping Carrier')}
-                    </label>
-                    <input
-                      type="text"
-                      id="shipping_carrier"
-                      {...register('shipping_carrier')}
-                      list="kavten-carrier-presets"
-                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      placeholder={t('orders.field.carrierPh', locale === 'zh' ? '例如：DHL / FedEx / UPS...' : 'DHL / FedEx / UPS...')}
-                    />
-                    <datalist id="kavten-carrier-presets">
-                      <option value="YunExpress" />
-                      <option value="4PX" />
-                      <option value="DHL" />
-                      <option value="FedEx" />
-                      <option value="UPS" />
-                      <option value="USPS" />
-                      <option value="Yanwen" />
-                      <option value="SF Express" />
-                      <option value="EMS" />
-                    </datalist>
+                {order.tracking_number && (
+                  <div className="flex items-center justify-between rounded-lg bg-gray-50 border border-gray-200 px-3.5 py-2.5">
+                    <span className="text-gray-600">{locale === 'zh' ? '运单号' : 'Tracking'}</span>
+                    <span className="font-mono text-xs font-semibold text-gray-900">{order.shipping_carrier} {order.tracking_number}</span>
                   </div>
-                  <div>
-                    <label htmlFor="tracking_number" className="block text-sm font-medium text-gray-700 mb-1">
-                      {t('orders.field.tracking', locale === 'zh' ? '运单号' : 'Tracking Number')}
-                    </label>
-                    <input
-                      type="text"
-                      id="tracking_number"
-                      {...register('tracking_number')}
-                      className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      placeholder={t('orders.field.trackingPh', locale === 'zh' ? '物流单号' : 'Tracking number')}
-                    />
-                  </div>
-                </div>
-
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                  <input type="checkbox" {...register('notify_shipped')} className="h-4 w-4" />
-                  {t('orders.field.notifyShipped', locale === 'zh' ? '自动给客户发送状态/发货进度跟进邮件（默认开启）' : 'Automatically email customer progress/shipping update (default ON)')}
-                </label>
+                )}
+                <p className="text-xs text-gray-500 leading-relaxed pt-1">
+                  {locale === 'zh'
+                    ? '本页专用于修改客户姓名、邮箱、电话、收货/账单地址及内部备注；发货状态、物流单号与 PayPal 退款请返回订单详情页操作，避免状态冲突。'
+                    : 'This form updates customer contact details, addresses, and notes only. Use Fulfillment or PayPal Refund on the order detail page to change status or refund.'}
+                </p>
+                <Link
+                  href={`/admin/orders/${orderId}`}
+                  className="inline-flex items-center text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  {locale === 'zh' ? '← 返回订单详情进行排单 / 退款' : '← Back to Order Detail for Fulfillment / Refund'}
+                </Link>
               </div>
             </div>
           </div>

@@ -1,11 +1,14 @@
 package controllers
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"kavten-backend/config"
 	"kavten-backend/models"
+	"kavten-backend/services"
 	"kavten-backend/utils"
 
 	"github.com/gin-gonic/gin"
@@ -153,4 +156,41 @@ func (pc *PayPalController) UpdateSettings(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "Saved", Data: s.ToAdminConfig()})
+}
+
+
+// Admin: POST /api/v1/admin/paypal/test
+// Verifies the active PayPal mode (sandbox or live) credentials by requesting an OAuth access token.
+func (pc *PayPalController) TestConnection(c *gin.Context) {
+	db := config.GetDB()
+	if db == nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Database not initialized"})
+		return
+	}
+	client, setting, err := services.NewPayPalAPIClientFromSettings(db)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: err.Error(), Error: err.Error()})
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
+	defer cancel()
+	if err := client.TestConnection(ctx); err != nil {
+		c.JSON(http.StatusBadGateway, models.APIResponse{
+			Success: false,
+			Message: "PayPal " + setting.Mode + " credentials verification failed: " + err.Error(),
+			Error:   err.Error(),
+		})
+		return
+	}
+	c.JSON(http.StatusOK, models.APIResponse{
+		Success: true,
+		Message: "PayPal " + setting.Mode + " API connected successfully",
+		Data: gin.H{
+			"mode":       setting.Mode,
+			"endpoint":   client.BaseURL,
+			"enabled":    setting.Enabled,
+			"currency":   setting.Currency,
+			"has_webhook": strings.TrimSpace(setting.WebhookID) != "",
+		},
+	})
 }

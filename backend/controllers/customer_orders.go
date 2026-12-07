@@ -338,7 +338,13 @@ func (oc *OrderController) CancelMyOrder(c *gin.Context) {
 		if !strings.EqualFold(order.Status, "pending") || !strings.EqualFold(order.PaymentStatus, "pending") {
 			return gorm.ErrInvalidTransaction
 		}
-		if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Update("status", "cancelled").Error; err != nil {
+		if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Updates(map[string]interface{}{
+			"status":     "cancelled",
+			"payment_id": "",
+		}).Error; err != nil {
+			return err
+		}
+		if err := releaseOrderCouponTx(tx, order.ID); err != nil {
 			return err
 		}
 		order.Status = "cancelled"

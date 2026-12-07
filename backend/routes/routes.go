@@ -620,6 +620,7 @@ func SetupRoutes(r *gin.Engine) {
 			{
 				paypal.GET("/settings", payPalController.GetSettings)
 				paypal.PUT("/settings", payPalController.UpdateSettings)
+				paypal.POST("/test", payPalController.TestConnection)
 			}
 
 			// Storefront payment methods registry & display ordering (admin only)

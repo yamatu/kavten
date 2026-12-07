@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -727,6 +728,102 @@ func SendOrderShippingAdjustedEmail(db *gorm.DB, siteURL string, orderID uint, p
 		AccountRole: "sales",
 		Headers: map[string]string{
 			"X-Entity-Ref-ID": fmt.Sprintf("order-ship-adjust:%s:%d", order.OrderNumber, time.Now().Unix()),
+		},
+	})
+}
+
+
+// BuildOrderRefundedEmail builds a Kavten-branded email confirming a completed PayPal refund (full or partial).
+func BuildOrderRefundedEmail(siteURL string, order models.Order, refundAmount float64, providerRefundID string, reason string, isFullRefund bool) (subject, text, html string) {
+	base := strings.TrimRight(strings.TrimSpace(siteURL), "/")
+	if base == "" {
+		base = "https://kavten.com"
+	}
+	orderNo := strings.TrimSpace(order.OrderNumber)
+	name := strings.TrimSpace(order.CustomerName)
+	if name == "" {
+		name = "Valued Builder"
+	}
+	currency := strings.ToUpper(strings.TrimSpace(order.Currency))
+	if currency == "" {
+		currency = "USD"
+	}
+	trackURL := base + "/orders/track/" + url.PathEscape(orderNo)
+	shopURL := base + "/products"
+
+	refundTypeLabel := "Partial Refund Processed"
+	badge := "PARTIAL REFUND"
+	if isFullRefund {
+		refundTypeLabel = "Full Refund Processed"
+		badge = "REFUND COMPLETED"
+	}
+	subject = fmt.Sprintf("Refund Confirmed (%s %s): Order %s — Kavten Model Engines", formatMoney(refundAmount), currency, orderNo)
+
+	var body strings.Builder
+	body.WriteString(fmt.Sprintf("<p style=\"margin:0 0 12px 0;font-size:15px;color:#1f1b18\">Hi <strong>%s</strong>,</p>", escapeHTML(name)))
+	if isFullRefund {
+		body.WriteString(fmt.Sprintf("<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.65;color:#4a433b\">Your full refund for order <strong>#%s</strong> has been processed back to your original PayPal / card payment method. Depending on your bank or card issuer, funds typically reflect within several business days.</p>", escapeHTML(orderNo)))
+	} else {
+		body.WriteString(fmt.Sprintf("<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.65;color:#4a433b\">A partial refund for order <strong>#%s</strong> has been processed back to your original PayPal / card payment method. Depending on your bank or card issuer, funds typically reflect within several business days.</p>", escapeHTML(orderNo)))
+	}
+
+	body.WriteString("<div style=\"margin:16px 0;padding:16px 18px;background:#f0fdf4;border:2px solid #16a34a;border-radius:14px\">")
+	body.WriteString("<div style=\"font-size:11px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:#15803d;margin-bottom:8px\">Refund Receipt</div>")
+	body.WriteString("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"font-size:13px;color:#1f1b18\">")
+	body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#4a433b;width:165px\">Order Number</td><td style=\"padding:4px 0;font-weight:800\">#%s</td></tr>", escapeHTML(orderNo)))
+	body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#4a433b\">Refunded Amount</td><td style=\"padding:4px 0;font-size:17px;font-weight:900;color:#15803d\">%s %s</td></tr>", escapeHTML(formatMoney(refundAmount)), escapeHTML(currency)))
+	body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#4a433b\">Total Refunded to Date</td><td style=\"padding:4px 0;font-weight:700\">%s %s</td></tr>", escapeHTML(formatMoney(order.RefundedAmount)), escapeHTML(currency)))
+	if strings.TrimSpace(providerRefundID) != "" {
+		body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#4a433b\">PayPal Refund ID</td><td style=\"padding:4px 0;font-family:monospace;font-weight:700\">%s</td></tr>", escapeHTML(strings.TrimSpace(providerRefundID))))
+	}
+	if strings.TrimSpace(reason) != "" {
+		body.WriteString(fmt.Sprintf("<tr><td style=\"padding:4px 0;color:#4a433b\">Note</td><td style=\"padding:4px 0\">%s</td></tr>", escapeHTML(strings.TrimSpace(reason))))
+	}
+	body.WriteString("</table>")
+	body.WriteString("<div style=\"margin-top:14px;text-align:center\">" + renderKavtenPillButton(trackURL, "View Order Details", "primary") + "&nbsp;&nbsp;" + renderKavtenPillButton(shopURL, "Browse Model Engines", "outline") + "</div>")
+	body.WriteString("</div>")
+
+	body.WriteString(renderEmailOrderItemsTable(order, base))
+
+	html = BuildKavtenEmailShell(base, badge, fmt.Sprintf("%s — Order #%s", refundTypeLabel, orderNo), "#16a34a", body.String())
+
+	var txt strings.Builder
+	txt.WriteString(fmt.Sprintf("Kavten Model Engines — %s for Order #%s\n\n", refundTypeLabel, orderNo))
+	txt.WriteString(fmt.Sprintf("Hi %s,\nYour refund of %s %s has been processed back to your original PayPal / card payment method.\n", name, formatMoney(refundAmount), currency))
+	if strings.TrimSpace(providerRefundID) != "" {
+		txt.WriteString(fmt.Sprintf("PayPal Refund ID: %s\n", strings.TrimSpace(providerRefundID)))
+	}
+	if strings.TrimSpace(reason) != "" {
+		txt.WriteString(fmt.Sprintf("Note: %s\n", strings.TrimSpace(reason)))
+	}
+	txt.WriteString(fmt.Sprintf("\nView order details: %s\nQuestions? Contact service@kavten.com or WhatsApp +86 193 0621 0855.\n", trackURL))
+	text = txt.String()
+	return subject, text, html
+}
+
+// SendOrderRefundedEmail sends a branded refund confirmation email to the buyer.
+func SendOrderRefundedEmail(db *gorm.DB, siteURL string, orderID uint, refundAmount float64, providerRefundID string, reason string, isFullRefund bool) error {
+	if db == nil || orderID == 0 || !IsEmailDeliveryReady(db) {
+		return fmt.Errorf("email delivery is not configured yet")
+	}
+	var order models.Order
+	if err := db.Preload("Items.Product.Images").First(&order, orderID).Error; err != nil {
+		return err
+	}
+	to := strings.TrimSpace(order.CustomerEmail)
+	if to == "" {
+		return fmt.Errorf("order has no customer email")
+	}
+	subj, txt, html := BuildOrderRefundedEmail(siteURL, order, refundAmount, providerRefundID, reason, isFullRefund)
+	return SendEmail(db, EmailSendOptions{
+		To:          to,
+		Subject:     subj,
+		Text:        txt,
+		HTML:        html,
+		ReplyTo:     "service@kavten.com",
+		AccountRole: "sales",
+		Headers: map[string]string{
+			"X-Entity-Ref-ID": fmt.Sprintf("order-refund:%s:%d", order.OrderNumber, time.Now().Unix()),
 		},
 	})
 }

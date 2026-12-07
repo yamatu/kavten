@@ -90,6 +90,12 @@ func (client *PayPalAPIClient) httpClient() *http.Client {
 	return NewPublicHTTPClient(30 * time.Second)
 }
 
+// TestConnection validates configured PayPal API credentials by requesting an OAuth token without creating any charge.
+func (client *PayPalAPIClient) TestConnection(ctx context.Context) error {
+	_, err := client.accessToken(ctx)
+	return err
+}
+
 func (client *PayPalAPIClient) accessToken(ctx context.Context) (string, error) {
 	form := url.Values{"grant_type": {"client_credentials"}}
 	endpoint := strings.TrimRight(client.BaseURL, "/") + "/v1/oauth2/token"

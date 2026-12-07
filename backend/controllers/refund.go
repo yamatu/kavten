@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"strings"
@@ -157,6 +158,16 @@ func (oc *OrderController) RefundOrder(c *gin.Context) {
 		return
 	}
 
+	if refund.Status == "completed" && strings.TrimSpace(order.CustomerEmail) != "" {
+		baseURL := resolveSiteURL(c)
+		isFull := strings.EqualFold(order.PaymentStatus, "refunded")
+		go func(oid uint, amt float64, pid, rsn string, full bool, url string) {
+			if err := services.SendOrderRefundedEmail(config.GetDB(), url, oid, amt, pid, rsn, full); err != nil {
+				log.Printf("refund confirmation email for order %d: %v", oid, err)
+			}
+		}(order.ID, refund.Amount, refund.ProviderRefundID, refund.Reason, isFull, baseURL)
+	}
+
 	status := http.StatusOK
 	message := "Refund completed"
 	if refund.Status == "pending" {
@@ -225,6 +236,15 @@ func (oc *OrderController) SyncRefund(c *gin.Context) {
 		return
 	}
 	db.First(&refund, refund.ID)
+	if refund.Status == "completed" && strings.TrimSpace(order.CustomerEmail) != "" {
+		baseURL := resolveSiteURL(c)
+		isFull := strings.EqualFold(order.PaymentStatus, "refunded")
+		go func(oid uint, amt float64, pid, rsn string, full bool, url string) {
+			if err := services.SendOrderRefundedEmail(config.GetDB(), url, oid, amt, pid, rsn, full); err != nil {
+				log.Printf("sync refund email for order %d: %v", oid, err)
+			}
+		}(order.ID, refund.Amount, refund.ProviderRefundID, refund.Reason, isFull, baseURL)
+	}
 	statusCode := http.StatusOK
 	message := "Refund status reconciled"
 	if refund.Status == "pending" {
@@ -291,14 +311,11 @@ func applyPayPalRefundResult(db *gorm.DB, refundID uint, providerID, providerSta
 			updates["payment_status"] = "refunded"
 			if order.Status != "shipped" && order.Status != "delivered" {
 				updates["status"] = "cancelled"
-				if order.StockRestoredAt == nil {
-					for _, item := range order.Items {
-						if err := tx.Model(&models.Product{}).Where("id = ?", item.ProductID).
-							UpdateColumn("stock_quantity", gorm.Expr("stock_quantity + ?", item.Quantity)).Error; err != nil {
-							return err
-						}
-					}
-					updates["stock_restored_at"] = &now
+				if err := restoreOrderStockTx(tx, &order); err != nil {
+					return err
+				}
+				if err := releaseOrderCouponTx(tx, order.ID); err != nil {
+					return err
 				}
 			}
 		}

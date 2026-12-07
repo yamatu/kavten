@@ -16,6 +16,8 @@ import {
   ShoppingBagIcon,
   SparklesIcon,
   ArrowPathIcon,
+  TrashIcon,
+  ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline';
 import AdminLayout from '@/components/admin/AdminLayout';
 import OrderDispatchDrawer, { formatShippingCopyText } from '@/components/admin/orders/OrderDispatchDrawer';
@@ -24,7 +26,7 @@ import { queryKeys } from '@/lib/react-query';
 import { formatCurrency } from '@/lib/utils';
 import { Order } from '@/types';
 
-type PipelineTab = 'all' | 'to_pack' | 'processing' | 'shipped' | 'delivered' | 'unpaid' | 'cancelled';
+type PipelineTab = 'all' | 'to_pack' | 'processing' | 'shipped' | 'delivered' | 'unpaid' | 'refunded' | 'cancelled';
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   pending: { label: '待付款/待确认', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -49,6 +51,8 @@ export default function OrdersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const pageSize = 20;
 
   const { data: counts, refetch: refetchCounts } = useQuery({
@@ -56,9 +60,13 @@ export default function OrdersPage() {
     queryFn: () => OrderService.getPipelineCounts(),
   });
 
-  // Map pipeline tab to backend status filter
+  // Server-side status & fulfillment queue mapping (accurate pagination across all orders)
   const statusParam =
     activeTab === 'processing' || activeTab === 'shipped' || activeTab === 'delivered' || activeTab === 'cancelled'
+      ? activeTab
+      : '';
+  const queueParam =
+    activeTab === 'to_pack' || activeTab === 'unpaid' || activeTab === 'refunded'
       ? activeTab
       : '';
 
@@ -68,6 +76,7 @@ export default function OrdersPage() {
       page_size: pageSize,
       search: searchQuery,
       status: statusParam,
+      queue: queueParam,
       tab: activeTab,
     }),
     queryFn: () =>
@@ -76,16 +85,11 @@ export default function OrdersPage() {
         page_size: pageSize,
         search: searchQuery,
         status: statusParam,
+        queue: queueParam,
       }),
   });
 
-  const rawOrders: Order[] = (ordersData as any)?.data || [];
-  const orders = rawOrders.filter((o) => {
-    if (activeTab === 'to_pack') return o.payment_status === 'paid' && (o.status === 'pending' || o.status === 'confirmed');
-    if (activeTab === 'unpaid') return o.payment_status === 'pending' && o.status !== 'cancelled';
-    return true;
-  });
-
+  const orders: Order[] = (ordersData as any)?.data || [];
   const totalItems = (ordersData as any)?.total || 0;
   const totalPages = Math.max(1, (ordersData as any)?.total_pages || Math.ceil(totalItems / pageSize));
 
@@ -96,8 +100,26 @@ export default function OrdersPage() {
     { key: 'shipped', label: '已发货', count: counts?.shipped },
     { key: 'delivered', label: '已送达', count: counts?.delivered },
     { key: 'unpaid', label: '待付款', count: counts?.unpaid },
+    { key: 'refunded', label: '退款记录', count: counts?.refunded },
     { key: 'cancelled', label: '已取消', count: counts?.cancelled },
   ];
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await OrderService.deleteOrder(deleteTarget.id, { force: OrderService.hasRefundHistory(deleteTarget) });
+      toast.success(`订单 #${deleteTarget.order_number} 已永久删除`);
+      setDeleteTarget(null);
+      handleRefreshAll();
+    } catch (err: any) {
+      if (!err?._apiToastShown) {
+        toast.error(err?.response?.data?.message || err?.message || '删除订单失败');
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleRefreshAll = () => {
     refetch();
@@ -330,10 +352,20 @@ export default function OrdersPage() {
                             <Link
                               href={`/admin/orders/${order.id}`}
                               className="rounded-lg border border-gray-300 bg-white p-1.5 text-gray-600 hover:bg-gray-50"
-                              title="查看订单详情"
+                              title="查看订单详情 / 退款"
                             >
                               <EyeIcon className="h-4 w-4" />
                             </Link>
+                            {OrderService.canDeleteOrder(order) && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(order)}
+                                className="rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                                title="永久删除订单"
+                              >
+                                <TrashIcon className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -376,6 +408,44 @@ export default function OrdersPage() {
         onClose={() => setActiveOrder(null)}
         onUpdated={handleRefreshAll}
       />
+
+      {/* Unified Delete Confirmation Dialog (supports force purge for settled refunded/cancelled orders) */}
+      {deleteTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full shadow-2xl">
+            <div className="flex items-center gap-3 mb-3">
+              <ExclamationTriangleIcon className="h-6 w-6 text-red-600 shrink-0" />
+              <h3 className="text-lg font-bold text-gray-900">永久删除订单</h3>
+            </div>
+            <p className="text-sm text-gray-600 mb-3">
+              确定要永久删除订单 <span className="font-mono font-bold text-gray-900">#{deleteTarget.order_number}</span> 吗？此操作不可撤销。
+            </p>
+            {OrderService.hasRefundHistory(deleteTarget) && (
+              <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
+                <strong>注意：</strong>该订单包含已完结的退款记录（已退 {formatCurrency(Number(deleteTarget.refunded_amount || 0))}）。确认删除将同时清理关联的退款记录、支付流水与商品明细（不影响 PayPal 官方账单）。
+              </div>
+            )}
+            <div className="flex justify-end gap-2.5 mt-4">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleting ? '删除中...' : OrderService.hasRefundHistory(deleteTarget) ? '确认连同退款记录删除' : '确认删除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 }

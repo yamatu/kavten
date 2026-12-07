@@ -29,6 +29,7 @@ import { OrderService } from '@/services';
 import { ReviewService, type AdminReviewInviteDispatchResult } from '@/services/review.service';
 import { queryKeys } from '@/lib/react-query';
 import { formatCurrency } from '@/lib/utils';
+import { getErrorMessage } from '@/lib/errors';
 import { useAdminI18n } from '@/lib/admin-i18n';
 
 export default function OrderDetailPage() {
@@ -59,19 +60,23 @@ export default function OrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.lists() });
     },
     onError: (error: any) => {
-      toast.error(error.message || t('orders.toast.statusUpdateFailed', locale === 'zh' ? '更新订单状态失败' : 'Failed to update order status'));
+      if (!error?._apiToastShown) {
+        toast.error(getErrorMessage(error, t('orders.toast.statusUpdateFailed', locale === 'zh' ? '更新订单状态失败' : 'Failed to update order status')));
+      }
     },
   });
 
-  // Delete order mutation
+  // Delete order mutation (automatically passes force=1 when purging settled refunded/cancelled orders after explicit modal confirmation)
   const deleteOrderMutation = useMutation({
-    mutationFn: () => OrderService.deleteOrder(orderId),
+    mutationFn: (force: boolean) => OrderService.deleteOrder(orderId, { force }),
     onSuccess: () => {
-      toast.success(t('orders.toast.deleted', locale === 'zh' ? '订单已删除！' : 'Order deleted successfully!'));
+      toast.success(t('orders.toast.deleted', locale === 'zh' ? '订单已永久删除！' : 'Order deleted successfully!'));
       window.location.href = '/admin/orders';
     },
     onError: (error: any) => {
-      toast.error(error.message || t('orders.toast.deleteFailed', locale === 'zh' ? '删除订单失败' : 'Failed to delete order'));
+      if (!error?._apiToastShown) {
+        toast.error(getErrorMessage(error, t('orders.toast.deleteFailed', locale === 'zh' ? '删除订单失败' : 'Failed to delete order')));
+      }
     },
   });
 
@@ -94,7 +99,9 @@ export default function OrderDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.lists() });
     },
     onError: (error: any) => {
-      toast.error(error.message || (locale === 'zh' ? '退款失败' : 'Refund failed'));
+      if (!error?._apiToastShown) {
+        toast.error(getErrorMessage(error, locale === 'zh' ? '退款失败' : 'Refund failed'));
+      }
     },
   });
 
@@ -125,12 +132,9 @@ export default function OrderDetailPage() {
     },
   });
 
-  const handleStatusUpdate = (newStatus: string) => {
-    updateOrderStatusMutation.mutate(newStatus);
-  };
-
   const handleDeleteOrder = () => {
-    deleteOrderMutation.mutate();
+    if (!order) return;
+    deleteOrderMutation.mutate(OrderService.hasRefundHistory(order));
   };
 
   const getStatusBadge = (status: string) => {
@@ -232,22 +236,52 @@ export default function OrderDetailPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setDispatchOpen(true)}
-              className="inline-flex items-center px-4 py-2 rounded-md text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm"
-            >
-              <TruckIcon className="h-4 w-4 mr-2" />
-              {locale === 'zh' ? '排单与发货' : 'Fulfill & Ship'}
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {order.payment_status !== 'refunded' && order.status !== 'cancelled' && (
+              <button
+                type="button"
+                onClick={() => setDispatchOpen(true)}
+                className="inline-flex items-center px-4 py-2 rounded-md text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm"
+              >
+                <TruckIcon className="h-4 w-4 mr-2" />
+                {locale === 'zh' ? '排单与发货' : 'Fulfill & Ship'}
+              </button>
+            )}
+            {OrderService.canRefundOrder(order) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRefundAmount(OrderService.refundableAmount(order).toFixed(2));
+                  setRefundConfirm(true);
+                }}
+                className="inline-flex items-center px-4 py-2 border border-orange-300 rounded-md text-sm font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100"
+              >
+                <CurrencyDollarIcon className="h-4 w-4 mr-2" />
+                {locale === 'zh' ? 'PayPal 原路退款' : 'PayPal Refund'}
+              </button>
+            )}
+            {OrderService.canCancelOrder(order) && (
+              <button
+                type="button"
+                disabled={updateOrderStatusMutation.isPending}
+                onClick={() => {
+                  if (window.confirm(locale === 'zh' ? '确定要取消这笔未付款订单吗？取消后优惠券配额将自动释放。' : 'Cancel this unpaid order?')) {
+                    updateOrderStatusMutation.mutate('cancelled');
+                  }
+                }}
+                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+              >
+                <XCircleIcon className="h-4 w-4 mr-2 text-gray-500" />
+                {locale === 'zh' ? '取消未付订单' : 'Cancel Unpaid'}
+              </button>
+            )}
             {OrderService.canEditOrder(order) && (
               <Link
                 href={`/admin/orders/${order.id}/edit`}
                 className="inline-flex items-center px-4 py-2 border border-blue-300 rounded-md text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100"
               >
                 <PencilIcon className="h-4 w-4 mr-2" />
-                {t('orders.edit.action', locale === 'zh' ? '编辑订单' : 'Edit Order')}
+                {locale === 'zh' ? '编辑地址/客户' : 'Edit Info'}
               </Link>
             )}
             {OrderService.canDeleteOrder(order) && (
@@ -259,59 +293,41 @@ export default function OrderDetailPage() {
                 {t('orders.delete.confirmBtn', locale === 'zh' ? '删除订单' : 'Delete Order')}
               </button>
             )}
-            {OrderService.canRefundOrder(order) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setRefundAmount(OrderService.refundableAmount(order).toFixed(2));
-                  setRefundConfirm(true);
-                }}
-                className="inline-flex items-center px-4 py-2 border border-orange-300 rounded-md text-sm font-medium text-orange-700 bg-orange-50 hover:bg-orange-100"
-              >
-                <CurrencyDollarIcon className="h-4 w-4 mr-2" />
-                {locale === 'zh' ? '退款' : 'Refund'}
-              </button>
-            )}
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Order Info */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Order Status */}
-            <div className="bg-white shadow rounded-lg p-6">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">{t('orders.detail.statusBlock', locale === 'zh' ? '订单状态' : 'Order Status')}</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('orders.status.title', locale === 'zh' ? '状态' : 'Order Status')}
-                  </label>
-                  <div className="flex items-center space-x-3">
-                    {getStatusBadge(order.status)}
-                    <select
-                      value={order.status}
-                      onChange={(e) => handleStatusUpdate(e.target.value)}
-                      disabled={updateOrderStatusMutation.isPending}
-                      className="text-sm border border-gray-300 rounded px-3 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="pending">{t('orders.status.pending', locale === 'zh' ? '待处理' : 'Pending')}</option>
-                      <option value="confirmed">{t('orders.status.confirmed', locale === 'zh' ? '已确认' : 'Confirmed')}</option>
-                      <option value="processing">{t('orders.status.processing', locale === 'zh' ? '处理中' : 'Processing')}</option>
-                      <option value="shipped">{t('orders.status.shipped', locale === 'zh' ? '已发货' : 'Shipped')}</option>
-                      <option value="delivered">{t('orders.status.delivered', locale === 'zh' ? '已送达' : 'Delivered')}</option>
-                      <option value="cancelled">{t('orders.status.cancelled', locale === 'zh' ? '已取消' : 'Cancelled')}</option>
-                    </select>
-                  </div>
+            {/* Order Status (unified single-source lifecycle view — prevents conflicting status edits) */}
+            <div className="bg-white shadow rounded-lg p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-medium text-gray-900">{t('orders.detail.statusBlock', locale === 'zh' ? '订单状态与处理指引' : 'Order Status & Actions')}</h3>
+                {order.tracking_number && (
+                  <span className="text-xs font-mono bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-md">
+                    {order.shipping_carrier || 'Carrier'} · {order.tracking_number}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-lg bg-gray-50 border border-gray-200 p-3.5">
+                  <div className="text-xs font-medium text-gray-500 mb-2">{t('orders.status.title', locale === 'zh' ? '履约进度' : 'Fulfillment Status')}</div>
+                  <div>{getStatusBadge(order.status)}</div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('orders.pay.title', locale === 'zh' ? '支付状态' : 'Payment Status')}
-                  </label>
-                  <div>
-                    {getPaymentStatusBadge(order.payment_status || 'pending')}
-                  </div>
+                <div className="rounded-lg bg-gray-50 border border-gray-200 p-3.5">
+                  <div className="text-xs font-medium text-gray-500 mb-2">{t('orders.pay.title', locale === 'zh' ? '支付状态' : 'Payment Status')}</div>
+                  <div>{getPaymentStatusBadge(order.payment_status || 'pending')}</div>
                 </div>
               </div>
+              <p className="text-xs text-gray-500 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+                {order.payment_status === 'paid' || order.payment_status === 'partially_refunded'
+                  ? '提示：排单、录单号、填人民币运费请点击右上角「排单与发货」；如需取消或退回款项，请点击「PayPal 原路退款」（全额退款后自动取消订单、发退款邮件并恢复库存，随后即可删除）。'
+                  : order.payment_status === 'refunded'
+                  ? '提示：该订单已完成全额退款并自动归档；如为测试单或需彻底清除，可点击右上角「删除订单」连同退款历史一并清理。'
+                  : order.status === 'cancelled'
+                  ? '提示：该未付款订单已取消，可直接点击右上角「删除订单」清理记录。'
+                  : '提示：待付款订单可在「排单与发货」中修改运费并推送新支付链接（例如 DHL 报价），或点击右上角「取消未付订单」/「删除订单」。'}
+              </p>
             </div>
 
             {/* Order Items */}
@@ -575,20 +591,20 @@ export default function OrderDetailPage() {
                 <ExclamationTriangleIcon className="h-6 w-6 text-red-600 mr-3" />
                 <h3 className="text-lg font-medium text-gray-900">{t('orders.delete.title', locale === 'zh' ? '删除订单' : 'Delete Order')}</h3>
               </div>
-              <p className="text-gray-500 mb-6">
+              <p className="text-sm text-gray-600 mb-4">
                 {t(
                   'orders.delete.confirmDetail',
                   locale === 'zh'
-                    ? '确定要删除订单 #{orderNumber} 吗？此操作不可撤销。'
+                    ? '确定要永久删除订单 #{orderNumber} 吗？此操作不可撤销。'
                     : 'Are you sure you want to delete order #{orderNumber}? This action cannot be undone.',
                   { orderNumber: order.order_number }
                 )}
-                {order.payment_status === 'paid' && (
-                  <span className="block mt-2 text-orange-600 font-medium">
-                    {t('orders.delete.paidNote', locale === 'zh' ? '注意：该订单已支付，删除后会恢复产品库存。' : 'Note: This order has been paid. Product stock will be restored.')}
-                  </span>
-                )}
               </p>
+              {OrderService.hasRefundHistory(order) && (
+                <div className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 leading-relaxed">
+                  <strong>含退款历史提醒：</strong>该订单存在已完结的退款记录（累计退款 {formatCurrency(Number(order.refunded_amount || 0))}）。点击确认将同时永久清理关联的退款记录、支付流水与商品明细（PayPal 商户后台账单不受影响）。
+                </div>
+              )}
               <div className="flex justify-end space-x-3">
                 <button
                   onClick={() => setDeleteConfirm(false)}
@@ -600,7 +616,7 @@ export default function OrderDetailPage() {
                 <button
                   onClick={handleDeleteOrder}
                   disabled={deleteOrderMutation.isPending}
-                  className="px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-700 disabled:opacity-50 flex items-center"
+                  className="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-semibold hover:bg-red-700 disabled:opacity-50 flex items-center"
                 >
                   {deleteOrderMutation.isPending ? (
                     <>
@@ -608,7 +624,9 @@ export default function OrderDetailPage() {
                       {t('common.deleting', locale === 'zh' ? '删除中...' : 'Deleting...')}
                     </>
                   ) : (
-                    t('orders.delete.confirmBtn', locale === 'zh' ? '确认删除' : 'Delete Order')
+                    OrderService.hasRefundHistory(order)
+                      ? (locale === 'zh' ? '确认连同退款记录删除' : 'Force Delete Order & Refunds')
+                      : t('orders.delete.confirmBtn', locale === 'zh' ? '确认删除' : 'Delete Order')
                   )}
                 </button>
               </div>

@@ -34,7 +34,7 @@ func TestCatalogBrandAndTextMapping(t *testing.T) {
 	if actual := mapCatalogBrand("kavten", options.BrandMap); actual != "Vcocnc" {
 		t.Fatalf("mapped brand = %q", actual)
 	}
-	actual := replaceCatalogText("ViBoCnC support: sales@kavten.com", options.TextReplacements)
+	actual := replaceCatalogText("Kavten support: sales@kavten.com", options.TextReplacements)
 	if actual != "Vcocnc support: sales@vcocncspare.com" {
 		t.Fatalf("replacement result = %q", actual)
 	}

@@ -118,7 +118,28 @@ export default function AdminPayPalPage() {
       setForm((p) => ({ ...p, client_secret_sandbox: '', client_secret_live: '' }));
       refetch();
     },
-    onError: (e: any) => toast.error(e?.message || t('paypal.saveFailed', locale === 'zh' ? '保存失败' : 'Failed to save')),
+    onError: (e: any) => {
+      if (!e?._apiToastShown) {
+        toast.error(e?.response?.data?.message || e?.message || t('paypal.saveFailed', locale === 'zh' ? '保存失败' : 'Failed to save'));
+      }
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: () => PayPalService.testConnection(),
+    onSuccess: (res) => {
+      toast.success(
+        locale === 'zh'
+          ? `PayPal ${res.mode === 'live' ? '正式环境 (Live)' : '沙箱环境 (Sandbox)'} 密钥校验通过！(${res.endpoint})`
+          : `PayPal ${res.mode} API credentials verified! (${res.endpoint})`,
+        { duration: 5000 }
+      );
+    },
+    onError: (e: any) => {
+      if (!e?._apiToastShown) {
+        toast.error(e?.response?.data?.message || e?.message || (locale === 'zh' ? 'PayPal 连通性校验失败' : 'PayPal test failed'));
+      }
+    },
   });
 
   return (
@@ -427,7 +448,17 @@ export default function AdminPayPalPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={testMutation.isPending}
+                onClick={() => testMutation.mutate()}
+                className="inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+              >
+                {testMutation.isPending
+                  ? (locale === 'zh' ? '正在校验 PayPal 密钥...' : 'Testing PayPal API...')
+                  : (locale === 'zh' ? '测试 PayPal 连通性（不扣款）' : 'Test PayPal Connection')}
+              </button>
               <button
                 type="button"
                 onClick={() => refetch()}

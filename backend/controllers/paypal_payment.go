@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -86,8 +87,9 @@ func (pc *PayPalPaymentController) CreatePayPalOrder(c *gin.Context) {
 		}
 	}
 
-	if strings.EqualFold(order.PaymentStatus, "paid") {
-		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Order is already paid"})
+	payState := strings.ToLower(strings.TrimSpace(order.PaymentStatus))
+	if payState == "paid" || payState == "partially_refunded" || payState == "refunded" || payState == "refund_pending" {
+		c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Order payment is already settled or refunded"})
 		return
 	}
 	if strings.EqualFold(order.Status, "cancelled") {
@@ -127,6 +129,8 @@ func (pc *PayPalPaymentController) CreatePayPalOrder(c *gin.Context) {
 		if details, getErr := client.GetOrder(ctx, existing); getErr == nil &&
 			details.OrderID == existing &&
 			(strings.EqualFold(details.ReferenceID, order.OrderNumber) || details.ReferenceID == "") &&
+			math.Abs(roundMoney(details.Amount)-amount) <= 0.005 &&
+			(details.Currency == "" || strings.EqualFold(details.Currency, currency)) &&
 			(details.Status == "CREATED" || details.Status == "APPROVED" || details.Status == "SAVED") {
 			pc.respondCreated(c, order, existing, amount, currency)
 			return
@@ -450,6 +454,13 @@ func finalizePaidOrder(db *gorm.DB, orderID uint, details *services.PayPalOrderD
 			if err := tx.Model(&models.Product{}).Where("id = ?", item.ProductID).
 				UpdateColumn("stock_quantity", gorm.Expr("GREATEST(stock_quantity - ?, 0)", item.Quantity)).Error; err != nil {
 				return fmt.Errorf("update stock: %w", err)
+			}
+			if item.VariantID != nil && *item.VariantID > 0 {
+				if err := tx.Model(&models.ProductVariant{}).
+					Where("id = ? AND stock_quantity IS NOT NULL", *item.VariantID).
+					UpdateColumn("stock_quantity", gorm.Expr("GREATEST(stock_quantity - ?, 0)", item.Quantity)).Error; err != nil {
+					return fmt.Errorf("update variant stock: %w", err)
+				}
 			}
 		}
 

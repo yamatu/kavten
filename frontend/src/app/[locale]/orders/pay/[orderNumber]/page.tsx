@@ -155,8 +155,12 @@ function OrderPayPageInner() {
     return getDefaultProductImageWithSku(it.product?.sku);
   };
 
-  const isPaid = justPaid || order?.payment_status === 'paid';
-  const isCancelled = order?.status === 'cancelled';
+  const payStatusLower = String(order?.payment_status || '').toLowerCase();
+  const isRefunded = payStatusLower === 'refunded';
+  const isCancelled = order?.status === 'cancelled' || isRefunded;
+  const isPaid =
+    justPaid ||
+    (!isCancelled && ['paid', 'partially_refunded', 'refund_pending'].includes(payStatusLower));
 
   return (
     <Layout>

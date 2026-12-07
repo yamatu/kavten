@@ -53,4 +53,10 @@ export class PayPalService {
     if (res.data.success && res.data.data) return res.data.data;
     throw new Error(res.data.message || res.data.error || 'Failed to save PayPal settings');
   }
+
+  static async testConnection(): Promise<{ mode: PayPalMode; endpoint: string; enabled: boolean; currency: string; has_webhook: boolean }> {
+    const res = await apiClient.post<APIResponse<{ mode: PayPalMode; endpoint: string; enabled: boolean; currency: string; has_webhook: boolean }>>('/admin/paypal/test', {});
+    if (res.data.success && res.data.data) return res.data.data;
+    throw new Error(res.data.message || res.data.error || 'PayPal connection test failed');
+  }
 }

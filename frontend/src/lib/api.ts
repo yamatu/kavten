@@ -219,11 +219,15 @@ api.interceptors.response.use(
       }
     } else if (error?.response?.status >= 500) {
       if (typeof window !== 'undefined') {
-        toast.error('Server error. Please try again later.');
+        const msg = error?.response?.data?.message || 'Server error. Please try again later.';
+        toast.error(msg, { id: `api-err:${msg}` });
+        if (error && typeof error === 'object') (error as any)._apiToastShown = true;
       }
     } else if (error?.response?.data?.message || error?.response?.data?.error) {
       if (typeof window !== 'undefined') {
-        toast.error(error.response.data.message || error.response.data.error);
+        const msg = String(error.response.data.message || error.response.data.error);
+        toast.error(msg, { id: `api-err:${msg}` });
+        if (error && typeof error === 'object') (error as any)._apiToastShown = true;
       }
     } else if (error?.code === 'ECONNREFUSED' || error?.message?.includes('Network Error')) {
       console.warn('🔧 Backend server appears to be down');

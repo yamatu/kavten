@@ -428,17 +428,38 @@ func (oc *OrderController) CreateOrder(c *gin.Context) {
 // GetOrders gets all orders (admin only) with improved filtering
 func (oc *OrderController) GetOrders(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
-	status := c.Query("status")
-	paymentStatus := c.Query("payment_status")
-	customerEmail := c.Query("customer_email")
-	orderNumber := c.Query("order_number")
-	dateFrom := c.Query("date_from")
-	dateTo := c.Query("date_to")
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	status := strings.TrimSpace(c.Query("status"))
+	paymentStatus := strings.TrimSpace(c.Query("payment_status"))
+	queue := strings.TrimSpace(c.Query("queue"))
+	search := strings.TrimSpace(c.Query("search"))
+	customerEmail := strings.TrimSpace(c.Query("customer_email"))
+	orderNumber := strings.TrimSpace(c.Query("order_number"))
+	dateFrom := strings.TrimSpace(c.Query("date_from"))
+	dateTo := strings.TrimSpace(c.Query("date_to"))
 
 	offset := (page - 1) * pageSize
 
 	query := config.DB.Model(&models.Order{})
+
+	// Apply server-side fulfillment queue filters so pagination is always accurate
+	switch queue {
+	case "to_pack":
+		query = query.Where("payment_status = ? AND status IN ?", "paid", []string{"pending", "confirmed"})
+	case "unpaid":
+		query = query.Where("payment_status = ? AND status <> ?", "pending", "cancelled")
+	case "refunded":
+		query = query.Where("payment_status IN ?", []string{"refund_pending", "partially_refunded", "refunded"})
+	}
 
 	// Apply filters
 	if status != "" {
@@ -446,6 +467,13 @@ func (oc *OrderController) GetOrders(c *gin.Context) {
 	}
 	if paymentStatus != "" {
 		query = query.Where("payment_status = ?", paymentStatus)
+	}
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where(
+			"order_number LIKE ? OR customer_name LIKE ? OR customer_email LIKE ? OR customer_phone LIKE ? OR tracking_number LIKE ?",
+			like, like, like, like, like,
+		)
 	}
 	if customerEmail != "" {
 		query = query.Where("customer_email LIKE ?", "%"+customerEmail+"%")
@@ -464,7 +492,7 @@ func (oc *OrderController) GetOrders(c *gin.Context) {
 	query.Count(&total)
 
 	var orders []models.Order
-	if err := query.Preload("Items.Product.Images").Preload("User").
+	if err := query.Preload("Items.Product.Images").Preload("User").Preload("Refunds").
 		Offset(offset).Limit(pageSize).
 		Order("created_at DESC").Find(&orders).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -572,7 +600,26 @@ func (oc *OrderController) UpdateOrderStatus(c *gin.Context) {
 	}
 
 	prevStatus := order.Status
+	payState := strings.ToLower(strings.TrimSpace(order.PaymentStatus))
+	if req.Status == "cancelled" && (payState == "paid" || payState == "partially_refunded" || payState == "refund_pending") {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "已支付订单请先使用「退款」功能完成退款，全额退款后系统将自动取消订单并恢复库存",
+		})
+		return
+	}
+	if payState == "refunded" && req.Status != "cancelled" && req.Status != order.Status {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "已全额退款订单不可重新激活为待发货/进行中状态",
+		})
+		return
+	}
 	order.Status = req.Status
+	if req.Status == "cancelled" && payState != "paid" && payState != "partially_refunded" {
+		order.PaymentID = ""
+		_ = releaseOrderCouponTx(config.DB, order.ID)
+	}
 	if req.Status == "shipped" && order.ShippedAt == nil {
 		now := time.Now()
 		order.ShippedAt = &now
@@ -760,7 +807,53 @@ func generateOrderNumber() (string, error) {
 	return fmt.Sprintf("ORD-%s-%s", time.Now().UTC().Format("20060102"), enc), nil
 }
 
-// DeleteOrder deletes an order (admin only)
+// restoreOrderStockTx restores product and variant inventory exactly once per order.
+func restoreOrderStockTx(tx *gorm.DB, order *models.Order) error {
+	if order == nil || order.StockRestoredAt != nil {
+		return nil
+	}
+	for _, item := range order.Items {
+		if err := tx.Model(&models.Product{}).Where("id = ?", item.ProductID).
+			UpdateColumn("stock_quantity", gorm.Expr("stock_quantity + ?", item.Quantity)).Error; err != nil {
+			return err
+		}
+		if item.VariantID != nil && *item.VariantID > 0 {
+			if err := tx.Model(&models.ProductVariant{}).
+				Where("id = ? AND stock_quantity IS NOT NULL", *item.VariantID).
+				UpdateColumn("stock_quantity", gorm.Expr("stock_quantity + ?", item.Quantity)).Error; err != nil {
+				return err
+			}
+		}
+	}
+	now := time.Now()
+	order.StockRestoredAt = &now
+	return tx.Model(&models.Order{}).Where("id = ?", order.ID).Update("stock_restored_at", &now).Error
+}
+
+// releaseOrderCouponTx removes any coupon usage row recorded for orderID and rolls back coupon.used_count safely.
+func releaseOrderCouponTx(tx *gorm.DB, orderID uint) error {
+	var usages []models.CouponUsage
+	if err := tx.Where("order_id = ?", orderID).Find(&usages).Error; err != nil {
+		return err
+	}
+	if len(usages) == 0 {
+		return nil
+	}
+	for _, u := range usages {
+		if err := tx.Model(&models.Coupon{}).Where("id = ?", u.CouponID).
+			UpdateColumn("used_count", gorm.Expr("CASE WHEN used_count > 0 THEN used_count - 1 ELSE 0 END")).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Where("order_id = ?", orderID).Delete(&models.CouponUsage{}).Error
+}
+
+// DeleteOrder deletes an order cleanly inside a single transaction (admin only).
+// Rules:
+//  1. Active paid / partially_refunded / refund_pending orders can NEVER be deleted directly (must finish full refund first).
+//  2. Only pending, failed, cancelled, or fully refunded orders can be deleted.
+//  3. Orders with refund history (e.g., settled cancelled+refunded or test orders) require explicit ?force=1 confirmation
+//     and cascade-clean refunds, items, payment transactions, coupon usages, review invites, and unlink tickets/reviews.
 func (oc *OrderController) DeleteOrder(c *gin.Context) {
 	parsedOrderID, ok := utils.ParsePositiveUint(c.Param("id"))
 	if !ok {
@@ -771,6 +864,9 @@ func (oc *OrderController) DeleteOrder(c *gin.Context) {
 		return
 	}
 
+	force := strings.EqualFold(strings.TrimSpace(c.Query("force")), "1") ||
+		strings.EqualFold(strings.TrimSpace(c.Query("force")), "true")
+
 	var order models.Order
 	if err := config.DB.Preload("Items").Preload("Refunds").First(&order, parsedOrderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
@@ -779,48 +875,70 @@ func (oc *OrderController) DeleteOrder(c *gin.Context) {
 		})
 		return
 	}
-	if len(order.Refunds) > 0 {
+
+	payState := strings.ToLower(strings.TrimSpace(order.PaymentStatus))
+	ordState := strings.ToLower(strings.TrimSpace(order.Status))
+
+	// Never allow deleting an order with unsettled real payment funds.
+	if payState == "paid" || payState == "partially_refunded" || payState == "refund_pending" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,
-			"message": "Orders with refund history cannot be deleted",
+			"message": "该订单已收款或尚有退款处理中，无法直接删除。请先完成全额退款后再删除。",
 		})
 		return
 	}
 
-	// Check if order can be deleted (only pending or cancelled orders can be deleted)
-	if order.Status != "pending" && order.Status != "cancelled" {
+	// Only pending, cancelled, or already fully-refunded orders may be deleted.
+	if ordState != "pending" && ordState != "cancelled" && payState != "refunded" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"success": false,
-			"message": "Only pending or cancelled orders can be deleted",
+			"message": "仅支持删除「待付款」、「已取消」或「已全额退款」的订单；处理中/已发货订单请先处理完毕或退款。",
 		})
 		return
 	}
 
-	// If order was paid, restore product stock before deletion
-	if order.PaymentStatus == "paid" {
-		for _, item := range order.Items {
-			config.DB.Model(&models.Product{}).Where("id = ?", item.ProductID).
-				UpdateColumn("stock_quantity", config.DB.Raw("stock_quantity + ?", item.Quantity))
+	// Require explicit force=1 confirmation when purging an order that has refund records (e.g., test or settled refunded orders).
+	if (len(order.Refunds) > 0 || payState == "refunded") && !force {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success":       false,
+			"require_force": true,
+			"message":       "该订单包含退款历史记录，请在删除弹窗中勾选/确认「连同退款记录一并永久删除」后再执行。",
+		})
+		return
+	}
+
+	err := config.DB.Transaction(func(tx *gorm.DB) error {
+		// Release any coupon usage claimed by this order.
+		if err := releaseOrderCouponTx(tx, order.ID); err != nil {
+			return err
 		}
-	}
-
-	// Delete order items first
-	if err := config.DB.Where("order_id = ?", order.ID).Delete(&models.OrderItem{}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"success": false,
-			"message": "Failed to delete order items",
-		})
-		return
-	}
-
-	// Delete payment transactions
-	config.DB.Where("order_id = ?", order.ID).Delete(&models.PaymentTransaction{})
-
-	// Delete the order
-	if err := config.DB.Delete(&order).Error; err != nil {
+		// Detach nullable references so support history / verified reviews stay intact.
+		if err := tx.Model(&models.Ticket{}).Where("order_id = ?", order.ID).Update("order_id", nil).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.ProductReview{}).Where("order_id = ?", order.ID).Update("order_id", nil).Error; err != nil {
+			return err
+		}
+		// Purge owned child rows cleanly.
+		if err := tx.Where("order_id = ?", order.ID).Delete(&models.ReviewInvite{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("order_id = ?", order.ID).Delete(&models.Refund{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("order_id = ?", order.ID).Delete(&models.PaymentTransaction{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("order_id = ?", order.ID).Delete(&models.OrderItem{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&order).Error
+	})
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
 			"message": "Failed to delete order",
+			"error":   utils.PublicError(err, "internal_error"),
 		})
 		return
 	}
@@ -930,15 +1048,42 @@ func (oc *OrderController) UpdateOrder(c *gin.Context) {
 			})
 			return
 		}
+		payState := strings.ToLower(strings.TrimSpace(order.PaymentStatus))
+		if req.Status == "cancelled" && req.Status != order.Status && (payState == "paid" || payState == "partially_refunded" || payState == "refund_pending") {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": "已支付订单请先使用「退款」功能完成退款，全额退款后系统将自动取消订单并恢复库存",
+			})
+			return
+		}
+		if payState == "refunded" && req.Status != "cancelled" && req.Status != order.Status {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": "已全额退款订单不可重新激活为发货/处理中状态",
+			})
+			return
+		}
 		order.Status = req.Status
+		if req.Status == "cancelled" && payState != "paid" && payState != "partially_refunded" {
+			order.PaymentID = ""
+			_ = releaseOrderCouponTx(config.DB, order.ID)
+		}
 	}
 	if req.PaymentStatus != "" {
+		curPay := strings.ToLower(strings.TrimSpace(order.PaymentStatus))
+		if (curPay == "refunded" || curPay == "partially_refunded" || curPay == "refund_pending") && req.PaymentStatus != order.PaymentStatus {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"message": "已有退款记录的订单不可手动覆盖支付状态，请通过退款同步处理",
+			})
+			return
+		}
 		// Refund states are written only by the PayPal refund endpoint so an
 		// admin edit cannot mark an order refunded without a provider result.
 		if (req.PaymentStatus == "refunded" || req.PaymentStatus == "partially_refunded" || req.PaymentStatus == "refund_pending") && req.PaymentStatus != order.PaymentStatus {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"success": false,
-				"message": "Use the refund action to change payment to a refund status",
+				"message": "请使用订单详情页的「退款」功能，不可手动修改为退款状态",
 			})
 			return
 		}
@@ -1044,6 +1189,7 @@ func (oc *OrderController) GetOrderPipelineCounts(c *gin.Context) {
 		Shipped         int64 `json:"shipped"`
 		Delivered       int64 `json:"delivered"`
 		Cancelled       int64 `json:"cancelled"`
+		Refunded        int64 `json:"refunded"`
 		MissingShipCost int64 `json:"missing_shipping_cost"`
 	}
 	var out countsResp
@@ -1054,6 +1200,7 @@ func (oc *OrderController) GetOrderPipelineCounts(c *gin.Context) {
 	db.Model(&models.Order{}).Where("status = ?", "shipped").Count(&out.Shipped)
 	db.Model(&models.Order{}).Where("status = ?", "delivered").Count(&out.Delivered)
 	db.Model(&models.Order{}).Where("status = ?", "cancelled").Count(&out.Cancelled)
+	db.Model(&models.Order{}).Where("payment_status IN ?", []string{"refund_pending", "partially_refunded", "refunded"}).Count(&out.Refunded)
 	db.Model(&models.Order{}).Where("payment_status = ? AND status <> ? AND actual_shipping_cost_cny <= 0", "paid", "cancelled").Count(&out.MissingShipCost)
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Data: out})
 }

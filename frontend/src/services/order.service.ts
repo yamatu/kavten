@@ -28,6 +28,7 @@ export interface OrderFilters {
   page_size?: number;
   status?: string;
   payment_status?: string;
+  queue?: string;
   customer_email?: string;
   order_number?: string;
   search?: string;
@@ -157,11 +158,12 @@ export class OrderService {
     shipped: number;
     delivered: number;
     cancelled: number;
+    refunded: number;
     missing_shipping_cost: number;
   }> {
     const res = await apiClient.get<APIResponse<any>>('/admin/orders/pipeline-counts');
     if (res.data.success && res.data.data) return res.data.data;
-    return { all: 0, unpaid: 0, to_pack: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0, missing_shipping_cost: 0 };
+    return { all: 0, unpaid: 0, to_pack: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0, refunded: 0, missing_shipping_cost: 0 };
   }
 
   // Admin: Update order with email notification feedback + optional RMB actual shipping cost
@@ -203,6 +205,7 @@ export class OrderService {
     tracking_number?: string;
     shipping_carrier?: string;
     notify_shipped?: boolean;
+    notify_customer?: boolean;
     status?: string;
     payment_status?: string;
     notes?: string;
@@ -219,10 +222,11 @@ export class OrderService {
     throw new Error(response.data.message || 'Failed to update order');
   }
 
-  // Admin: Delete order
-  static async deleteOrder(id: number): Promise<void> {
+  // Admin: Delete order (pass { force: true } when purging a settled cancelled/refunded order with refund history)
+  static async deleteOrder(id: number, options?: { force?: boolean }): Promise<void> {
+    const qs = options?.force ? '?force=1' : '';
     const response = await apiClient.delete<APIResponse<void>>(
-      `/admin/orders/${id}`
+      `/admin/orders/${id}${qs}`
     );
 
     if (!response.data.success) {
@@ -308,16 +312,32 @@ export class OrderService {
     return orderNumber.toUpperCase();
   }
 
-  // Check if order can be cancelled
-  static canCancelOrder(order: Order): boolean {
-    return ['pending', 'confirmed'].includes(order.status) && 
-           order.payment_status !== 'paid';
+  // Whether real payment funds are active or still settling (cannot be silently cancelled or deleted without refunding first)
+  static isPaymentSettledOrPendingRefund(order: Order): boolean {
+    return ['paid', 'partially_refunded', 'refund_pending'].includes(String(order.payment_status || '').toLowerCase());
   }
 
-  // Check if order can be refunded
+  // Whether the order carries refund history (requires explicit force confirmation to permanently purge)
+  static hasRefundHistory(order: Order): boolean {
+    return Boolean(
+      (order.refunds && order.refunds.length > 0) ||
+      String(order.payment_status || '').toLowerCase() === 'refunded' ||
+      Number(order.refunded_amount || 0) > 0
+    );
+  }
+
+  // Unpaid order cancellation only (paid orders must go through Refund)
+  static canCancelOrder(order: Order): boolean {
+    const ps = String(order.payment_status || 'pending').toLowerCase();
+    return !this.isPaymentSettledOrPendingRefund(order) &&
+           ps !== 'refunded' &&
+           !['shipped', 'delivered', 'cancelled'].includes(String(order.status || '').toLowerCase());
+  }
+
+  // PayPal orders with positive refundable balance
   static canRefundOrder(order: Order): boolean {
     const refundedAmount = Number(order.refunded_amount || 0);
-    return ['paid', 'partially_refunded'].includes(order.payment_status) &&
+    return ['paid', 'partially_refunded'].includes(String(order.payment_status || '').toLowerCase()) &&
            Number(order.total_amount || 0) - refundedAmount > 0;
   }
 
@@ -325,14 +345,18 @@ export class OrderService {
     return Math.max(0, Number((Number(order.total_amount || 0) - Number(order.refunded_amount || 0)).toFixed(2)));
   }
 
-  // Check if order can be deleted
+  // Strict match with backend DeleteOrder rules: never delete active paid/unsettled orders; allow pending/cancelled/fully-refunded
   static canDeleteOrder(order: Order): boolean {
-    return ['pending', 'cancelled'].includes(order.status);
+    if (this.isPaymentSettledOrPendingRefund(order)) return false;
+    const st = String(order.status || '').toLowerCase();
+    const ps = String(order.payment_status || '').toLowerCase();
+    return st === 'pending' || st === 'cancelled' || ps === 'refunded';
   }
 
-  // Check if order can be edited
+  // Contact/address edits allowed on active non-delivered/non-cancelled/non-refunded orders
   static canEditOrder(order: Order): boolean {
-    return !['delivered', 'cancelled'].includes(order.status);
+    return !['delivered', 'cancelled'].includes(String(order.status || '').toLowerCase()) &&
+           String(order.payment_status || '').toLowerCase() !== 'refunded';
   }
 
   // Get recent orders (admin)

@@ -146,7 +146,9 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
       onUpdated();
       onClose();
     } catch (err: any) {
-      toast.error(err?.message || '更新订单失败');
+      if (!err?._apiToastShown) {
+        toast.error(err?.response?.data?.message || err?.message || '更新订单失败');
+      }
     } finally {
       setSaving(false);
     }
@@ -187,7 +189,9 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
       }
       onUpdated();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || err?.message || '修改运费失败');
+      if (!err?._apiToastShown) {
+        toast.error(err?.response?.data?.message || err?.message || '修改运费失败');
+      }
     } finally {
       setAdjustingShip(false);
     }
@@ -287,51 +291,78 @@ export default function OrderDispatchDrawer({ order, onClose, onUpdated }: Props
           <div>
             <div className="flex items-center justify-between mb-2.5">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-700">一、点选当前排单 / 履约进度</label>
-              <button
-                type="button"
-                onClick={() => setStatus('cancelled')}
-                className={`text-xs px-2 py-0.5 rounded ${status === 'cancelled' ? 'bg-red-600 text-white font-semibold' : 'text-gray-400 hover:text-red-600'}`}
-              >
-                {status === 'cancelled' ? '已选：取消订单' : '取消订单'}
-              </button>
+              {OrderService.canCancelOrder(order) ? (
+                <button
+                  type="button"
+                  onClick={() => setStatus('cancelled')}
+                  className={`text-xs px-2 py-0.5 rounded ${status === 'cancelled' ? 'bg-red-600 text-white font-semibold' : 'text-gray-500 hover:text-red-600'}`}
+                >
+                  {status === 'cancelled' ? '已选：取消未付订单' : '取消未付订单'}
+                </button>
+              ) : order.payment_status === 'paid' || order.payment_status === 'partially_refunded' ? (
+                <a
+                  href={`/admin/orders/${order.id}`}
+                  className="text-xs font-semibold text-orange-700 hover:underline"
+                >
+                  需退款/取消？去订单详情发起 PayPal 退款 →
+                </a>
+              ) : null}
             </div>
-            <div className="grid grid-cols-5 gap-1.5">
-              {STAGES.map((st, idx) => {
-                const active = status === st.key;
-                const passed = currentStageIdx >= 0 && idx < currentStageIdx;
-                return (
-                  <button
-                    key={st.key}
-                    type="button"
-                    onClick={() => setStatus(st.key)}
-                    className={`rounded-xl border px-2 py-2.5 text-center transition-all ${
-                      active
-                        ? 'border-red-600 bg-red-600 text-white shadow-sm'
-                        : passed
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="text-xs font-bold">{st.short}</div>
-                  </button>
-                );
-              })}
-            </div>
+            {order.payment_status === 'refunded' ? (
+              <div className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-xs text-gray-600">
+                该订单已完成全额退款，履约进度已锁定。如需清理测试单，请在订单列表或详情页执行「删除订单」。
+              </div>
+            ) : (
+              <div className="grid grid-cols-5 gap-1.5">
+                {STAGES.map((st, idx) => {
+                  const active = status === st.key;
+                  const passed = currentStageIdx >= 0 && idx < currentStageIdx;
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setStatus(st.key)}
+                      className={`rounded-xl border px-2 py-2.5 text-center transition-all ${
+                        active
+                          ? 'border-red-600 bg-red-600 text-white shadow-sm'
+                          : passed
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                          : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="text-xs font-bold">{st.short}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-            {/* Payment status compact row */}
-            <div className="mt-3 flex items-center justify-between rounded-lg bg-gray-50 px-3.5 py-2 border border-gray-200 text-xs">
+            {/* Payment status compact row: read-only once paid/refunded to avoid conflicting with PayPal refund ledger */}
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3.5 py-2 border border-gray-200 text-xs">
               <span className="font-medium text-gray-600">付款状态</span>
-              <select
-                value={paymentStatus}
-                onChange={(e) => setPaymentStatus(e.target.value)}
-                className="rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold"
-              >
-                <option value="pending">待付款 (pending)</option>
-                <option value="paid">已付款 (paid)</option>
-                <option value="failed">支付失败 (failed)</option>
-                <option value="partially_refunded">部分退款</option>
-                <option value="refunded">已全额退款</option>
-              </select>
+              {['paid', 'partially_refunded', 'refund_pending', 'refunded'].includes(String(order.payment_status || '').toLowerCase()) ? (
+                <span className="inline-flex items-center gap-2 font-semibold text-slate-800">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
+                    {order.payment_status === 'paid'
+                      ? '已付款 (PayPal 核验)'
+                      : order.payment_status === 'partially_refunded'
+                      ? '部分退款 (由退款记录控制)'
+                      : order.payment_status === 'refund_pending'
+                      ? '退款处理中'
+                      : '已全额退款'}
+                  </span>
+                </span>
+              ) : (
+                <select
+                  value={paymentStatus}
+                  onChange={(e) => setPaymentStatus(e.target.value)}
+                  className="rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold"
+                >
+                  <option value="pending">待付款 (pending)</option>
+                  <option value="paid">线下已收款 (paid)</option>
+                  <option value="failed">支付失败 (failed)</option>
+                </select>
+              )}
             </div>
           </div>
 

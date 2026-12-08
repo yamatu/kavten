@@ -437,6 +437,11 @@ export default function ProductReviews({ productId, reviews }: ProductReviewsPro
   const startIdx = filtered.length === 0 ? 0 : (safePage - 1) * REVIEWS_PER_PAGE + 1;
   const endIdx = Math.min(filtered.length, safePage * REVIEWS_PER_PAGE);
 
+  // With no approved reviews this block is an empty template repeated on every
+  // product page. Hide it for guests and crawlers; signed-in customers still get
+  // the form to leave the first review.
+  if (count === 0 && !loggedIn) return null;
+
   return (
     <section id="reviews" className="scroll-mt-24">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">

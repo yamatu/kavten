@@ -1138,6 +1138,8 @@ func MigratedModels() []interface{} {
 		&models.ProductCatalogImportJob{},
 		&models.VisitorLog{},
 		&models.AnalyticsSetting{},
+		&models.AnalyticsEvent{},
+		&models.AnalyticsSession{},
 		// News / Articles
 		&models.Article{},
 		&models.ArticleTranslation{},

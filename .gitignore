@@ -54,3 +54,6 @@ Thumbs.db
 
 # YAWS 编辑备份
 *.yaws-backup-*
+
+# local database dumps (visitor data) - never commit
+backups/

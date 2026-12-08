@@ -48,7 +48,9 @@ const geoCacheTTL = 24 * time.Hour
 // On error it returns an empty result (caller can still create the log).
 func LookupGeoIP(ip string) *GeoIPResult {
 	// Skip private / loopback addresses
-	if ip == "" || ip == "127.0.0.1" || ip == "::1" || strings.HasPrefix(ip, "192.168.") || strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "172.") {
+	// Only RFC1918/loopback/link-local are skipped; the old prefix check
+	// treated every 172.* address (e.g. 172.58.x mobile carriers) as private.
+	if !IsPublicIP(ip) {
 		return &GeoIPResult{}
 	}
 
@@ -258,6 +260,11 @@ func StartAnalyticsCleanupScheduler() {
 			if result.Error != nil {
 				log.Printf("analytics cleanup: delete failed: %v", result.Error)
 				continue
+			}
+			if ev, ss, err := DeleteAnalyticsBefore(db, cutoff.UTC()); err != nil {
+				log.Printf("analytics cleanup: v2 delete failed: %v", err)
+			} else if ev > 0 || ss > 0 {
+				log.Printf("analytics cleanup: deleted %d events / %d sessions older than %s", ev, ss, cutoff.Format("2006-01-02"))
 			}
 
 			now := time.Now().UTC()

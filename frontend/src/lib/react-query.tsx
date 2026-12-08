@@ -154,6 +154,12 @@ export const queryKeys = {
   // Analytics
   analytics: {
     all: () => ['analytics'] as const,
+    v2Summary: (q: unknown) => [...queryKeys.analytics.all(), 'v2', 'summary', q] as const,
+    v2Timeseries: (q: unknown, interval: string) => [...queryKeys.analytics.all(), 'v2', 'timeseries', q, interval] as const,
+    v2Breakdown: (q: unknown, dim: string, limit: number) => [...queryKeys.analytics.all(), 'v2', 'breakdown', q, dim, limit] as const,
+    v2Realtime: () => [...queryKeys.analytics.all(), 'v2', 'realtime'] as const,
+    v2Sessions: (q: unknown, opts: unknown) => [...queryKeys.analytics.all(), 'v2', 'sessions', q, opts] as const,
+    v2SessionDetail: (id: string) => [...queryKeys.analytics.all(), 'v2', 'session', id] as const,
     overview: (filters: unknown) => [...queryKeys.analytics.all(), 'overview', filters] as const,
     visitors: (filters: unknown) => [...queryKeys.analytics.all(), 'visitors', filters] as const,
     countries: (filters: unknown) => [...queryKeys.analytics.all(), 'countries', filters] as const,

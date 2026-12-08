@@ -21,6 +21,7 @@ import { apiClient } from '@/lib/api';
 import { OrderService } from '@/services/order.service';
 import { formatCurrency, getDefaultProductImageWithSku, getProductImageUrl } from '@/lib/utils';
 import type { Order } from '@/types';
+import { trackAnalyticsEvent } from '@/lib/analytics-tracker';
 
 interface PayOrderItem {
   id: number;
@@ -113,6 +114,13 @@ function OrderPayPageInner() {
       void OrderService.capturePayPalOrder(order.id, paypalToken)
         .then(() => {
           setJustPaid(true);
+          trackAnalyticsEvent('purchase', {
+            props: {
+              order_number: order.order_number || '',
+              currency: order.currency || 'USD',
+            },
+            value: Number(order.total_amount) || 0,
+          });
           toast.success('Payment confirmed! Thank you for your order.');
           void loadOrder();
         })
@@ -123,8 +131,15 @@ function OrderPayPageInner() {
     }
   }, [order, searchParams, capturingReturn, loadOrder]);
 
-  const handlePaymentSuccess = (_paidOrder: Order) => {
+  const handlePaymentSuccess = (paidOrder: Order) => {
     setJustPaid(true);
+    trackAnalyticsEvent('purchase', {
+      props: {
+        order_number: paidOrder?.order_number || order?.order_number || '',
+        currency: paidOrder?.currency || order?.currency || 'USD',
+      },
+      value: Number(paidOrder?.total_amount ?? order?.total_amount) || 0,
+    });
     toast.success('Payment confirmed! Your confirmation email & manuals are on the way.');
     void loadOrder();
   };

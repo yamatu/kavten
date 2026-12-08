@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { APIResponse, Product, CartItem } from '@/types';
+import { trackAnalyticsEvent } from '@/lib/analytics-tracker';
 
 function notifySuccess(message: string) {
   void import('react-hot-toast').then(({ toast }) => toast.success(message));
@@ -110,6 +111,15 @@ export const useCartStore = create<CartState & CartActions>()(
         }
 
         get().calculateTotal();
+        trackAnalyticsEvent('add_to_cart', {
+          props: {
+            slug: product.slug || product.sku || '',
+            sku: product.sku || '',
+            name: label,
+            quantity,
+          },
+          value: price * quantity,
+        });
         return true;
       },
 

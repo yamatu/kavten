@@ -148,6 +148,7 @@ func SetupRoutes(r *gin.Engine) {
 
 			// Public tracking snippet; only enabled code is returned.
 			public.GET("/analytics/config", analyticsController.GetTrackingCode)
+			public.POST("/analytics/collect", middleware.IPRateLimit("analytics_collect", 1200, time.Hour), analyticsController.Collect)
 
 			// Contact form submission (public access)
 			public.POST("/contact", middleware.IPRateLimit("contact", 5, time.Minute), contactHandler.SubmitContact)
@@ -741,6 +742,13 @@ func SetupRoutes(r *gin.Engine) {
 				analytics.GET("/settings", analyticsController.GetSettings)
 				analytics.PUT("/settings", analyticsController.UpdateSettings)
 				analytics.DELETE("/cleanup", middleware.AdminOnly(), analyticsController.ManualCleanup)
+				// v2: browser-collected visits (real pageviews, sessions, sources)
+				analytics.GET("/v2/summary", analyticsController.V2Summary)
+				analytics.GET("/v2/timeseries", analyticsController.V2Timeseries)
+				analytics.GET("/v2/breakdown", analyticsController.V2Breakdown)
+				analytics.GET("/v2/realtime", analyticsController.V2Realtime)
+				analytics.GET("/v2/sessions", analyticsController.V2Sessions)
+				analytics.GET("/v2/sessions/:id", analyticsController.V2SessionDetail)
 			}
 
 			// News / Article management (editor/admin)

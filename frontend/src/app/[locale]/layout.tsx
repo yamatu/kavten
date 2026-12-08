@@ -11,6 +11,7 @@ import { getLocaleConfig, isPublicLocale, normalizePublicLocale } from "@/lib/i1
 import { getPublicMessageOverrides, translatePublicMessage } from "@/lib/i18n/messages";
 import { buildPublicRobots, type LocaleRouteParams } from "@/lib/i18n/server";
 import TrackingCode, { type PublicTrackingConfig } from "@/components/analytics/TrackingCode";
+import StorefrontTracker from "@/components/analytics/StorefrontTracker";
 import AnnouncementBar from "@/components/store/promo/AnnouncementBar";
 import PromoPopup from "@/components/store/promo/PromoPopup";
 import { getMerchandising } from "@/services/storefront.server";
@@ -147,6 +148,7 @@ export default async function RootLayout({
         <meta name="theme-color" content="#d7192a" />
       </head>
       <body className="antialiased font-sans">
+        <StorefrontTracker />
         <ReactQueryProvider>
           <PublicI18nProvider initialLocale={locale} messageOverrides={getPublicMessageOverrides(locale)}>
             {merchandising?.announcement ? <AnnouncementBar announcement={merchandising.announcement} /> : null}

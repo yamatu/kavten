@@ -19,6 +19,7 @@ import type { CouponValidateResponse } from '@/services/coupon.service';
 import { formatCurrency, getProductImageUrl, getDefaultProductImageWithSku } from '@/lib/utils';
 import { Order } from '@/types';
 import { getErrorMessage } from '@/lib/errors';
+import { trackAnalyticsEvent } from '@/lib/analytics-tracker';
 
 import {
   CreditCardIcon,
@@ -110,6 +111,16 @@ export default function GuestCheckoutPage() {
   const [shippingFee, setShippingFee] = useState(0);
   const [quotingShipping, setQuotingShipping] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidateResponse | null>(null);
+  const trackedCheckoutRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasHydrated || trackedCheckoutRef.current || items.length === 0) return;
+    trackedCheckoutRef.current = true;
+    trackAnalyticsEvent('begin_checkout', {
+      props: { items: items.reduce((sum, it) => sum + it.quantity, 0) },
+      value: total,
+    });
+  }, [hasHydrated, items, total]);
 
   const {
     register,
@@ -299,6 +310,13 @@ export default function GuestCheckoutPage() {
       setCurrentOrder(paidOrder);
       setStep('success');
       clearCart();
+      trackAnalyticsEvent('purchase', {
+        props: {
+          order_number: paidOrder.order_number || '',
+          currency: paidOrder.currency || 'USD',
+        },
+        value: Number(paidOrder.total_amount) || 0,
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       toast.success('Payment confirmed! Your order confirmation is on its way.');
     } catch (error: unknown) {

@@ -289,6 +289,7 @@ func (ac *AnalyticsController) GetSettings(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to load settings", Error: err.Error()})
 		return
 	}
+	s.YourIP = strings.TrimSpace(c.ClientIP())
 	c.JSON(http.StatusOK, models.APIResponse{Success: true, Message: "OK", Data: s})
 }
 
@@ -302,6 +303,8 @@ type updateAnalyticsSettingsRequest struct {
 	TrackingEnabled     *bool   `json:"tracking_enabled"`
 	TrackingCodeEnabled *bool   `json:"tracking_code_enabled"`
 	TrackingCode        *string `json:"tracking_code"`
+	ExcludeAdmin        *bool   `json:"exclude_admin"`
+	ExcludedIPs         *string `json:"excluded_ips"`
 }
 
 // GetTrackingCode exposes only the explicitly enabled public tracking snippet.
@@ -345,7 +348,26 @@ func (ac *AnalyticsController) UpdateSettings(c *gin.Context) {
 
 	updates := map[string]interface{}{}
 	if req.RetentionDays != nil {
+		if *req.RetentionDays < 0 || *req.RetentionDays > 3650 {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "retention_days must be between 0 and 3650"})
+			return
+		}
 		updates["retention_days"] = *req.RetentionDays
+	}
+	if req.ExcludeAdmin != nil {
+		updates["exclude_admin"] = *req.ExcludeAdmin
+	}
+	if req.ExcludedIPs != nil {
+		raw := strings.TrimSpace(*req.ExcludedIPs)
+		if len(raw) > 5000 {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "excluded_ips is too long"})
+			return
+		}
+		if _, _, invalid := services.ParseExcludedIPs(raw); len(invalid) > 0 {
+			c.JSON(http.StatusBadRequest, models.APIResponse{Success: false, Message: "Invalid IP or CIDR: " + strings.Join(invalid, ", ")})
+			return
+		}
+		updates["excluded_ips"] = raw
 	}
 	if req.AutoCleanupEnabled != nil {
 		updates["auto_cleanup_enabled"] = *req.AutoCleanupEnabled
@@ -405,13 +427,20 @@ func (ac *AnalyticsController) ManualCleanup(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to delete records", Error: result.Error.Error()})
 		return
 	}
+	eventsDeleted, sessionsDeleted, err := services.DeleteAnalyticsBefore(db, before.UTC())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{Success: false, Message: "Failed to delete analytics events", Error: err.Error()})
+		return
+	}
 
 	c.JSON(http.StatusOK, models.APIResponse{
 		Success: true,
 		Message: "Cleanup completed",
 		Data: gin.H{
-			"deleted_count": result.RowsAffected,
-			"before":        beforeStr,
+			"deleted_count":    result.RowsAffected,
+			"events_deleted":   eventsDeleted,
+			"sessions_deleted": sessionsDeleted,
+			"before":           beforeStr,
 		},
 	})
 }

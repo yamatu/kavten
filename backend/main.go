@@ -113,6 +113,7 @@ func main() {
 	services.StartAnalyticsCleanupScheduler()
 	services.StartStockNotificationScheduler()
 	services.StartVisitorLogWriter()
+	services.StartAnalyticsEventWriter()
 	services.EnsureDefaultEmailAccounts(config.GetDB())
 	services.EnsureDefaultGlobalFreeShipping(config.GetDB())
 	services.StartEmailForwardScheduler()
